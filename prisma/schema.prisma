@@ -1,0 +1,290 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// --- Enums ---
+
+enum UserRole {
+  OWNER
+  CASHIER
+}
+
+enum OrderType {
+  DINE_IN
+  TAKEAWAY
+}
+
+enum PaymentMethod {
+  CASH
+  QRIS
+  CARD
+}
+
+enum OrderStatus {
+  OPEN
+  PAID
+  VOID
+}
+
+enum SelectionRule {
+  OPTIONAL_SINGLE
+  REQUIRED_SINGLE
+  MULTIPLE
+  CUSTOM
+}
+
+enum ChargePricingType {
+  PERCENTAGE
+  FIXED
+  OPEN
+}
+
+enum WhatsappChannel {
+  WA_WEB
+  CLIPBOARD
+}
+
+enum PrintMode {
+  BROWSER_58MM
+  WEB_BLUETOOTH
+  WEB_USB
+}
+
+enum AppLanguage {
+  ID
+  EN
+}
+
+// --- Tenancy & Auth.js Models ---
+
+model Store {
+  id               String             @id @default(cuid())
+  name             String
+  address          String             @default("")
+  phone            String             @default("")
+  lastOrderSeq     Int                @default(0)
+  whatsappChannel  WhatsappChannel    @default(WA_WEB)
+  whatsappTemplate String             @default("")
+  language         AppLanguage        @default(ID)
+  printMode        PrintMode          @default(BROWSER_58MM)
+  createdAt        DateTime           @default(now())
+  updatedAt        DateTime           @updatedAt
+  users            User[]
+  categories       Category[]
+  menuItems        MenuItem[]
+  variantGroups    VariantGroup[]
+  charges          AdditionalCharge[]
+  orders           Order[]
+}
+
+model User {
+  id            String    @id @default(cuid())
+  name          String?
+  email         String    @unique
+  emailVerified DateTime?
+  image         String?
+  passwordHash  String?
+  role          UserRole  @default(OWNER)
+  storeId       String
+  store         Store     @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  accounts      Account[]
+  sessions      Session[]
+  orders        Order[]
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@index([storeId])
+}
+
+// Kept ready for post-MVP Auth.js PrismaAdapter / Google SSO
+model Account {
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String?
+  access_token      String?
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String?
+  session_state     String?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([provider, providerAccountId])
+}
+
+model Session {
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model VerificationToken {
+  identifier String
+  token      String
+  expires    DateTime
+
+  @@id([identifier, token])
+}
+
+// --- Catalog Models ---
+
+model Category {
+  id        String     @id @default(cuid())
+  storeId   String
+  name      String
+  iconKey   String     @default("utensils")
+  colorTone String     @default("coffee")
+  sortOrder Int        @default(0)
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+  store     Store      @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  menuItems MenuItem[]
+
+  @@index([storeId, sortOrder])
+}
+
+model MenuItem {
+  id            String                 @id @default(cuid())
+  storeId       String
+  categoryId    String
+  name          String
+  description   String                 @default("")
+  priceIdr      Int
+  imageUrl      String?
+  isActive      Boolean                @default(true)
+  createdAt     DateTime               @default(now())
+  updatedAt     DateTime               @updatedAt
+  store         Store                  @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  category      Category               @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  variantGroups MenuItemVariantGroup[]
+  orderItems    OrderItem[]
+
+  @@index([storeId, isActive])
+  @@index([storeId, categoryId])
+}
+
+model VariantGroup {
+  id            String                 @id @default(cuid())
+  storeId       String
+  name          String
+  selectionRule SelectionRule          @default(OPTIONAL_SINGLE)
+  minSelect     Int                    @default(0)
+  maxSelect     Int?                   @default(1)
+  sortOrder     Int                    @default(0)
+  createdAt     DateTime               @default(now())
+  updatedAt     DateTime               @updatedAt
+  store         Store                  @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  options       VariantOption[]
+  menuItems     MenuItemVariantGroup[]
+
+  @@index([storeId, sortOrder])
+}
+
+model VariantOption {
+  id             String       @id @default(cuid())
+  variantGroupId String
+  name           String
+  priceDeltaIdr  Int          @default(0)
+  sortOrder      Int          @default(0)
+  variantGroup   VariantGroup @relation(fields: [variantGroupId], references: [id], onDelete: Cascade)
+
+  @@index([variantGroupId, sortOrder])
+}
+
+model MenuItemVariantGroup {
+  menuItemId     String
+  variantGroupId String
+  sortOrder      Int          @default(0)
+  menuItem       MenuItem     @relation(fields: [menuItemId], references: [id], onDelete: Cascade)
+  variantGroup   VariantGroup @relation(fields: [variantGroupId], references: [id], onDelete: Cascade)
+
+  @@id([menuItemId, variantGroupId])
+  @@index([variantGroupId])
+}
+
+// --- Charges & Orders Models ---
+
+model AdditionalCharge {
+  id           String            @id @default(cuid())
+  storeId      String
+  name         String
+  pricingType  ChargePricingType
+  value        Int               @default(0)
+  autoApply    Boolean           @default(false)
+  isActive     Boolean           @default(true)
+  sortOrder    Int               @default(0)
+  createdAt    DateTime          @default(now())
+  updatedAt    DateTime          @updatedAt
+  store        Store             @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  orderCharges OrderCharge[]
+
+  @@index([storeId, sortOrder])
+}
+
+model Order {
+  id              String        @id @default(cuid())
+  storeId         String
+  orderNumber     String
+  orderType       OrderType
+  customerName    String        @default("")
+  note            String        @default("")
+  subtotalIdr     Int
+  discountIdr     Int           @default(0)
+  chargesTotalIdr Int           @default(0)
+  grandTotalIdr   Int
+  paymentMethod   PaymentMethod
+  cashReceivedIdr Int?
+  changeDueIdr    Int?
+  status          OrderStatus   @default(PAID)
+  createdById     String?
+  createdAt       DateTime      @default(now())
+  store           Store         @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  createdBy       User?         @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  items           OrderItem[]
+  charges         OrderCharge[]
+
+  @@unique([storeId, orderNumber])
+  @@index([storeId, createdAt])
+}
+
+model OrderItem {
+  id             String    @id @default(cuid())
+  orderId        String
+  menuItemId     String?
+  itemName       String
+  unitPriceIdr   Int
+  variantSummary String    @default("")
+  itemNote       String    @default("")
+  qty            Int
+  lineTotalIdr   Int
+  order          Order     @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  menuItem       MenuItem? @relation(fields: [menuItemId], references: [id], onDelete: SetNull)
+
+  @@index([orderId])
+}
+
+model OrderCharge {
+  id          String            @id @default(cuid())
+  orderId     String
+  chargeId    String?
+  chargeName  String
+  pricingType ChargePricingType
+  rateOrValue Int
+  amountIdr   Int
+  order       Order             @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  charge      AdditionalCharge? @relation(fields: [chargeId], references: [id], onDelete: SetNull)
+
+  @@index([orderId])
+}

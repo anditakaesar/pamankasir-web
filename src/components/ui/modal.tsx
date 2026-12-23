@@ -9,6 +9,7 @@ export interface ModalProps {
   onClose: () => void;
   title?: string;
   description?: string;
+  headerContent?: ReactNode;
   children: ReactNode;
   footer?: ReactNode;
   className?: string;
@@ -19,6 +20,7 @@ export function Modal({
   onClose,
   title,
   description,
+  headerContent,
   children,
   footer,
   className,
@@ -65,21 +67,25 @@ export function Modal({
         )}
       >
         <div className="flex items-start justify-between gap-4 border-b border-border-subtle px-5 py-4">
-          <div className="min-w-0">
-            {title ? (
-              <h2
-                id={titleId}
-                className="text-lg font-semibold text-ink-primary"
-              >
-                {title}
-              </h2>
-            ) : null}
-            {description ? (
-              <p id={descId} className="mt-0.5 text-sm text-ink-secondary">
-                {description}
-              </p>
-            ) : null}
-          </div>
+          {headerContent ? (
+            <div className="min-w-0 flex-1">{headerContent}</div>
+          ) : (
+            <div className="min-w-0">
+              {title ? (
+                <h2
+                  id={titleId}
+                  className="text-lg font-semibold text-ink-primary"
+                >
+                  {title}
+                </h2>
+              ) : null}
+              {description ? (
+                <p id={descId} className="mt-0.5 text-sm text-ink-secondary">
+                  {description}
+                </p>
+              ) : null}
+            </div>
+          )}
           <button
             type="button"
             onClick={onClose}

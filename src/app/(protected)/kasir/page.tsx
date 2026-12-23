@@ -1,11 +1,10 @@
-import { RouteStub } from "@/components/layout/route-stub";
+import { PosRegisterWorkspace } from "@/components/pos/pos-register-workspace";
+import { requireSession } from "@/lib/auth-guard";
+import { getPosRegisterData } from "@/lib/pos/queries";
 
-export default function KasirPage() {
-  return (
-    <RouteStub
-      title="Kasir"
-      description="Katalog produk layar sentuh, pemilihan varian, dan panel tiket pesanan."
-      milestone="M2 — Core POS Register"
-    />
-  );
+export default async function KasirPage() {
+  const session = await requireSession();
+  const data = await getPosRegisterData(session.storeId);
+
+  return <PosRegisterWorkspace data={data} />;
 }

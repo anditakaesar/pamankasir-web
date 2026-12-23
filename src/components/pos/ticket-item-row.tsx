@@ -1,0 +1,99 @@
+"use client";
+
+import { Minus, Plus } from "lucide-react";
+import { CategoryIcon } from "@/components/pos/category-icon";
+import { cn, formatIdr } from "@/lib/format";
+import { getCategoryToneStyle } from "@/lib/pos/category-tone";
+import type { CartLine } from "@/lib/pos/types";
+
+export interface TicketItemRowProps {
+  line: CartLine;
+  onEdit: (line: CartLine) => void;
+  onIncrement: (line: CartLine) => void;
+  onDecrement: (line: CartLine) => void;
+}
+
+export function TicketItemRow({
+  line,
+  onEdit,
+  onIncrement,
+  onDecrement,
+}: TicketItemRowProps) {
+  const tone = getCategoryToneStyle(line.categoryColorTone);
+  const lineTotalIdr = line.unitPriceIdr * line.qty;
+
+  const metaParts: string[] = [];
+  if (line.variantSummary) metaParts.push(line.variantSummary);
+  if (line.itemNote) metaParts.push(`"${line.itemNote}"`);
+  metaParts.push(formatIdr(line.unitPriceIdr));
+
+  return (
+    <div className="flex items-center gap-2.5 rounded-2xl border border-border-subtle bg-surface p-2.5 transition-colors hover:border-border-strong">
+      <button
+        type="button"
+        onClick={() => onEdit(line)}
+        className="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 rounded-xl text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+      >
+        <div
+          className={cn(
+            "flex size-[42px] shrink-0 items-center justify-center overflow-hidden rounded-xl",
+            tone.bgClass,
+          )}
+        >
+          {line.imageUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={line.imageUrl}
+              alt={line.name}
+              className="size-full object-cover"
+            />
+          ) : (
+            <CategoryIcon
+              iconKey={line.categoryIconKey}
+              className={cn("size-[18px]", tone.fgClass)}
+            />
+          )}
+        </div>
+
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-sm font-semibold text-ink-primary">
+            {line.name}
+          </p>
+          <p className="truncate text-xs text-ink-secondary">
+            {metaParts.join(" • ")}
+          </p>
+          <p className="mt-0.5 text-sm font-bold text-primary tabular-nums">
+            {formatIdr(lineTotalIdr)}
+          </p>
+        </div>
+      </button>
+
+      <div className="flex shrink-0 items-center gap-0.5 rounded-xl border border-border-subtle bg-surface-subtle p-0.5">
+        <button
+          type="button"
+          onClick={() => onDecrement(line)}
+          aria-label={`Kurangi ${line.name}`}
+          className="inline-flex size-11 cursor-pointer items-center justify-center rounded-lg text-ink-primary transition-colors hover:bg-surface-tonal focus-visible:outline-2 focus-visible:outline-primary"
+        >
+          <Minus className="size-3.5" aria-hidden="true" />
+        </button>
+
+        <span
+          className="min-w-6 text-center text-sm font-semibold text-ink-primary tabular-nums"
+          aria-live="polite"
+        >
+          {line.qty}
+        </span>
+
+        <button
+          type="button"
+          onClick={() => onIncrement(line)}
+          aria-label={`Tambah ${line.name}`}
+          className="inline-flex size-11 cursor-pointer items-center justify-center rounded-lg bg-active-pill text-on-primary-container transition-colors hover:bg-primary-container focus-visible:outline-2 focus-visible:outline-primary"
+        >
+          <Plus className="size-3.5" aria-hidden="true" />
+        </button>
+      </div>
+    </div>
+  );
+}

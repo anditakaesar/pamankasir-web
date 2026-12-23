@@ -16,18 +16,20 @@ Build the interactive, touch-first POS register at `/kasir` backed by live Prism
 ## Scope
 
 ### In Scope
+
 - Server-side catalog & active charges loader for `/kasir` (scoped by `session.storeId`).
 - Pure domain engines (`src/lib/pos/variant-rules.ts` & `src/lib/pos/pricing.ts`) with full `bun test` unit test coverage.
 - Shared `CartProvider` (`useReducer` + `sessionStorage` persistence per `storeId`) so active tickets survive navigation from `/kasir` → `/kasir/pembayaran` (M3) and accidental page refreshes.
-- **`02. Kasir` Center Pane**: `Kopi & Co.` header with shift badge, instant search bar (`Cari menu aktif...`), category filter chips (`Semua`, `Kopi`, `Teh`, `Roti & Kue`), and 3-column `Card/Product` grid (`Default` & `Selected` states with qty badge + inline `−` / `+`).
+- **`02. Kasir` Center Pane**: `Kopi & Co.` header with neutral live clock badge (`Kasir Aktif • HH:mm WIB`), instant search bar (`Cari menu aktif...`), category filter chips (`Semua`, `Kopi`, `Teh`, `Roti & Kue`), and responsive `Card/Product` grid (3-column on `lg+`, 2-column with floating cart bar + `SlideOverDrawer` below `lg`) supporting `Default` & `Selected` states with qty badge + inline `−` / `+`.
 - **`03. Kasir — Pilih Varian` Modal**: Add and edit modes, required/optional/multiple/custom selection rule validation, free options omitting `(+Rp 0)`, leading note icon on `Catatan Item (Opsional)`, `48px` qty stepper, and live-priced primary CTA.
-- **`02. Kasir` Persistent `400px` Right Order Ticket**: `Makan di Tempat / Bawa Pulang`, compact customer & note inputs, scrollable `Row/TicketItem` list (tap to re-edit variant/note), compact `Diskon (Opsional)` editor, `Biaya Tambahan` toggle chips (including open-amount `Ongkir` popover), live Subtotal/Charges/Total summary, empty-cart state, and `Lanjut Bayar • Rp ... →` CTA.
+- **`02. Kasir` Persistent `400px` Right Order Ticket**: `Makan di Tempat / Bawa Pulang`, compact customer & note inputs, scrollable `Row/TicketItem` list (tap to re-edit variant/note; decrementing from `qty === 1` removes immediately with toast), fixed-IDR `Diskon (Opsional)` editor, `Biaya Tambahan` toggle chips (positive-only open-amount `Ongkir` inline editor), live Subtotal/Charges/Total summary, empty-cart state, clear-cart confirm modal, and `Lanjut Bayar • Rp ... →` (routing to a minimal `/kasir/pembayaran` M3 stub).
 
 ### Out of Scope (Deferred to Later Milestones)
+
 - Payment screen (`/kasir/pembayaran`), touch keypad, and atomic order persistence (M3).
 - 58mm thermal receipt preview & print CSS (M3).
 - Register List View (`02b. Kasir — Tampilan Daftar`) and WhatsApp quick-share button (M6).
-- Portrait Tablet sticky cart bar & `420px` slide-over Order Ticket drawer (`17`, `18`) (M7).
+- Full Portrait Tablet polish & dedicated design parity (`17`, `18`) (M7 — M2 provides a pragmatic 2-column grid + floating cart bar opening `OrderTicketPanel` in M1's `SlideOverDrawer` below `1024px`).
 
 ---
 
@@ -38,6 +40,7 @@ Build the interactive, touch-first POS register at `/kasir` backed by live Prism
 Keep all pricing and variant validation logic framework-free so both client components (instant UI feedback) and M3's server-side checkout endpoint (`POST /api/orders`) execute the exact same math.
 
 #### Files to Create
+
 - **[NEW] `src/lib/pos/types.ts`**:
   - DTOs for `PosMenuItem`, `PosCategory`, `PosVariantGroup`, `PosVariantOption`, `PosCharge`, `CartLine`, `CartState`, and `PriceBreakdown`.
 - **[NEW] `src/lib/pos/variant-rules.ts`**:
@@ -47,7 +50,7 @@ Keep all pricing and variant validation logic framework-free so both client comp
     - `MULTIPLE`: valid when `count >= 0`
     - `CUSTOM`: valid when `group.minSelect <= count` and `(group.maxSelect === null || count <= group.maxSelect)`
   - `toggleVariantOption(group, currentIds, optionId)`: handles single-select replacement/deselect vs multi-select toggle respecting `maxSelect`.
-  - `getDefaultVariantSelection(groups)`: pre-selects the first option for `REQUIRED_SINGLE` groups so fast cashiers can tap-add with minimal friction.
+  - `getDefaultVariantSelection(groups)`: pre-selects the first option for `REQUIRED_SINGLE` groups only; `OPTIONAL_SINGLE`, `MULTIPLE`, and `CUSTOM` start unselected so cashiers explicitly pick custom minimums.
   - `formatVariantOptionLabel(option)`: returns `option.name` when `priceDeltaIdr === 0` (omitting `(+Rp 0)` per v1.6.0), otherwise `${option.name} (+${formatIdr(option.priceDeltaIdr)})`.
   - `buildCartLineKey(menuItemId, selectedOptionIds, itemNote)`: deterministic key merging identical item + variant + note combinations while separating distinct customizations.
 - **[NEW] `src/lib/pos/pricing.ts`**:
@@ -59,7 +62,7 @@ Keep all pricing and variant validation logic framework-free so both client comp
     - For each active charge in `appliedChargeIds`:
       - `PERCENTAGE`: `Math.round((taxableBaseIdr * charge.value) / 100)`
       - `FIXED`: `charge.value`
-      - `OPEN`: `Math.max(0, openChargeAmounts[charge.id] ?? 0)`
+      - `OPEN`: `Math.max(0, openChargeAmounts[charge.id] ?? 0)` (only included in totals when `> 0`)
     - `grandTotalIdr = taxableBaseIdr + sum(appliedCharges.amountIdr)`
     - Verify baseline sample: `2× 35.000 + 1× 32.000 = 102.000` subtotal, `PB1 10% = 10.200`, `Layanan 5% = 5.100`, `grandTotalIdr = 117.300`.
 - **[NEW] `src/lib/pos/__tests__/variant-rules.test.ts`** & **`src/lib/pos/__tests__/pricing.test.ts`**:
@@ -70,6 +73,7 @@ Keep all pricing and variant validation logic framework-free so both client comp
 ### M2.2 — Catalog Data Loader & Persistent Cart Store (~6–8h)
 
 #### Files to Create / Modify
+
 - **[NEW] `src/lib/pos/queries.ts`**:
   - `getPosRegisterData(storeId: string)`: Single parallel Prisma query loading:
     - Active `Store` header info (`name`, `address`, `phone`)
@@ -87,12 +91,13 @@ Keep all pricing and variant validation logic framework-free so both client comp
 ### M2.3 — Register Catalog Pane (`02. Kasir` Left/Center) (~10–12h)
 
 #### Files to Create / Modify
+
 - **[NEW] `src/app/(protected)/kasir/layout.tsx`**: Fetches `storeId` + active charges, wraps children in `<CartProvider>`.
 - **[MODIFY] `src/app/(protected)/kasir/page.tsx`**: Server Component calling `requireSession()` + `getPosRegisterData(storeId)`, passing serialized DTOs to `<PosRegisterWorkspace />`.
 - **[NEW] `src/components/pos/pos-register-workspace.tsx`**:
   - Split-pane layout matching `02. Kasir` (`1280×800`): scrollable center `CatalogPane` (`flex-1 bg-canvas`) + fixed `w-[400px]` right `OrderTicketPanel`.
 - **[NEW] `src/components/pos/catalog-header.tsx`**:
-  - Store title (`Kopi & Co.`), `Kasir #01 • Menu Aktif`, and live shift/clock pill (`Shift Pagi • HH:mm WIB` with green dot).
+  - Store title (`Kopi & Co.`), `Kasir #01 • Menu Aktif`, and neutral live clock pill (`Kasir Aktif • HH:mm WIB` with green dot; no shift model).
 - **[NEW] `src/components/pos/catalog-toolbar.tsx`**:
   - Full-width `SearchInput` (`Cari menu aktif...`) + category filter chips (`Semua`, plus dynamic store categories) + right-aligned `{filteredCount} menu aktif` counter.
 - **[NEW] `src/components/pos/product-card.tsx`**:
@@ -109,6 +114,7 @@ Keep all pricing and variant validation logic framework-free so both client comp
 ### M2.4 — Variant Selection Modal (`03. Kasir — Pilih Varian`) (~8–10h)
 
 #### Files to Create
+
 - **[NEW] `src/components/pos/variant-picker-modal.tsx`**:
   - Built on M1's `<Modal>` (`max-w-[560px]`):
     - **Header**: `48×48` category thumbnail, item title (`Iced Oat Latte`), `Harga dasar: Rp 35.000`, `44×44` close button.
@@ -126,6 +132,7 @@ Keep all pricing and variant validation logic framework-free so both client comp
 ### M2.5 — Persistent `400px` Right Order Ticket (`02. Kasir` Right Pane) (~8–10h)
 
 #### Files to Create
+
 - **[NEW] `src/components/pos/order-ticket-panel.tsx`**:
   - Matches `02. Kasir`'s `400px` right panel (`bg-surface border-l border-border-subtle flex flex-col h-full`):
   - **Top Section (`TicketTop`)**:
@@ -137,27 +144,30 @@ Keep all pricing and variant validation logic framework-free so both client comp
     - Clean empty-cart placeholder (`Belum ada menu dipilih — ketuk produk di sebelah kiri untuk mulai pesanan`).
     - `Row/TicketItem` cards (`src/components/pos/ticket-item-row.tsx`): category-tinted thumbnail, title, variant/note + unit price subtitle, bold teal line total, inline `− qty +` stepper, and tap-to-edit reopening `VariantPickerModal` pre-populated with that line's selections.
   - **Bottom Sticky Footer (`TicketFooter`)**:
-    - **Compact `Diskon (Opsional)` row**: displays `Rp 0` (or formatted discount) with `Tag` icon; tapping toggles an inline numeric IDR input (`Rp`) with clear button and automatic clamping to `subtotalIdr`.
-    - **`Biaya Tambahan` toggle chip row**: renders all active store charges (`✓ PB1 10%`, `✓ Layanan 5%`, `+ Ongkir`, etc.):
+    - **Compact `Diskon (Opsional)` row**: fixed Rupiah (`Rp`) only — displays `Rp 0` (or formatted discount) with `Tag` icon; tapping toggles an inline numeric IDR input (`Rp`) with clear button and automatic clamping to `subtotalIdr`.
+    - **`Biaya Tambahan` toggle chip row**: renders all active store charges (`PB1 10%`, `Layanan 5%`, `Kemasan`, `+ Ongkir`, etc.):
       - Tapping a `PERCENTAGE` or `FIXED` chip toggles it on/off immediately.
-      - Tapping an `OPEN` charge chip (e.g., `+ Ongkir`) opens a compact inline/popover IDR input (`Rp`) so the cashier enters the custom amount and confirms.
-    - **Totals Summary Card (`#F6F8F8`)**: `Subtotal ({totalQty} item)`, optional `Diskon` (`-Rp ...`), each applied charge row (`Pajak PB1 (10%)`, `Biaya Layanan (5%)`, etc.), divider, and bold **`Total Tagihan`**.
-    - **CTA Row**: Full-width `48px` primary button `Lanjut Bayar • {formatIdr(grandTotalIdr)} →` (navigates to `/kasir/pembayaran`; disabled when cart is empty).
+      - Tapping an inactive `OPEN` charge chip (e.g., `+ Ongkir`) opens a compact inline IDR input (`Rp`) so the cashier enters the custom amount and confirms; only amounts `> 0` activate, and toggling an active `OPEN` charge off clears it to `0`.
+    - **Totals Summary Card (`bg-canvas`)**: `Subtotal ({totalQty} item)`, optional `Diskon` (`-Rp ...`), each applied charge row (`Pajak (PB1) (10%)`, `Biaya Layanan (5%)`, etc.), divider, and bold **`Total Tagihan`**.
+    - **CTA Row**: Full-width `48px` primary button `Lanjut Bayar • {formatIdr(grandTotalIdr)} →` (navigates to `/kasir/pembayaran` M3 stub; disabled when cart is empty).
 
 ---
 
 ## Definition of Done & Verification Checklist
 
 ### Automated Verification
-- [ ] `bun test` passes all unit tests in `variant-rules.test.ts` and `pricing.test.ts` (including exact `Rp 102.000` → `Rp 117.300` PB1/Service math, discount clamping, and open `Ongkir` calculation).
-- [ ] `bun run typecheck` (`tsc --noEmit`) passes with 0 errors.
-- [ ] `bun run lint` and `bun run format:check` pass cleanly.
-- [ ] `bun run build` succeeds with zero warnings/errors.
+
+- [x] `bun test` passes all unit tests in `variant-rules.test.ts` and `pricing.test.ts` (18 pass, 0 fail, 57 expect() calls — including exact `Rp 102.000` → `Rp 117.300` PB1/Service math, discount clamping, and open `Ongkir` calculation).
+- [x] `bun run typecheck` (`tsc --noEmit`) passes with 0 errors.
+- [x] `bun run lint` and Prettier formatting on all M2 files pass cleanly (repo-wide `format:check` still flags pre-existing untouched docs outside M2).
+- [x] `bun run build` succeeds with zero warnings/errors (16/16 routes + `ƒ Proxy (Middleware)`).
 
 ### Manual & Visual Verification
-- [ ] Searching (`"oat"`, `"croissant"`) and switching category chips (`Semua`, `Kopi`, `Teh`, `Roti & Kue`) filters instantaneously with accurate `X menu aktif` counts.
-- [ ] Adding a simple item (`Butter Croissant`) increments immediately and transitions the card to `Selected` (teal border, qty badge, inline `−` / `+`).
-- [ ] Adding a variant item (`Iced Oat Latte`) opens `03. Kasir — Pilih Varian`; free options (`Regular`, `Susu Full Cream`) display without `(+Rp 0)`; selecting `Susu Oat (+Rp 5.000)` updates the CTA live to `Rp 40.000`; adding two different variant combinations creates two distinct rows in the ticket while showing combined qty badge on the catalog card.
-- [ ] Tapping an existing ticket item reopens `VariantPickerModal` in edit mode and updates the line cleanly.
-- [ ] Entering `Diskon`, toggling `PB1 10%` / `Layanan 5%`, and setting an open `Ongkir` amount immediately recalculate `Total Tagihan` and persist across a browser reload (`sessionStorage`).
-- [ ] Visually compare `/kasir` and the Variant Modal at `1280×800` against `02. Kasir` and `03. Kasir — Pilih Varian` in [pos-web.figcraft](../pos-web.figcraft) — zero clipped buttons, zero overlap, `44px+` touch targets throughout.
+
+- [ ] Searching (`"kopi"`, `"croissant"`, `"matcha"`) and switching category chips (`Semua`, `Kopi`, `Teh`, `Roti & Kue`) filters instantaneously with accurate `X menu aktif` counts.
+- [ ] Adding a simple item (`Croissant Butter`) increments immediately and transitions the card to `Selected` (teal border, qty badge, inline `−` / `+`).
+- [ ] Adding a variant item (`Kopi Susu Gula Aren`) opens `03. Kasir — Pilih Varian`; `Regular` is pre-selected while `Full Cream` and `Tingkat Gula` start unselected; free options display without `(+Rp 0)`; selecting `Oat Milk (+Rp 8.000)` updates the CTA live from `Rp 28.000` to `Rp 36.000`; adding two different variant combinations creates two distinct rows in the ticket while showing combined qty badge on the catalog card.
+- [ ] Tapping an existing ticket item reopens `VariantPickerModal` in edit mode and updates the line cleanly. Decrementing a line from `qty === 1` removes it immediately with a toast; clicking the trash button opens a confirmation modal before clearing the whole ticket.
+- [ ] Entering fixed-IDR `Diskon`, toggling `PB1 10%` / `Layanan 5%`, and setting a positive open `Ongkir` amount (confirming `0` stays inactive and toggling off clears to `0`) immediately recalculate `Total Tagihan` and persist across a browser reload (`sessionStorage`).
+- [ ] Clicking `Lanjut Bayar • Rp ... →` opens the `/kasir/pembayaran` M3 stub with a working `Kembali ke Kasir` link that preserves the active cart.
+- [ ] Visually compare `/kasir` and the Variant Modal at `1280×800` against `02. Kasir` and `03. Kasir — Pilih Varian` in [pos-web.figcraft](../pos-web.figcraft), and verify the `768×1024` 2-column grid + floating cart bar drawer — zero clipped buttons, zero overlap, `44px+` touch targets throughout.

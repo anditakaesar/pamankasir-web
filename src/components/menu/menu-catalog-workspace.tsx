@@ -1,0 +1,383 @@
+"use client";
+
+import { Pencil, Plus, UtensilsCrossed } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useMemo, useState } from "react";
+import { EditMenuDrawer } from "@/components/menu/edit-menu-drawer";
+import { MenuPageHeader } from "@/components/menu/menu-page-header";
+import { CategoryIcon } from "@/components/pos/category-icon";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Chip } from "@/components/ui/chip";
+import { SearchInput } from "@/components/ui/search-input";
+import { Switch } from "@/components/ui/switch";
+import { useToast } from "@/components/ui/toast";
+import { cn, formatIdr } from "@/lib/format";
+import type { MenuCatalogAdminData, MenuItemAdminDto } from "@/lib/menu/types";
+import { getCategoryToneStyle } from "@/lib/pos/category-tone";
+
+export interface MenuCatalogWorkspaceProps {
+  initialData: MenuCatalogAdminData;
+}
+
+export function MenuCatalogWorkspace({
+  initialData,
+}: MenuCatalogWorkspaceProps) {
+  const router = useRouter();
+  const { showToast } = useToast();
+
+  const [items, setItems] = useState<MenuItemAdminDto[]>(initialData.items);
+  const [search, setSearch] = useState("");
+  const [selectedCategoryId, setSelectedCategoryId] = useState<string>("ALL");
+  const [pendingToggleIds, setPendingToggleIds] = useState<Set<string>>(
+    () => new Set(),
+  );
+
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [drawerMode, setDrawerMode] = useState<"create" | "edit">("create");
+  const [editingItem, setEditingItem] = useState<MenuItemAdminDto | null>(null);
+
+  const activeCount = useMemo(
+    () => items.filter((item) => item.isActive).length,
+    [items],
+  );
+
+  const filteredItems = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return items.filter((item) => {
+      if (
+        selectedCategoryId !== "ALL" &&
+        item.categoryId !== selectedCategoryId
+      ) {
+        return false;
+      }
+      if (!q) return true;
+      return (
+        item.name.toLowerCase().includes(q) ||
+        item.description.toLowerCase().includes(q) ||
+        item.categoryName.toLowerCase().includes(q)
+      );
+    });
+  }, [items, search, selectedCategoryId]);
+
+  const sortItems = (list: MenuItemAdminDto[]) => {
+    const catOrder = new Map(
+      initialData.categories.map((c, idx) => [c.id, idx]),
+    );
+    return [...list].sort((a, b) => {
+      const orderDiff =
+        (catOrder.get(a.categoryId) ?? 999) -
+        (catOrder.get(b.categoryId) ?? 999);
+      if (orderDiff !== 0) return orderDiff;
+      return a.name.localeCompare(b.name, "id");
+    });
+  };
+
+  const openCreateDrawer = () => {
+    setDrawerMode("create");
+    setEditingItem(null);
+    setDrawerOpen(true);
+  };
+
+  const openEditDrawer = (item: MenuItemAdminDto) => {
+    setDrawerMode("edit");
+    setEditingItem(item);
+    setDrawerOpen(true);
+  };
+
+  const handleToggleActive = async (
+    item: MenuItemAdminDto,
+    nextActive: boolean,
+  ) => {
+    if (pendingToggleIds.has(item.id)) return;
+
+    // Optimistic update
+    setItems((prev) =>
+      prev.map((row) =>
+        row.id === item.id ? { ...row, isActive: nextActive } : row,
+      ),
+    );
+    setPendingToggleIds((prev) => new Set(prev).add(item.id));
+
+    try {
+      const res = await fetch(`/api/menu-items/${item.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ isActive: nextActive }),
+      });
+
+      const data = (await res.json().catch(() => null)) as
+        (MenuItemAdminDto & { error?: string }) | null;
+
+      if (!res.ok || !data || data.error) {
+        // Revert optimistic update
+        setItems((prev) =>
+          prev.map((row) =>
+            row.id === item.id ? { ...row, isActive: item.isActive } : row,
+          ),
+        );
+        showToast(data?.error ?? "Gagal mengubah status menu.", "error");
+        return;
+      }
+
+      setItems((prev) => prev.map((row) => (row.id === data.id ? data : row)));
+      showToast(
+        nextActive
+          ? `"${item.name}" aktif di Kasir.`
+          : `"${item.name}" disembunyikan dari Kasir.`,
+        "success",
+      );
+      router.refresh();
+    } catch {
+      setItems((prev) =>
+        prev.map((row) =>
+          row.id === item.id ? { ...row, isActive: item.isActive } : row,
+        ),
+      );
+      showToast("Terjadi gangguan jaringan. Status dikembalikan.", "error");
+    } finally {
+      setPendingToggleIds((prev) => {
+        const next = new Set(prev);
+        next.delete(item.id);
+        return next;
+      });
+    }
+  };
+
+  const handleSaved = (saved: MenuItemAdminDto, mode: "create" | "edit") => {
+    setItems((prev) =>
+      sortItems(
+        mode === "edit"
+          ? prev.map((row) => (row.id === saved.id ? saved : row))
+          : [...prev, saved],
+      ),
+    );
+    router.refresh();
+  };
+
+  const handleDeleted = (deletedId: string) => {
+    setItems((prev) => prev.filter((row) => row.id !== deletedId));
+    router.refresh();
+  };
+
+  return (
+    <>
+      <MenuPageHeader
+        subtitle={`${items.length} menu • ${activeCount} aktif • ${initialData.storeName}`}
+        action={
+          <Button
+            variant="primary"
+            onClick={openCreateDrawer}
+            className="rounded-full px-5"
+          >
+            <Plus className="size-4" aria-hidden="true" />
+            Tambah Menu
+          </Button>
+        }
+      />
+
+      <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5">
+        {/* Toolbar */}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2.5">
+            <SearchInput
+              value={search}
+              onChange={setSearch}
+              placeholder="Cari nama menu..."
+              className="w-full max-w-xs"
+            />
+
+            <div className="flex flex-wrap items-center gap-2">
+              <Chip
+                selected={selectedCategoryId === "ALL"}
+                onClick={() => setSelectedCategoryId("ALL")}
+              >
+                Semua
+              </Chip>
+              {initialData.categories.map((cat) => (
+                <Chip
+                  key={cat.id}
+                  selected={selectedCategoryId === cat.id}
+                  onClick={() => setSelectedCategoryId(cat.id)}
+                >
+                  {cat.name}
+                </Chip>
+              ))}
+            </div>
+          </div>
+
+          <p className="text-xs font-medium whitespace-nowrap text-ink-secondary tabular-nums">
+            Menampilkan {filteredItems.length} dari {items.length} menu
+          </p>
+        </div>
+
+        {/* Catalog Table */}
+        <div className="mt-4 overflow-hidden rounded-2xl border border-border-subtle bg-surface">
+          {filteredItems.length === 0 ? (
+            <div className="flex flex-col items-center justify-center px-6 py-16 text-center">
+              <span className="flex size-14 items-center justify-center rounded-2xl bg-surface-tonal text-ink-muted">
+                <UtensilsCrossed className="size-6" aria-hidden="true" />
+              </span>
+              <h2 className="mt-4 text-base font-semibold text-ink-primary">
+                {items.length === 0
+                  ? "Belum ada menu di katalog"
+                  : "Menu tidak ditemukan"}
+              </h2>
+              <p className="mt-1 max-w-sm text-sm text-ink-secondary">
+                {items.length === 0
+                  ? "Tambahkan menu pertama agar langsung tampil di layar Kasir."
+                  : "Coba ubah kata kunci pencarian atau filter kategori."}
+              </p>
+              {items.length === 0 ? (
+                <Button
+                  variant="primary"
+                  onClick={openCreateDrawer}
+                  className="mt-5 rounded-full"
+                >
+                  <Plus className="size-4" aria-hidden="true" />
+                  Tambah Menu Pertama
+                </Button>
+              ) : (
+                <Button
+                  variant="outlined"
+                  onClick={() => {
+                    setSearch("");
+                    setSelectedCategoryId("ALL");
+                  }}
+                  className="mt-5 rounded-full"
+                >
+                  Reset Filter
+                </Button>
+              )}
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[780px] border-collapse text-left">
+                <thead>
+                  <tr className="border-b border-border-subtle bg-surface-subtle text-xs font-semibold text-ink-secondary">
+                    <th className="px-5 py-3.5">Menu</th>
+                    <th className="px-4 py-3.5">Kategori</th>
+                    <th className="px-4 py-3.5">Harga</th>
+                    <th className="px-4 py-3.5">Varian</th>
+                    <th className="px-4 py-3.5">Status</th>
+                    <th className="px-4 py-3.5 text-center">Aktif di Kasir</th>
+                    <th className="px-5 py-3.5 text-right">Ubah</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border-subtle">
+                  {filteredItems.map((item) => {
+                    const tone = getCategoryToneStyle(item.categoryColorTone);
+                    const isToggling = pendingToggleIds.has(item.id);
+                    const isSelectedForEdit =
+                      drawerOpen &&
+                      drawerMode === "edit" &&
+                      editingItem?.id === item.id;
+
+                    return (
+                      <tr
+                        key={item.id}
+                        className={cn(
+                          "transition-colors hover:bg-surface-subtle/70",
+                          isSelectedForEdit && "bg-primary-container/20",
+                        )}
+                      >
+                        <td className="px-5 py-3.5">
+                          <div className="flex items-center gap-3.5">
+                            <div
+                              className={cn(
+                                "flex size-11 shrink-0 items-center justify-center overflow-hidden rounded-xl",
+                                tone.bgClass,
+                              )}
+                            >
+                              {item.imageUrl ? (
+                                // eslint-disable-next-line @next/next/no-img-element
+                                <img
+                                  src={item.imageUrl}
+                                  alt={item.name}
+                                  className="size-full object-cover"
+                                />
+                              ) : (
+                                <CategoryIcon
+                                  iconKey={item.categoryIconKey}
+                                  className={cn("size-5", tone.fgClass)}
+                                />
+                              )}
+                            </div>
+                            <div className="min-w-0">
+                              <p className="truncate text-sm font-semibold text-ink-primary">
+                                {item.name}
+                              </p>
+                              <p className="max-w-xs truncate text-xs text-ink-secondary">
+                                {item.description || "Tanpa deskripsi"}
+                              </p>
+                            </div>
+                          </div>
+                        </td>
+                        <td className="px-4 py-3.5 text-sm text-ink-secondary">
+                          {item.categoryName}
+                        </td>
+                        <td
+                          className={cn(
+                            "px-4 py-3.5 text-sm font-bold whitespace-nowrap tabular-nums",
+                            item.isActive ? "text-primary" : "text-ink-primary",
+                          )}
+                        >
+                          {formatIdr(item.priceIdr)}
+                        </td>
+                        <td className="px-4 py-3.5 text-sm whitespace-nowrap text-ink-secondary">
+                          {item.variantGroupCount > 0
+                            ? `${item.variantGroupCount} grup varian`
+                            : "Tanpa varian"}
+                        </td>
+                        <td className="px-4 py-3.5">
+                          <Badge variant={item.isActive ? "success" : "danger"}>
+                            {item.isActive ? "Aktif" : "Nonaktif"}
+                          </Badge>
+                        </td>
+                        <td className="px-4 py-3.5">
+                          <div className="flex justify-center">
+                            <Switch
+                              checked={item.isActive}
+                              onCheckedChange={(checked) =>
+                                handleToggleActive(item, checked)
+                              }
+                              disabled={isToggling}
+                              aria-label={`Aktifkan ${item.name} di Kasir`}
+                            />
+                          </div>
+                        </td>
+                        <td className="px-5 py-3.5">
+                          <div className="flex justify-end">
+                            <button
+                              type="button"
+                              onClick={() => openEditDrawer(item)}
+                              aria-label={`Ubah ${item.name}`}
+                              className="inline-flex size-11 cursor-pointer items-center justify-center rounded-xl bg-surface-subtle text-ink-secondary transition-colors hover:bg-active-pill hover:text-on-primary-container focus-visible:outline-2 focus-visible:outline-primary"
+                            >
+                              <Pencil className="size-4" aria-hidden="true" />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      </div>
+
+      <EditMenuDrawer
+        open={drawerOpen}
+        mode={drawerMode}
+        item={editingItem}
+        categories={initialData.categories}
+        variantGroups={initialData.variantGroups}
+        onClose={() => setDrawerOpen(false)}
+        onSaved={handleSaved}
+        onDeleted={handleDeleted}
+      />
+    </>
+  );
+}

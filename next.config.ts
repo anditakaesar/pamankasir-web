@@ -10,7 +10,7 @@ const nextConfig: NextConfig = {
       },
     },
   },
-  serverExternalPackages: ["argon2"],
+  serverExternalPackages: ["argon2", "sharp"],
   agentRules: false,
 };
 

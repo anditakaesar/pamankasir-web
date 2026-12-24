@@ -1,0 +1,269 @@
+import { describe, expect, test } from "bun:test";
+import { mkdtemp, rm, stat } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import sharp from "sharp";
+import {
+  computeNormalizedCategoryOrder,
+  getVariantRuleSummaryBadge,
+  isValidStoreImageUrl,
+  normalizeSelectionBounds,
+  upsertVariantGroupSchema,
+} from "@/lib/menu/schemas";
+import { LocalDiskStorageProvider } from "@/lib/storage/local-disk";
+import {
+  MAX_MENU_IMAGE_BYTES,
+  MENU_IMAGE_DIMENSION,
+  StorageValidationError,
+} from "@/lib/storage/types";
+
+describe("isValidStoreImageUrl", () => {
+  test("accepts matching store UUID webp URL", () => {
+    expect(
+      isValidStoreImageUrl(
+        "store_123",
+        "/api/uploads/store_123/550e8400-e29b-41d4-a716-446655440000.webp",
+      ),
+    ).toBe(true);
+  });
+
+  test("rejects cross-store, traversal, external, or non-webp URLs", () => {
+    expect(
+      isValidStoreImageUrl(
+        "store_123",
+        "/api/uploads/other_store/550e8400-e29b-41d4-a716-446655440000.webp",
+      ),
+    ).toBe(false);
+    expect(
+      isValidStoreImageUrl(
+        "store_123",
+        "/api/uploads/store_123/../secret.webp",
+      ),
+    ).toBe(false);
+    expect(
+      isValidStoreImageUrl(
+        "store_123",
+        "https://evil.example/api/uploads/store_123/550e8400-e29b-41d4-a716-446655440000.webp",
+      ),
+    ).toBe(false);
+    expect(
+      isValidStoreImageUrl(
+        "store_123",
+        "/api/uploads/store_123/550e8400-e29b-41d4-a716-446655440000.png",
+      ),
+    ).toBe(false);
+  });
+});
+
+describe("computeNormalizedCategoryOrder", () => {
+  test("moves item up and clamps out-of-range positions to 1..N", () => {
+    expect(computeNormalizedCategoryOrder(["a", "b", "c"], "c", 1)).toEqual([
+      "c",
+      "a",
+      "b",
+    ]);
+    expect(computeNormalizedCategoryOrder(["a", "b", "c"], "a", 99)).toEqual([
+      "b",
+      "c",
+      "a",
+    ]);
+    expect(computeNormalizedCategoryOrder(["a", "b", "c"], "b", 0)).toEqual([
+      "b",
+      "a",
+      "c",
+    ]);
+  });
+
+  test("inserts a new ID at desired 1-based position", () => {
+    expect(computeNormalizedCategoryOrder(["a", "b", "c"], "d", 2)).toEqual([
+      "a",
+      "d",
+      "b",
+      "c",
+    ]);
+  });
+});
+
+describe("variant group rules & schema", () => {
+  test("normalizes canonical bounds per rule", () => {
+    expect(
+      normalizeSelectionBounds({ selectionRule: "OPTIONAL_SINGLE" }),
+    ).toEqual({ minSelect: 0, maxSelect: 1 });
+    expect(
+      normalizeSelectionBounds({ selectionRule: "REQUIRED_SINGLE" }),
+    ).toEqual({ minSelect: 1, maxSelect: 1 });
+    expect(normalizeSelectionBounds({ selectionRule: "MULTIPLE" })).toEqual({
+      minSelect: 0,
+      maxSelect: null,
+    });
+    expect(
+      normalizeSelectionBounds({
+        selectionRule: "CUSTOM",
+        minSelect: 2,
+        maxSelect: 4,
+      }),
+    ).toEqual({ minSelect: 2, maxSelect: 4 });
+  });
+
+  test("rejects invalid CUSTOM bounds, empty options, and negative priceDelta", () => {
+    const badMax = upsertVariantGroupSchema.safeParse({
+      name: "Topping",
+      selectionRule: "CUSTOM",
+      minSelect: 3,
+      maxSelect: 2,
+      options: [{ name: "Boba", priceDeltaIdr: 5000 }],
+    });
+    expect(badMax.success).toBe(false);
+
+    const noOptions = upsertVariantGroupSchema.safeParse({
+      name: "Topping",
+      selectionRule: "MULTIPLE",
+      options: [],
+    });
+    expect(noOptions.success).toBe(false);
+
+    const negativeDelta = upsertVariantGroupSchema.safeParse({
+      name: "Topping",
+      selectionRule: "MULTIPLE",
+      options: [{ name: "Boba", priceDeltaIdr: -1000 }],
+    });
+    expect(negativeDelta.success).toBe(false);
+  });
+
+  test("accepts CUSTOM with null maxSelect (unlimited)", () => {
+    const ok = upsertVariantGroupSchema.safeParse({
+      name: "Extra",
+      selectionRule: "CUSTOM",
+      minSelect: 1,
+      maxSelect: null,
+      options: [{ name: "Shot Espresso", priceDeltaIdr: 6000 }],
+    });
+    expect(ok.success).toBe(true);
+  });
+
+  test("formats variant summary badges consistently", () => {
+    expect(
+      getVariantRuleSummaryBadge({
+        selectionRule: "REQUIRED_SINGLE",
+        minSelect: 1,
+        maxSelect: 1,
+        menuItemCount: 10,
+      }),
+    ).toBe("Wajib • 1 • 10 menu");
+    expect(
+      getVariantRuleSummaryBadge({
+        selectionRule: "OPTIONAL_SINGLE",
+        minSelect: 0,
+        maxSelect: 1,
+        menuItemCount: 6,
+      }),
+    ).toBe("Opsional • 0–1 • 6 menu");
+    expect(
+      getVariantRuleSummaryBadge({
+        selectionRule: "MULTIPLE",
+        minSelect: 0,
+        maxSelect: null,
+        menuItemCount: 4,
+      }),
+    ).toBe("Banyak • 0+ • 4 menu");
+    expect(
+      getVariantRuleSummaryBadge({
+        selectionRule: "CUSTOM",
+        minSelect: 1,
+        maxSelect: 3,
+        menuItemCount: 2,
+      }),
+    ).toBe("Kustom • 1–3 • 2 menu");
+  });
+});
+
+describe("LocalDiskStorageProvider", () => {
+  test("resizes valid PNG to 512x512 WebP, reads back, and deletes cleanly", async () => {
+    const tempDir = await mkdtemp(
+      path.join(os.tmpdir(), "paman-kasir-upload-"),
+    );
+    try {
+      const storage = new LocalDiskStorageProvider(tempDir);
+      const sourcePng = await sharp({
+        create: {
+          width: 800,
+          height: 600,
+          channels: 3,
+          background: { r: 0, g: 106, b: 96 },
+        },
+      })
+        .png()
+        .toBuffer();
+
+      const saved = await storage.saveMenuImage({
+        storeId: "seed-store-test",
+        buffer: sourcePng,
+        mimeType: "image/png",
+      });
+
+      expect(saved.url).toMatch(
+        /^\/api\/uploads\/seed-store-test\/[a-f0-9-]+\.webp$/,
+      );
+      expect(storage.keyFromUrl("seed-store-test", saved.url)).toBe(saved.key);
+      expect(storage.keyFromUrl("other-store", saved.url)).toBeNull();
+
+      const readBack = await storage.read(saved.key);
+      expect(readBack).not.toBeNull();
+      expect(readBack?.contentType).toBe("image/webp");
+
+      const meta = await sharp(readBack!.buffer).metadata();
+      expect(meta.format).toBe("webp");
+      expect(meta.width).toBe(MENU_IMAGE_DIMENSION);
+      expect(meta.height).toBe(MENU_IMAGE_DIMENSION);
+
+      await storage.delete(saved.key);
+      expect(await storage.read(saved.key)).toBeNull();
+
+      // Deleting again is idempotent
+      await expect(storage.delete(saved.key)).resolves.toBeUndefined();
+
+      const diskPath = path.join(tempDir, saved.key);
+      await expect(stat(diskPath)).rejects.toThrow();
+    } finally {
+      await rm(tempDir, { recursive: true, force: true });
+    }
+  });
+
+  test("rejects disallowed MIME, spoofed content, oversized buffer, and path traversal", async () => {
+    const tempDir = await mkdtemp(
+      path.join(os.tmpdir(), "paman-kasir-upload-"),
+    );
+    try {
+      const storage = new LocalDiskStorageProvider(tempDir);
+
+      await expect(
+        storage.saveMenuImage({
+          storeId: "store-1",
+          buffer: Buffer.from("<svg></svg>"),
+          mimeType: "image/svg+xml",
+        }),
+      ).rejects.toBeInstanceOf(StorageValidationError);
+
+      await expect(
+        storage.saveMenuImage({
+          storeId: "store-1",
+          buffer: Buffer.from("not actually a jpeg"),
+          mimeType: "image/jpeg",
+        }),
+      ).rejects.toBeInstanceOf(StorageValidationError);
+
+      await expect(
+        storage.saveMenuImage({
+          storeId: "store-1",
+          buffer: Buffer.alloc(MAX_MENU_IMAGE_BYTES + 1),
+          mimeType: "image/png",
+        }),
+      ).rejects.toBeInstanceOf(StorageValidationError);
+
+      expect(await storage.read("store-1/../../etc/passwd")).toBeNull();
+      expect(await storage.read("../store-1/abc.webp")).toBeNull();
+    } finally {
+      await rm(tempDir, { recursive: true, force: true });
+    }
+  });
+});

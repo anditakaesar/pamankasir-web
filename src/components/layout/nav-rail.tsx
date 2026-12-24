@@ -16,7 +16,7 @@ export function NavRail({ storeName }: { storeName: string }) {
   return (
     <aside
       aria-label={t("nav.mainAria")}
-      className="hidden h-dvh w-[88px] shrink-0 flex-col items-center justify-between border-r border-border-subtle bg-surface px-2 py-4 md:flex"
+      className="hidden h-dvh w-[88px] shrink-0 flex-col items-center justify-between overflow-y-auto border-r border-border-subtle bg-surface px-2 py-4 md:flex"
     >
       {/* Top Brand Mark */}
       <Link

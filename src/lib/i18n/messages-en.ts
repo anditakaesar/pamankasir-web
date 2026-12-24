@@ -199,6 +199,7 @@ export const messagesEn: Record<TranslationKey, string> = {
     "Connection lost while saving order. Check your network and try again.",
   "payment.clearKey": "C",
   "payment.backspaceAria": "Delete last digit",
+  "payment.notePrefix": "Note",
 
   // Receipt Preview Modal
   "receipt.successTitle": "Payment Successful • {orderNumber}",

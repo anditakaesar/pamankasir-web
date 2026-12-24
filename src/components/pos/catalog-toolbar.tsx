@@ -45,7 +45,7 @@ export function CatalogToolbar({
         <div
           role="group"
           aria-label={t("pos.viewGroupAria")}
-          className="inline-flex h-12 shrink-0 items-center rounded-full border border-border-subtle bg-surface p-0.5 md:h-[46px]"
+          className="inline-flex h-12 shrink-0 items-center rounded-full border border-border-subtle bg-surface p-0.5"
         >
           <button
             type="button"
@@ -53,7 +53,7 @@ export function CatalogToolbar({
             aria-pressed={viewMode === "grid"}
             onClick={() => onViewModeChange("grid")}
             className={cn(
-              "inline-flex size-11 cursor-pointer items-center justify-center rounded-full transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary md:size-10",
+              "inline-flex size-11 cursor-pointer items-center justify-center rounded-full transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary",
               viewMode === "grid"
                 ? "bg-active-pill text-on-primary-container"
                 : "text-ink-muted hover:text-ink-primary",
@@ -68,7 +68,7 @@ export function CatalogToolbar({
             aria-pressed={viewMode === "list"}
             onClick={() => onViewModeChange("list")}
             className={cn(
-              "inline-flex size-11 cursor-pointer items-center justify-center rounded-full transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary md:size-10",
+              "inline-flex size-11 cursor-pointer items-center justify-center rounded-full transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary",
               viewMode === "list"
                 ? "bg-active-pill text-on-primary-container"
                 : "text-ink-muted hover:text-ink-primary",

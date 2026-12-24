@@ -35,7 +35,7 @@ export function ProductCard({
       className={cn(
         "flex flex-col overflow-hidden rounded-2xl border bg-surface p-2.5 transition-colors md:p-3",
         isSelected
-          ? "border-2 border-primary shadow-xs"
+          ? "border-2 border-primary bg-[#f0faf8] shadow-xs"
           : "border-border-subtle hover:border-border-strong",
       )}
     >

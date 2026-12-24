@@ -196,6 +196,7 @@ export const messagesId = {
     "Koneksi terputus saat menyimpan pesanan. Periksa jaringan lalu coba lagi.",
   "payment.clearKey": "C",
   "payment.backspaceAria": "Hapus satu digit",
+  "payment.notePrefix": "Catatan",
 
   // Receipt Preview Modal
   "receipt.successTitle": "Pembayaran Berhasil • {orderNumber}",

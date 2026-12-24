@@ -9,9 +9,10 @@ export interface SlideOverDrawerProps {
   open: boolean;
   onClose: () => void;
   title: string;
+  titleBadge?: ReactNode;
   description?: string;
   headerActions?: ReactNode;
-  width?: "md" | "lg";
+  width?: "md" | "440" | "lg";
   mobileVariant?: "fullscreen" | "sheet";
   children: ReactNode;
   footer?: ReactNode;
@@ -22,6 +23,7 @@ export interface SlideOverDrawerProps {
 
 const widthClasses = {
   md: "md:w-[420px]",
+  "440": "md:w-[440px]",
   lg: "md:w-[460px]",
 };
 
@@ -29,6 +31,7 @@ export function SlideOverDrawer({
   open,
   onClose,
   title,
+  titleBadge,
   description,
   headerActions,
   width = "lg",
@@ -121,12 +124,15 @@ export function SlideOverDrawer({
               </button>
             ) : null}
             <div className="min-w-0">
-              <h2
-                id={titleId}
-                className="truncate text-lg font-semibold text-ink-primary"
-              >
-                {title}
-              </h2>
+              <div className="flex items-center gap-2">
+                <h2
+                  id={titleId}
+                  className="truncate text-lg font-semibold text-ink-primary"
+                >
+                  {title}
+                </h2>
+                {titleBadge}
+              </div>
               {description ? (
                 <p
                   id={descId}

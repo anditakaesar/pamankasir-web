@@ -106,6 +106,19 @@ export function OrdersHistoryWorkspace({
   const hasMountedRef = useRef(false);
   const requestSeqRef = useRef(0);
 
+  // Auto-close portrait/mobile detail drawer when rotating back to landscape (lg+)
+  useEffect(() => {
+    if (typeof window === "undefined" || !window.matchMedia) return;
+    const mql = window.matchMedia("(min-width: 1024px)");
+    const handleChange = (e: MediaQueryListEvent) => {
+      if (e.matches) {
+        setMobileDetailOpen(false);
+      }
+    };
+    mql.addEventListener("change", handleChange);
+    return () => mql.removeEventListener("change", handleChange);
+  }, []);
+
   // Debounce search input by 250ms
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -336,7 +349,7 @@ export function OrdersHistoryWorkspace({
                   setDatePreset(e.target.value as OrderDatePreset)
                 }
                 aria-label={t("orders.dateRangeAria")}
-                className="min-h-10 cursor-pointer bg-transparent pr-1 text-sm font-semibold text-ink-primary focus:outline-none"
+                className="min-h-11 cursor-pointer bg-transparent pr-1 text-sm font-semibold text-ink-primary focus:outline-none"
               >
                 {DATE_PRESETS.map((preset) => (
                   <option key={preset.value} value={preset.value}>
@@ -469,7 +482,7 @@ export function OrdersHistoryWorkspace({
                   selected={orderTypeFilter === opt.value}
                   showCheck={false}
                   onClick={() => setOrderTypeFilter(opt.value)}
-                  className="px-3 text-xs font-semibold"
+                  className="min-w-11 px-3 text-xs font-semibold"
                 >
                   {t(opt.labelKey)}
                 </Chip>
@@ -490,7 +503,7 @@ export function OrdersHistoryWorkspace({
                   selected={paymentMethodFilter === opt.value}
                   showCheck={false}
                   onClick={() => setPaymentMethodFilter(opt.value)}
-                  className="px-3 text-xs font-semibold"
+                  className="min-w-11 px-3 text-xs font-semibold"
                 >
                   {t(opt.labelKey)}
                 </Chip>
@@ -728,7 +741,7 @@ export function OrdersHistoryWorkspace({
             </Badge>
           ) : undefined
         }
-        width="md"
+        width="440"
         bodyClassName="overflow-hidden p-0"
       >
         <OrderDetailPane

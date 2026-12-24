@@ -1,7 +1,7 @@
 "use client";
 
 import { ArrowRight, ShoppingBag, Trash2 } from "lucide-react";
-import { useMemo, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { useCart } from "@/components/pos/cart-provider";
 import { CatalogEmptyState } from "@/components/pos/catalog-empty-state";
 import { CatalogHeader } from "@/components/pos/catalog-header";
@@ -11,9 +11,11 @@ import {
 } from "@/components/pos/catalog-toolbar";
 import { MobileCartSheet } from "@/components/pos/mobile-cart-sheet";
 import { OrderTicketPanel } from "@/components/pos/order-ticket-panel";
+import { PortraitStickyCartBar } from "@/components/pos/portrait-sticky-cart-bar";
 import { ProductCard } from "@/components/pos/product-card";
 import { ProductListRow } from "@/components/pos/product-list-row";
 import { VariantPickerModal } from "@/components/pos/variant-picker-modal";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
 import { SlideOverDrawer } from "@/components/ui/slide-over-drawer";
@@ -105,6 +107,20 @@ export function PosRegisterWorkspace({ data }: PosRegisterWorkspaceProps) {
   const [clearModalOpen, setClearModalOpen] = useState(false);
   const [cartSheetOpen, setCartSheetOpen] = useState(false);
   const [mobileTicketOpen, setMobileTicketOpen] = useState(false);
+
+  // Auto-close portrait/mobile drawers when rotating back to landscape (lg+)
+  useEffect(() => {
+    if (typeof window === "undefined" || !window.matchMedia) return;
+    const mql = window.matchMedia("(min-width: 1024px)");
+    const handleChange = (e: MediaQueryListEvent) => {
+      if (e.matches) {
+        setMobileTicketOpen(false);
+        setCartSheetOpen(false);
+      }
+    };
+    mql.addEventListener("change", handleChange);
+    return () => mql.removeEventListener("change", handleChange);
+  }, []);
 
   const cartSummaryText = useMemo(
     () => state.items.map((line) => `${line.qty}× ${line.name}`).join(", "),
@@ -281,8 +297,8 @@ export function PosRegisterWorkspace({ data }: PosRegisterWorkspaceProps) {
         {/* In-flow Bottom Cart Bar (<lg) */}
         <div
           className={cn(
-            "shrink-0 border-t border-border-subtle bg-surface px-4 py-3 shadow-[0_-4px_12px_rgba(15,23,42,0.06)] lg:hidden",
-            totalQty === 0 && "hidden md:block",
+            "shrink-0 border-t border-border-subtle bg-surface px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[0_-4px_12px_rgba(15,23,42,0.06)] lg:hidden",
+            totalQty === 0 && "hidden",
           )}
         >
           {/* Mobile (<md) Cart Bar */}
@@ -317,23 +333,14 @@ export function PosRegisterWorkspace({ data }: PosRegisterWorkspaceProps) {
             </button>
           </div>
 
-          {/* Tablet Portrait (md–lg) Cart Bar */}
-          <button
-            type="button"
-            onClick={() => setMobileTicketOpen(true)}
-            className="hidden min-h-12 w-full cursor-pointer items-center justify-between gap-3 rounded-xl bg-primary px-4 text-white transition-colors hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary md:flex"
-          >
-            <span className="inline-flex items-center gap-2 text-sm font-semibold">
-              <ShoppingBag className="size-4 shrink-0" aria-hidden="true" />
-              <span className="tabular-nums">
-                {t("pos.orderDetailSummary", { count: totalQty })}
-              </span>
-            </span>
-            <span className="inline-flex items-center gap-1.5 text-sm font-bold tabular-nums">
-              {formatIdr(breakdown.grandTotalIdr)}
-              <ArrowRight className="size-4 shrink-0" aria-hidden="true" />
-            </span>
-          </button>
+          {/* Tablet Portrait (md–lg) Cart Bar (FigCraft 17) */}
+          <PortraitStickyCartBar
+            totalQty={totalQty}
+            summaryText={cartSummaryText}
+            grandTotalIdr={breakdown.grandTotalIdr}
+            onRequestClearCart={() => setClearModalOpen(true)}
+            onOpenDrawer={() => setMobileTicketOpen(true)}
+          />
         </div>
       </section>
 
@@ -365,29 +372,31 @@ export function PosRegisterWorkspace({ data }: PosRegisterWorkspaceProps) {
         open={mobileTicketOpen}
         onClose={() => setMobileTicketOpen(false)}
         title={isMobile ? t("pos.ticketDetailTitle") : t("pos.ticketTitle")}
-        description={
-          isMobile ? undefined : t("pos.itemsSelected", { count: totalQty })
+        titleBadge={
+          !isMobile ? (
+            <Badge variant="primary" className="shrink-0 tabular-nums">
+              {t("common.itemCount", { count: totalQty })}
+            </Badge>
+          ) : undefined
         }
         mobileVariant="fullscreen"
         headerActions={
-          isMobile ? (
-            <button
-              type="button"
-              disabled={totalQty === 0}
-              onClick={() => setClearModalOpen(true)}
-              aria-label={t("pos.clearCartAria")}
-              className="inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-xl text-danger transition-colors hover:bg-danger-bg focus-visible:outline-2 focus-visible:outline-danger disabled:pointer-events-none disabled:opacity-40"
-            >
-              <Trash2 className="size-5" aria-hidden="true" />
-            </button>
-          ) : undefined
+          <button
+            type="button"
+            disabled={totalQty === 0}
+            onClick={() => setClearModalOpen(true)}
+            aria-label={t("pos.clearCartAria")}
+            className="inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-xl text-danger transition-colors hover:bg-danger-bg focus-visible:outline-2 focus-visible:outline-danger disabled:pointer-events-none disabled:opacity-40"
+          >
+            <Trash2 className="size-5" aria-hidden="true" />
+          </button>
         }
         width="md"
         bodyClassName="overflow-hidden p-0"
       >
         <OrderTicketPanel
           store={data.store}
-          hideHeaderTitle
+          hideHeaderBar
           layout={isMobile ? "mobile-screen" : "panel"}
           onAddMore={() => setMobileTicketOpen(false)}
           onEditLine={handleEditTicketLine}

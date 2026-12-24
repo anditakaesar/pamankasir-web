@@ -3,6 +3,7 @@
 import { useCallback, useSyncExternalStore } from "react";
 
 export const MOBILE_MEDIA_QUERY = "(max-width: 767.98px)";
+export const DESKTOP_MEDIA_QUERY = "(min-width: 1024px)";
 
 function getServerSnapshot(): boolean {
   return false;
@@ -35,4 +36,8 @@ export function useMediaQuery(query: string): boolean {
 
 export function useIsMobile(): boolean {
   return useMediaQuery(MOBILE_MEDIA_QUERY);
+}
+
+export function useIsDesktop(): boolean {
+  return useMediaQuery(DESKTOP_MEDIA_QUERY);
 }

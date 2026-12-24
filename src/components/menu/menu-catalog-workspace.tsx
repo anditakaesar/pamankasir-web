@@ -256,8 +256,8 @@ export function MenuCatalogWorkspace({
           </div>
         ) : (
           <>
-            {/* Mobile Card List (M10) */}
-            <div className="mt-4 flex flex-col gap-2.5 md:hidden">
+            {/* Mobile & Tablet Portrait Card List (<lg) */}
+            <div className="mt-4 flex flex-col gap-2.5 lg:hidden">
               {filteredItems.map((item) => {
                 const tone = getCategoryToneStyle(item.categoryColorTone);
                 const isToggling = pendingToggleIds.has(item.id);
@@ -351,8 +351,8 @@ export function MenuCatalogWorkspace({
               })}
             </div>
 
-            {/* Desktop/Tablet Catalog Table */}
-            <div className="mt-4 hidden overflow-hidden rounded-2xl border border-border-subtle bg-surface md:block">
+            {/* Desktop/Landscape Catalog Table (lg+) */}
+            <div className="mt-4 hidden overflow-hidden rounded-2xl border border-border-subtle bg-surface lg:block">
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[780px] border-collapse text-left">
                   <thead>

@@ -62,7 +62,7 @@ export function LoginForm({ callbackUrl }: { callbackUrl?: string }) {
             aria-label={
               showPassword ? t("auth.hidePassword") : t("auth.showPassword")
             }
-            className="inline-flex size-9 cursor-pointer items-center justify-center rounded-lg text-ink-muted transition-colors hover:bg-surface-tonal hover:text-ink-primary focus-visible:outline-2 focus-visible:outline-primary"
+            className="-mr-2 inline-flex size-11 cursor-pointer items-center justify-center rounded-lg text-ink-muted transition-colors hover:bg-surface-tonal hover:text-ink-primary focus-visible:outline-2 focus-visible:outline-primary"
           >
             {showPassword ? (
               <EyeOff className="size-4" aria-hidden="true" />

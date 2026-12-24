@@ -59,7 +59,7 @@ export function SettingsSidebar({ storeName }: { storeName: string }) {
             {storeName} • {APP_VERSION_LABEL}
           </span>
         </div>
-        <div className="flex gap-2 overflow-x-auto pb-0.5">
+        <div className="scrollbar-none flex gap-2 overflow-x-auto pb-0.5">
           {SETTINGS_ITEMS.map(({ href, labelKey, icon: Icon }) => {
             const isActive =
               pathname === href || pathname.startsWith(`${href}/`);

@@ -35,6 +35,7 @@ export interface OrderTicketPanelProps {
   onDecrementLine: (line: CartLine) => void;
   onRequestClearCart: () => void;
   hideHeaderTitle?: boolean;
+  hideHeaderBar?: boolean;
   layout?: "panel" | "mobile-screen";
   onAddMore?: () => void;
 }
@@ -51,6 +52,7 @@ export function OrderTicketPanel({
   onDecrementLine,
   onRequestClearCart,
   hideHeaderTitle = false,
+  hideHeaderBar = false,
   layout = "panel",
   onAddMore,
 }: OrderTicketPanelProps) {
@@ -265,7 +267,7 @@ export function OrderTicketPanel({
       />
       <button
         type="submit"
-        className="inline-flex min-h-9 cursor-pointer items-center rounded-lg bg-primary px-3 text-xs font-semibold text-white hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-primary"
+        className="inline-flex min-h-11 cursor-pointer items-center rounded-lg bg-primary px-3 text-xs font-semibold text-white hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-primary"
       >
         {t("common.save")}
       </button>
@@ -273,7 +275,7 @@ export function OrderTicketPanel({
         type="button"
         onClick={handleClearDiscount}
         aria-label={t("pos.clearDiscountAria")}
-        className="inline-flex size-9 cursor-pointer items-center justify-center rounded-lg text-ink-muted hover:bg-surface-tonal hover:text-ink-primary focus-visible:outline-2 focus-visible:outline-primary"
+        className="inline-flex size-11 cursor-pointer items-center justify-center rounded-lg text-ink-muted hover:bg-surface-tonal hover:text-ink-primary focus-visible:outline-2 focus-visible:outline-primary"
       >
         <X className="size-4" aria-hidden="true" />
       </button>
@@ -356,7 +358,7 @@ export function OrderTicketPanel({
             />
             <button
               type="submit"
-              className="inline-flex min-h-9 cursor-pointer items-center rounded-lg bg-primary px-3 text-xs font-semibold text-white hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-primary"
+              className="inline-flex min-h-11 cursor-pointer items-center rounded-lg bg-primary px-3 text-xs font-semibold text-white hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-primary"
             >
               {t("common.apply")}
             </button>
@@ -367,7 +369,7 @@ export function OrderTicketPanel({
                 setOpenChargeInput("");
               }}
               aria-label={t("pos.openChargeCancelAria")}
-              className="inline-flex size-9 cursor-pointer items-center justify-center rounded-lg text-ink-muted hover:bg-surface-tonal hover:text-ink-primary focus-visible:outline-2 focus-visible:outline-primary"
+              className="inline-flex size-11 cursor-pointer items-center justify-center rounded-lg text-ink-muted hover:bg-surface-tonal hover:text-ink-primary focus-visible:outline-2 focus-visible:outline-primary"
             >
               <X className="size-4" aria-hidden="true" />
             </button>
@@ -531,28 +533,30 @@ export function OrderTicketPanel({
     <div className="flex h-full flex-col bg-surface">
       {/* Top Section */}
       <div className="flex shrink-0 flex-col gap-3 border-b border-border-subtle px-4 pt-4 pb-3.5">
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            {!hideHeaderTitle ? (
-              <h2 className="text-lg font-bold text-ink-primary">
-                {t("pos.ticketTitle")}
-              </h2>
-            ) : null}
-            <Badge variant="primary" className="tabular-nums">
-              {t("common.itemCount", { count: totalQty })}
-            </Badge>
-          </div>
+        {!hideHeaderBar ? (
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              {!hideHeaderTitle ? (
+                <h2 className="text-lg font-bold text-ink-primary">
+                  {t("pos.ticketTitle")}
+                </h2>
+              ) : null}
+              <Badge variant="primary" className="tabular-nums">
+                {t("common.itemCount", { count: totalQty })}
+              </Badge>
+            </div>
 
-          <button
-            type="button"
-            disabled={!hasItems}
-            onClick={onRequestClearCart}
-            aria-label={t("pos.clearCartAria")}
-            className="inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-xl text-danger transition-colors hover:bg-danger-bg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-danger disabled:pointer-events-none disabled:opacity-40"
-          >
-            <Trash2 className="size-5" aria-hidden="true" />
-          </button>
-        </div>
+            <button
+              type="button"
+              disabled={!hasItems}
+              onClick={onRequestClearCart}
+              aria-label={t("pos.clearCartAria")}
+              className="inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-xl text-danger transition-colors hover:bg-danger-bg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-danger disabled:pointer-events-none disabled:opacity-40"
+            >
+              <Trash2 className="size-5" aria-hidden="true" />
+            </button>
+          </div>
+        ) : null}
 
         {/* Order Type Toggle */}
         {orderTypeToggle}

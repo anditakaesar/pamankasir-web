@@ -4,6 +4,7 @@ import {
   ArrowLeft,
   Banknote,
   CheckCircle2,
+  ChevronDown,
   CreditCard,
   Loader2,
   NotebookPen,
@@ -79,6 +80,7 @@ export function PaymentCheckoutWorkspace({
   } | null>(null);
 
   const [previewTimestamp, setPreviewTimestamp] = useState<string | null>(null);
+  const [summaryExpanded, setSummaryExpanded] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [completedOrder, setCompletedOrder] = useState<OrderDetailDto | null>(
     null,
@@ -398,11 +400,137 @@ export function PaymentCheckoutWorkspace({
 
       {/* Main 2-Column Checkout Body */}
       <div className="min-h-0 flex-1 overflow-y-auto p-4 md:p-5">
-        <div className="mx-auto flex max-w-[1160px] flex-col gap-4 md:h-full md:gap-5 lg:flex-row lg:overflow-hidden">
-          {/* Left Column: Order Summary (440px on lg+, hidden on mobile) */}
+        <div className="mx-auto flex max-w-[1160px] flex-col gap-4 md:gap-5 lg:h-full lg:flex-row lg:overflow-hidden">
+          {/* Tablet Portrait (md–lg): Collapsible Order Summary Accordion */}
           <section
             aria-label={t("payment.orderSummaryAria")}
-            className="hidden min-h-0 flex-col rounded-2xl border border-border-subtle bg-surface md:flex lg:w-[440px] lg:shrink-0"
+            className="hidden shrink-0 flex-col overflow-hidden rounded-2xl border border-border-subtle bg-surface md:flex lg:hidden"
+          >
+            <button
+              type="button"
+              aria-expanded={summaryExpanded}
+              aria-controls="portrait-order-summary-body"
+              onClick={() => setSummaryExpanded((prev) => !prev)}
+              className="flex min-h-[52px] w-full cursor-pointer items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-surface-subtle focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary"
+            >
+              <div className="flex min-w-0 items-center gap-2.5">
+                <h2 className="shrink-0 text-sm font-bold text-ink-primary">
+                  {t("payment.orderSummaryTitle")}
+                </h2>
+                <Badge variant="primary" className="shrink-0 tabular-nums">
+                  {t("common.itemCount", { count: totalQty })}
+                </Badge>
+                <span className="truncate text-xs text-ink-secondary">
+                  {customerLabel} • {orderTypeLabel}
+                </span>
+              </div>
+
+              <div className="flex shrink-0 items-center gap-2">
+                <span className="text-sm font-bold text-primary tabular-nums">
+                  {formatIdr(breakdown.grandTotalIdr)}
+                </span>
+                <ChevronDown
+                  className={cn(
+                    "size-4 text-ink-secondary transition-transform",
+                    summaryExpanded && "rotate-180",
+                  )}
+                  aria-hidden="true"
+                />
+              </div>
+            </button>
+
+            {summaryExpanded ? (
+              <div
+                id="portrait-order-summary-body"
+                className="flex max-h-[260px] flex-col gap-3 overflow-y-auto border-t border-border-subtle px-4 py-3.5"
+              >
+                <div className="flex flex-col gap-2">
+                  {state.items.map((line) => (
+                    <div
+                      key={line.lineKey}
+                      className="flex items-start justify-between gap-3 rounded-xl border border-border-subtle bg-surface-subtle p-2.5"
+                    >
+                      <div className="flex min-w-0 items-start gap-2">
+                        <span className="inline-flex h-6 min-w-6 shrink-0 items-center justify-center rounded-md bg-active-pill px-1 text-xs font-bold text-on-primary-container tabular-nums">
+                          {line.qty}×
+                        </span>
+                        <div className="min-w-0">
+                          <p className="text-sm font-semibold text-ink-primary">
+                            {line.name}
+                          </p>
+                          {line.variantSummary ? (
+                            <p className="mt-0.5 text-xs text-ink-secondary">
+                              {line.variantSummary}
+                            </p>
+                          ) : null}
+                          {line.itemNote ? (
+                            <p className="mt-0.5 text-xs text-ink-muted italic">
+                              {t("payment.notePrefix")}: {line.itemNote}
+                            </p>
+                          ) : null}
+                        </div>
+                      </div>
+                      <span className="shrink-0 text-sm font-semibold text-ink-primary tabular-nums">
+                        {formatIdr(line.unitPriceIdr * line.qty)}
+                      </span>
+                    </div>
+                  ))}
+
+                  {state.orderNote.trim() ? (
+                    <div className="flex items-start gap-2 rounded-xl border border-dashed border-border-strong bg-canvas px-3 py-2 text-xs text-ink-secondary">
+                      <NotebookPen
+                        className="mt-0.5 size-3.5 shrink-0 text-ink-muted"
+                        aria-hidden="true"
+                      />
+                      <span>{state.orderNote.trim()}</span>
+                    </div>
+                  ) : null}
+                </div>
+
+                <div className="flex flex-col gap-1.5 rounded-xl bg-canvas p-3 text-sm">
+                  <div className="flex items-center justify-between text-ink-secondary">
+                    <span>{t("pos.subtotalLabel", { count: totalQty })}</span>
+                    <span className="font-medium text-ink-primary tabular-nums">
+                      {formatIdr(breakdown.subtotalIdr)}
+                    </span>
+                  </div>
+                  {breakdown.discountIdr > 0 ? (
+                    <div className="flex items-center justify-between text-ink-secondary">
+                      <span>{t("pos.discountLabel")}</span>
+                      <span className="font-medium text-danger tabular-nums">
+                        -{formatIdr(breakdown.discountIdr)}
+                      </span>
+                    </div>
+                  ) : null}
+                  {breakdown.appliedCharges.map((chg) => (
+                    <div
+                      key={chg.chargeId}
+                      className="flex items-center justify-between text-ink-secondary"
+                    >
+                      <span>{formatChargeRowLabel(chg)}</span>
+                      <span className="font-medium text-ink-primary tabular-nums">
+                        {formatIdr(chg.amountIdr)}
+                      </span>
+                    </div>
+                  ))}
+                  <div className="my-1 border-t border-border-subtle" />
+                  <div className="flex items-center justify-between">
+                    <span className="font-bold text-ink-primary">
+                      {t("pos.totalBill")}
+                    </span>
+                    <span className="text-base font-bold text-primary tabular-nums">
+                      {formatIdr(breakdown.grandTotalIdr)}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            ) : null}
+          </section>
+
+          {/* Left Column: Order Summary (440px on lg+, hidden below lg) */}
+          <section
+            aria-label={t("payment.orderSummaryAria")}
+            className="hidden min-h-0 flex-col rounded-2xl border border-border-subtle bg-surface lg:flex lg:w-[440px] lg:shrink-0"
           >
             <div className="flex shrink-0 items-center justify-between gap-2 border-b border-border-subtle px-5 py-4">
               <h2 className="text-base font-bold text-ink-primary">
@@ -442,7 +570,7 @@ export function PaymentCheckoutWorkspace({
                       ) : null}
                       {line.itemNote ? (
                         <p className="mt-0.5 text-xs text-ink-muted italic">
-                          Catatan: {line.itemNote}
+                          {t("payment.notePrefix")}: {line.itemNote}
                         </p>
                       ) : null}
                     </div>

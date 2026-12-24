@@ -13,7 +13,7 @@ COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 
 ENV NEXT_TELEMETRY_DISABLED=1
-RUN bun run db:generate && bun run build
+RUN mkdir -p public && bun run db:generate && bun run build
 
 FROM docker.io/oven/bun:1-slim AS migrate
 WORKDIR /app

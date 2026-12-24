@@ -26,6 +26,7 @@ import { Chip } from "@/components/ui/chip";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/components/ui/toast";
 import { cn, formatIdr, generateUuidV4 } from "@/lib/format";
+import { useI18n } from "@/lib/i18n/i18n-provider";
 import { formatChargeRowLabel } from "@/lib/pos/pricing";
 import { getQuickCashOptions } from "@/lib/pos/quick-cash";
 import {
@@ -66,6 +67,7 @@ export function PaymentCheckoutWorkspace({
   const router = useRouter();
   const { state, breakdown, totalQty, clearCart } = useCart();
   const { showToast } = useToast();
+  const { t, language } = useI18n();
 
   const [paymentMethod, setPaymentMethod] = useState<PosPaymentMethod>("CASH");
   // Tracks user cash edits anchored to the current grandTotalIdr so initial
@@ -101,8 +103,12 @@ export function PaymentCheckoutWorkspace({
   const isCashSufficient = changeDiffIdr >= 0;
 
   const quickCashOptions = useMemo(
-    () => getQuickCashOptions(breakdown.grandTotalIdr),
-    [breakdown.grandTotalIdr],
+    () =>
+      getQuickCashOptions(
+        breakdown.grandTotalIdr,
+        language === "EN" ? "Exact" : "Uang Pas",
+      ),
+    [breakdown.grandTotalIdr, language],
   );
 
   const handleDigit = useCallback(
@@ -220,7 +226,7 @@ export function PaymentCheckoutWorkspace({
         const message =
           body && "error" in body && typeof body.error === "string"
             ? body.error
-            : "Gagal menyimpan pesanan. Silakan coba lagi.";
+            : t("payment.saveError");
         showToast(message, "error");
         return;
       }
@@ -232,10 +238,7 @@ export function PaymentCheckoutWorkspace({
       clearCart();
     } catch {
       // Keep idempotencyKeyRef so retrying after a network timeout stays safe
-      showToast(
-        "Koneksi terputus saat menyimpan pesanan. Periksa jaringan lalu coba lagi.",
-        "error",
-      );
+      showToast(t("payment.networkError"), "error");
     } finally {
       submittingRef.current = false;
       setIsSubmitting(false);
@@ -313,13 +316,14 @@ export function PaymentCheckoutWorkspace({
     !isSubmitting &&
     (paymentMethod !== "CASH" || isCashSufficient);
 
-  const customerLabel = state.customerName.trim() || "Pelanggan Umum";
-  const orderTypeLabel = getOrderTypeLabel(state.orderType);
+  const customerLabel =
+    state.customerName.trim() || t("common.generalCustomer");
+  const orderTypeLabel = getOrderTypeLabel(state.orderType, language);
 
   const mobileBreakdownParts = [
     `Subtotal ${formatIdr(breakdown.subtotalIdr)}`,
     ...(breakdown.discountIdr > 0
-      ? [`Diskon -${formatIdr(breakdown.discountIdr)}`]
+      ? [`${t("pos.discountLabel")} -${formatIdr(breakdown.discountIdr)}`]
       : []),
     ...breakdown.appliedCharges.map(
       (chg) => `${chg.name} ${formatIdr(chg.amountIdr)}`,
@@ -333,18 +337,17 @@ export function PaymentCheckoutWorkspace({
           <ShoppingBag className="size-8" aria-hidden="true" />
         </div>
         <h1 className="mt-5 text-xl font-bold text-ink-primary">
-          Tidak ada pesanan aktif
+          {t("payment.emptyTitle")}
         </h1>
         <p className="mt-2 max-w-sm text-sm text-ink-secondary">
-          Pilih menu terlebih dahulu di halaman Kasir sebelum melanjutkan ke
-          pembayaran.
+          {t("payment.emptyDesc")}
         </p>
         <Link
           href="/kasir"
           className="mt-6 inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary px-5 text-sm font-semibold text-white transition-colors hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
         >
           <ArrowLeft className="size-4" aria-hidden="true" />
-          Kembali ke Kasir
+          {t("common.backToRegister")}
         </Link>
       </div>
     );
@@ -354,9 +357,9 @@ export function PaymentCheckoutWorkspace({
     <div className="flex h-full min-h-0 flex-col bg-canvas">
       {/* Mobile Top Bar (M06) */}
       <MobileTopBar
-        title="Pembayaran"
+        title={t("payment.title")}
         backHref="/kasir"
-        backLabel="Kembali ke Kasir"
+        backLabel={t("common.backToRegister")}
       />
 
       {/* Top Bar (72px, md+) */}
@@ -364,17 +367,20 @@ export function PaymentCheckoutWorkspace({
         <div className="flex min-w-0 items-center gap-3">
           <Link
             href="/kasir"
-            aria-label="Kembali ke Kasir"
+            aria-label={t("common.backToRegister")}
             className="inline-flex size-11 shrink-0 items-center justify-center rounded-xl border border-border-subtle bg-surface text-ink-primary transition-colors hover:bg-surface-tonal focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
           >
             <ArrowLeft className="size-5" aria-hidden="true" />
           </Link>
           <div className="min-w-0">
             <h1 className="truncate text-xl font-bold text-ink-primary">
-              Pembayaran
+              {t("payment.title")}
             </h1>
             <p className="truncate text-xs text-ink-secondary">
-              Pesanan Baru • {customerLabel} • {orderTypeLabel}
+              {t("payment.subtitle", {
+                customer: customerLabel,
+                orderType: orderTypeLabel,
+              })}
             </p>
           </div>
         </div>
@@ -386,7 +392,7 @@ export function PaymentCheckoutWorkspace({
           className="shrink-0"
         >
           <Printer className="size-4 shrink-0" aria-hidden="true" />
-          <span>Pratinjau Struk</span>
+          <span>{t("payment.previewReceipt")}</span>
         </Button>
       </header>
 
@@ -395,15 +401,15 @@ export function PaymentCheckoutWorkspace({
         <div className="mx-auto flex max-w-[1160px] flex-col gap-4 md:h-full md:gap-5 lg:flex-row lg:overflow-hidden">
           {/* Left Column: Order Summary (440px on lg+, hidden on mobile) */}
           <section
-            aria-label="Ringkasan pesanan"
+            aria-label={t("payment.orderSummaryAria")}
             className="hidden min-h-0 flex-col rounded-2xl border border-border-subtle bg-surface md:flex lg:w-[440px] lg:shrink-0"
           >
             <div className="flex shrink-0 items-center justify-between gap-2 border-b border-border-subtle px-5 py-4">
               <h2 className="text-base font-bold text-ink-primary">
-                Ringkasan Pesanan
+                {t("payment.orderSummaryTitle")}
               </h2>
               <Badge variant="primary" className="tabular-nums">
-                {totalQty} item
+                {t("common.itemCount", { count: totalQty })}
               </Badge>
             </div>
 
@@ -460,14 +466,14 @@ export function PaymentCheckoutWorkspace({
 
             <div className="flex shrink-0 flex-col gap-2 border-t border-border-subtle bg-canvas px-5 py-4 text-sm">
               <div className="flex items-center justify-between text-ink-secondary">
-                <span>Subtotal ({totalQty} item)</span>
+                <span>{t("pos.subtotalLabel", { count: totalQty })}</span>
                 <span className="font-medium text-ink-primary tabular-nums">
                   {formatIdr(breakdown.subtotalIdr)}
                 </span>
               </div>
               {breakdown.discountIdr > 0 ? (
                 <div className="flex items-center justify-between text-ink-secondary">
-                  <span>Diskon</span>
+                  <span>{t("pos.discountLabel")}</span>
                   <span className="font-medium text-danger tabular-nums">
                     -{formatIdr(breakdown.discountIdr)}
                   </span>
@@ -487,7 +493,7 @@ export function PaymentCheckoutWorkspace({
               <div className="my-1 border-t border-border-subtle" />
               <div className="flex items-center justify-between">
                 <span className="font-bold text-ink-primary">
-                  Total Tagihan
+                  {t("pos.totalBill")}
                 </span>
                 <span className="text-lg font-bold text-primary tabular-nums">
                   {formatIdr(breakdown.grandTotalIdr)}
@@ -498,13 +504,13 @@ export function PaymentCheckoutWorkspace({
 
           {/* Right Column: Payment Console */}
           <section
-            aria-label="Konsol pembayaran"
+            aria-label={t("payment.consoleAria")}
             className="flex min-h-0 flex-1 flex-col gap-4 md:rounded-2xl md:border md:border-border-subtle md:bg-surface md:p-5 lg:overflow-y-auto"
           >
             {/* Mobile-only Teal Total Summary Card (M06) */}
             <div className="flex flex-col gap-1.5 rounded-2xl bg-primary px-4 py-4 text-white shadow-xs md:hidden">
               <p className="truncate text-xs font-medium text-white/85">
-                Total Tagihan • {customerLabel} ({orderTypeLabel})
+                {t("pos.totalBill")} • {customerLabel} ({orderTypeLabel})
               </p>
               <p className="text-3xl/tight font-bold tabular-nums">
                 {formatIdr(breakdown.grandTotalIdr)}
@@ -518,7 +524,7 @@ export function PaymentCheckoutWorkspace({
             <div className="hidden flex-wrap items-center justify-between gap-3 rounded-2xl bg-primary-container px-5 py-4 md:flex">
               <div>
                 <p className="text-xs font-semibold tracking-wide text-on-primary-container/80 uppercase">
-                  Total Tagihan
+                  {t("pos.totalBill")}
                 </p>
                 <p className="mt-0.5 text-[28px]/tight font-bold text-on-primary-container tabular-nums">
                   {formatIdr(breakdown.grandTotalIdr)}
@@ -528,7 +534,9 @@ export function PaymentCheckoutWorkspace({
               {paymentMethod === "CASH" ? (
                 <div className="flex flex-col items-start rounded-xl bg-surface px-4 py-2 shadow-xs sm:items-end">
                   <span className="text-[11px] font-medium text-ink-secondary">
-                    {isCashSufficient ? "Kembalian" : "Kekurangan"}
+                    {isCashSufficient
+                      ? t("payment.change")
+                      : t("payment.shortage")}
                   </span>
                   <span
                     className={cn(
@@ -538,7 +546,9 @@ export function PaymentCheckoutWorkspace({
                   >
                     {isCashSufficient
                       ? formatIdr(changeDiffIdr)
-                      : `Kurang ${formatIdr(Math.abs(changeDiffIdr))}`}
+                      : t("payment.shortAmount", {
+                          amount: formatIdr(Math.abs(changeDiffIdr)),
+                        })}
                   </span>
                 </div>
               ) : (
@@ -547,7 +557,7 @@ export function PaymentCheckoutWorkspace({
                     className="size-4 shrink-0"
                     aria-hidden="true"
                   />
-                  <span>Nominal Pas</span>
+                  <span>{t("payment.exactAmount")}</span>
                 </div>
               )}
             </div>
@@ -555,11 +565,17 @@ export function PaymentCheckoutWorkspace({
             {/* Payment Method Selector */}
             <div className="flex flex-col gap-2">
               <span className="text-xs font-semibold tracking-wide text-ink-secondary uppercase">
-                Metode Pembayaran
+                {t("payment.methodHeading")}
               </span>
               <div className="grid grid-cols-3 gap-2.5">
-                {PAYMENT_METHODS.map(({ id, label, icon: Icon }) => {
+                {PAYMENT_METHODS.map(({ id, icon: Icon }) => {
                   const selected = paymentMethod === id;
+                  const methodLabel =
+                    id === "CASH"
+                      ? t("common.cash")
+                      : id === "QRIS"
+                        ? t("common.qris")
+                        : t("common.card");
                   return (
                     <button
                       key={id}
@@ -574,7 +590,7 @@ export function PaymentCheckoutWorkspace({
                       )}
                     >
                       <Icon className="size-4 shrink-0" aria-hidden="true" />
-                      <span>{label}</span>
+                      <span>{methodLabel}</span>
                     </button>
                   );
                 })}
@@ -587,7 +603,7 @@ export function PaymentCheckoutWorkspace({
                 {/* Desktop/Tablet Uang Diterima Readout */}
                 <div className="hidden flex-col gap-1.5 md:flex">
                   <span className="text-xs font-semibold tracking-wide text-ink-secondary uppercase">
-                    Uang Diterima
+                    {t("payment.cashReceived")}
                   </span>
                   <div className="flex min-h-[52px] items-center justify-between rounded-xl border-2 border-primary bg-surface px-4">
                     <span className="text-sm font-semibold text-ink-muted">
@@ -605,7 +621,7 @@ export function PaymentCheckoutWorkspace({
                 {/* Quick Cash Chips */}
                 <div
                   className="flex flex-wrap gap-2"
-                  aria-label="Nominal cepat"
+                  aria-label={t("payment.quickCashAria")}
                 >
                   {quickCashOptions.map((opt) => {
                     const isSelected = cashReceivedIdr === opt.amount;
@@ -631,7 +647,7 @@ export function PaymentCheckoutWorkspace({
                         htmlFor="mobile-cash-input"
                         className="text-xs font-semibold tracking-wide text-ink-secondary uppercase"
                       >
-                        Uang Diterima
+                        {t("payment.cashReceived")}
                       </label>
                       <span
                         aria-live="polite"
@@ -649,7 +665,7 @@ export function PaymentCheckoutWorkspace({
                       value={effectiveCashState.rawDigits}
                       onChange={(e) => handleMobileCashChange(e.target.value)}
                       placeholder="0"
-                      hint="Papan angka ponsel"
+                      hint={t("payment.mobileCashHint")}
                       trailingSlot={
                         <span
                           aria-hidden="true"
@@ -678,10 +694,14 @@ export function PaymentCheckoutWorkspace({
                           isCashSufficient ? "text-success" : "text-danger",
                         )}
                       >
-                        {isCashSufficient ? "Kembalian" : "Kekurangan"}
+                        {isCashSufficient
+                          ? t("payment.change")
+                          : t("payment.shortage")}
                       </p>
                       <p className="mt-0.5 text-xs text-ink-secondary tabular-nums">
-                        Tunai diterima {formatIdr(cashReceivedIdr)}
+                        {t("payment.cashReceivedInline", {
+                          amount: formatIdr(cashReceivedIdr),
+                        })}
                       </p>
                     </div>
                     <span
@@ -720,17 +740,20 @@ export function PaymentCheckoutWorkspace({
                   )}
                 </div>
                 <h3 className="mt-4 text-base font-bold text-ink-primary">
-                  Pembayaran {paymentMethod === "QRIS" ? "QRIS" : "Kartu"}
+                  {t("payment.nonCashTitle", {
+                    method:
+                      paymentMethod === "QRIS"
+                        ? t("common.qris")
+                        : t("common.card"),
+                  })}
                 </h3>
                 <p className="mt-1 text-2xl font-bold text-primary tabular-nums">
                   {formatIdr(breakdown.grandTotalIdr)}
                 </p>
                 <p className="mt-2 max-w-sm text-sm text-ink-secondary">
-                  Pastikan pembayaran{" "}
                   {paymentMethod === "QRIS"
-                    ? "QRIS telah terkonfirmasi masuk"
-                    : "pada mesin EDC telah berhasil"}{" "}
-                  sebelum menekan tombol konfirmasi.
+                    ? t("payment.nonCashQrisDesc")
+                    : t("payment.nonCashCardDesc")}
                 </p>
               </div>
             )}
@@ -748,11 +771,13 @@ export function PaymentCheckoutWorkspace({
                     className="size-4 shrink-0 animate-spin"
                     aria-hidden="true"
                   />
-                  <span>Memproses Pembayaran...</span>
+                  <span>{t("payment.submitting")}</span>
                 </>
               ) : (
                 <span>
-                  Konfirmasi Pembayaran • {formatIdr(breakdown.grandTotalIdr)}
+                  {t("payment.confirm", {
+                    total: formatIdr(breakdown.grandTotalIdr),
+                  })}
                 </span>
               )}
             </Button>
@@ -770,7 +795,7 @@ export function PaymentCheckoutWorkspace({
           className="w-full"
         >
           <Printer className="size-4 shrink-0" aria-hidden="true" />
-          <span>Pratinjau Struk</span>
+          <span>{t("payment.previewReceipt")}</span>
         </Button>
 
         <Button
@@ -785,11 +810,13 @@ export function PaymentCheckoutWorkspace({
                 className="size-4 shrink-0 animate-spin"
                 aria-hidden="true"
               />
-              <span>Memproses Pembayaran...</span>
+              <span>{t("payment.submitting")}</span>
             </>
           ) : (
             <span>
-              Konfirmasi Pembayaran • {formatIdr(breakdown.grandTotalIdr)}
+              {t("payment.confirm", {
+                total: formatIdr(breakdown.grandTotalIdr),
+              })}
             </span>
           )}
         </Button>

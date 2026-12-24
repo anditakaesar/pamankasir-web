@@ -11,6 +11,7 @@ import { SlideOverDrawer } from "@/components/ui/slide-over-drawer";
 import { Switch } from "@/components/ui/switch";
 import { useToast } from "@/components/ui/toast";
 import { cn, formatIdr } from "@/lib/format";
+import { useI18n } from "@/lib/i18n/i18n-provider";
 import { formatIntegerInput } from "@/lib/menu/schemas";
 import type {
   MenuCategoryRefDto,
@@ -55,6 +56,8 @@ function EditMenuDrawerContent({
   onDeleted,
 }: EditMenuDrawerProps) {
   const { showToast } = useToast();
+  const { t, language } = useI18n();
+  const isEn = language === "EN";
   const fileInputRef = useRef<HTMLInputElement>(null);
   const previewUrlRef = useRef<string | null>(null);
 
@@ -293,17 +296,20 @@ function EditMenuDrawerContent({
   const selectedCategoryName = categories.find(
     (c) => c.id === categoryId,
   )?.name;
-  const drawerDescription = isEdit
-    ? `${item.name} • ${selectedCategoryName ?? item.categoryName}`
-    : "Tambahkan menu baru untuk ditampilkan di layar Kasir.";
 
   return (
     <>
       <SlideOverDrawer
         open={open}
         onClose={isSaving ? () => {} : onClose}
-        title={isEdit ? "Ubah Menu" : "Tambah Menu"}
-        description={drawerDescription}
+        title={isEdit ? t("menu.editItem") : t("menu.addItem")}
+        description={
+          isEdit
+            ? `${item.name} • ${selectedCategoryName ?? item.categoryName}`
+            : isEn
+              ? "Add a new item to show on the Register screen."
+              : "Tambahkan menu baru untuk ditampilkan di layar Kasir."
+        }
         width="lg"
         mobileVariant="fullscreen"
         headerActions={
@@ -327,7 +333,7 @@ function EditMenuDrawerContent({
               disabled={isSaving}
               className="rounded-full px-6"
             >
-              Batal
+              {t("common.cancel")}
             </Button>
             <Button
               variant="primary"
@@ -338,10 +344,10 @@ function EditMenuDrawerContent({
               {isSaving ? (
                 <>
                   <Loader2 className="size-4 animate-spin" aria-hidden="true" />
-                  Menyimpan...
+                  {t("common.saving")}
                 </>
               ) : (
-                "Simpan Menu"
+                t("menu.saveItem")
               )}
             </Button>
           </>
@@ -456,8 +462,10 @@ function EditMenuDrawerContent({
 
           <Input
             id="menu-name"
-            label="Nama Menu"
-            placeholder="Contoh: Iced Oat Latte"
+            label={isEn ? "Item Name" : "Nama Menu"}
+            placeholder={
+              isEn ? "e.g., Iced Oat Latte" : "Contoh: Iced Oat Latte"
+            }
             value={name}
             onChange={(e) => setName(e.target.value)}
             maxLength={100}
@@ -466,8 +474,16 @@ function EditMenuDrawerContent({
 
           <Input
             id="menu-description"
-            label="Deskripsi Singkat (Opsional)"
-            placeholder="Contoh: Espresso ganda dengan susu oat pilihan"
+            label={
+              isEn
+                ? "Short Description (Optional)"
+                : "Deskripsi Singkat (Opsional)"
+            }
+            placeholder={
+              isEn
+                ? "e.g., Double espresso with oat milk"
+                : "Contoh: Espresso ganda dengan susu oat pilihan"
+            }
             value={description}
             onChange={(e) => setDescription(e.target.value)}
             maxLength={300}
@@ -476,7 +492,7 @@ function EditMenuDrawerContent({
 
           <Input
             id="menu-price"
-            label="Harga Dasar"
+            label={isEn ? "Base Price" : "Harga Dasar"}
             prefix="Rp"
             inputMode="numeric"
             placeholder="0"
@@ -488,7 +504,7 @@ function EditMenuDrawerContent({
 
           <div className="flex flex-col gap-2">
             <span className="text-sm font-medium text-ink-primary">
-              Kategori
+              {isEn ? "Category" : "Kategori"}
             </span>
             {categories.length === 0 ? (
               <p className="rounded-xl border border-border-subtle bg-surface-subtle p-3 text-xs text-ink-secondary">
@@ -519,13 +535,13 @@ function EditMenuDrawerContent({
           <div className="flex flex-col gap-2">
             <div className="flex items-center justify-between gap-2">
               <span className="text-sm font-medium text-ink-primary">
-                Tautkan Varian
+                {isEn ? "Link Variants" : "Tautkan Varian"}
               </span>
               <Link
                 href="/menu/varian"
                 className="text-xs font-semibold text-primary hover:underline focus-visible:outline-2 focus-visible:outline-primary"
               >
-                Kelola →
+                {isEn ? "Manage →" : "Kelola →"}
               </Link>
             </div>
             {variantGroups.length === 0 ? (
@@ -551,17 +567,19 @@ function EditMenuDrawerContent({
           <div className="flex items-center justify-between gap-4 rounded-2xl border border-border-subtle bg-surface px-4 py-3">
             <div className="min-w-0">
               <p className="text-sm font-semibold text-ink-primary">
-                Aktif di Layar Kasir
+                {isEn ? "Active in Register" : "Aktif di Layar Kasir"}
               </p>
               <p className="mt-0.5 text-xs text-ink-secondary">
-                Tampilkan menu ini saat melayani transaksi
+                {isEn
+                  ? "Show this item while taking orders"
+                  : "Tampilkan menu ini saat melayani transaksi"}
               </p>
             </div>
             <Switch
               checked={isActive}
               onCheckedChange={setIsActive}
               disabled={isSaving}
-              aria-label="Aktif di Layar Kasir"
+              aria-label={isEn ? "Active in Register" : "Aktif di Layar Kasir"}
             />
           </div>
 
@@ -580,7 +598,7 @@ function EditMenuDrawerContent({
         open={deleteModalOpen}
         onClose={isDeleting ? () => {} : () => setDeleteModalOpen(false)}
         mobileSheet
-        title="Hapus Menu?"
+        title={isEn ? "Delete Item?" : "Hapus Menu?"}
         description={
           item
             ? `Konfirmasi penghapusan "${item.name}" (${formatIdr(item.priceIdr)}).`

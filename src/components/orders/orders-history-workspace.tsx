@@ -19,6 +19,8 @@ import { SlideOverDrawer } from "@/components/ui/slide-over-drawer";
 import { useToast } from "@/components/ui/toast";
 import { cn, formatIdr, formatIdrCompact } from "@/lib/format";
 import { useIsMobile } from "@/lib/hooks/use-media-query";
+import { useI18n } from "@/lib/i18n/i18n-provider";
+import type { TranslationKey } from "@/lib/i18n/messages-id";
 import {
   getOrderTypeLabel,
   getPaymentMethodLabel,
@@ -35,29 +37,32 @@ import type {
 } from "@/lib/pos/types";
 import { formatWibTime } from "@/lib/pos/wib-date";
 
-const DATE_PRESETS: Array<{ value: OrderDatePreset; label: string }> = [
-  { value: "today", label: "Hari Ini" },
-  { value: "yesterday", label: "Kemarin" },
-  { value: "last7days", label: "7 Hari Terakhir" },
+const DATE_PRESETS: Array<{
+  value: OrderDatePreset;
+  labelKey: TranslationKey;
+}> = [
+  { value: "today", labelKey: "orders.presetToday" },
+  { value: "yesterday", labelKey: "orders.presetYesterday" },
+  { value: "last7days", labelKey: "orders.presetLast7Days" },
 ];
 
 const ORDER_TYPE_FILTERS: Array<{
   value: "ALL" | PosOrderType;
-  label: string;
+  labelKey: TranslationKey;
 }> = [
-  { value: "ALL", label: "Semua" },
-  { value: "DINE_IN", label: "Makan di Tempat" },
-  { value: "TAKEAWAY", label: "Bawa Pulang" },
+  { value: "ALL", labelKey: "common.all" },
+  { value: "DINE_IN", labelKey: "common.dineIn" },
+  { value: "TAKEAWAY", labelKey: "common.takeaway" },
 ];
 
 const PAYMENT_METHOD_FILTERS: Array<{
   value: "ALL" | PosPaymentMethod;
-  label: string;
+  labelKey: TranslationKey;
 }> = [
-  { value: "ALL", label: "Semua" },
-  { value: "CASH", label: "Tunai" },
-  { value: "QRIS", label: "QRIS" },
-  { value: "CARD", label: "Kartu" },
+  { value: "ALL", labelKey: "common.all" },
+  { value: "CASH", labelKey: "common.cash" },
+  { value: "QRIS", labelKey: "common.qris" },
+  { value: "CARD", labelKey: "common.card" },
 ];
 
 export interface OrdersHistoryWorkspaceProps {
@@ -70,6 +75,7 @@ export function OrdersHistoryWorkspace({
   initialData,
 }: OrdersHistoryWorkspaceProps) {
   const { showToast } = useToast();
+  const { t, language } = useI18n();
   const isMobile = useIsMobile();
 
   const [datePreset, setDatePreset] = useState<OrderDatePreset>("today");
@@ -162,7 +168,7 @@ export function OrdersHistoryWorkspace({
         }
       } catch (err) {
         if ((err as { name?: string })?.name === "AbortError") return;
-        showToast("Gagal memuat riwayat pesanan. Silakan coba lagi.", "error");
+        showToast(t("orders.loadError"), "error");
       } finally {
         if (seq === requestSeqRef.current) {
           setIsLoading(false);
@@ -170,7 +176,7 @@ export function OrdersHistoryWorkspace({
         }
       }
     },
-    [showToast],
+    [showToast, t],
   );
 
   // Refetch when filters/date/debounced search change (skip initial SSR mount)
@@ -206,8 +212,10 @@ export function OrdersHistoryWorkspace({
     [orders, selectedOrderId],
   );
 
-  const currentPresetLabel =
-    DATE_PRESETS.find((p) => p.value === datePreset)?.label ?? "Hari Ini";
+  const currentPresetLabel = t(
+    DATE_PRESETS.find((p) => p.value === datePreset)?.labelKey ??
+      "orders.presetToday",
+  );
 
   const hasActiveFilters =
     searchInput.trim() !== "" ||
@@ -284,14 +292,20 @@ export function OrdersHistoryWorkspace({
           <div className="flex items-center justify-between gap-3 md:flex-wrap">
             <div className="min-w-0">
               <h1 className="text-xl font-bold text-ink-primary md:text-2xl">
-                Pesanan
+                {t("orders.title")}
               </h1>
               <p className="mt-0.5 truncate text-xs text-ink-secondary tabular-nums md:text-sm">
                 <span className="md:hidden">
-                  {kpi.completedCount} transaksi selesai • {currentPresetLabel}
+                  {t("orders.subtitleMobile", {
+                    count: kpi.completedCount,
+                    preset: currentPresetLabel,
+                  })}
                 </span>
                 <span className="hidden md:inline">
-                  {kpi.completedCount} transaksi selesai • {store.name}
+                  {t("orders.subtitleDesktop", {
+                    count: kpi.completedCount,
+                    storeName: store.name,
+                  })}
                 </span>
               </p>
             </div>
@@ -300,7 +314,7 @@ export function OrdersHistoryWorkspace({
             <button
               type="button"
               onClick={() => setDateSheetOpen(true)}
-              aria-label="Pilih rentang tanggal pesanan"
+              aria-label={t("orders.dateRangeAria")}
               className="inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border border-border-subtle bg-surface px-3.5 text-xs font-semibold text-ink-primary transition-colors hover:border-border-strong focus-visible:outline-2 focus-visible:outline-primary md:hidden"
             >
               <Calendar
@@ -321,12 +335,12 @@ export function OrdersHistoryWorkspace({
                 onChange={(e) =>
                   setDatePreset(e.target.value as OrderDatePreset)
                 }
-                aria-label="Rentang tanggal pesanan"
+                aria-label={t("orders.dateRangeAria")}
                 className="min-h-10 cursor-pointer bg-transparent pr-1 text-sm font-semibold text-ink-primary focus:outline-none"
               >
                 {DATE_PRESETS.map((preset) => (
                   <option key={preset.value} value={preset.value}>
-                    {preset.label}
+                    {t(preset.labelKey)}
                   </option>
                 ))}
               </select>
@@ -337,7 +351,7 @@ export function OrdersHistoryWorkspace({
           <div className="grid grid-cols-3 gap-2.5 md:gap-3">
             <div className="rounded-2xl border border-border-subtle bg-surface p-3 md:px-4 md:py-3.5">
               <p className="truncate text-[11px] font-medium text-ink-secondary md:text-xs">
-                Total Penjualan
+                {t("orders.kpiTotalSales")}
               </p>
               <p className="mt-1 truncate text-base font-bold text-primary tabular-nums md:text-lg xl:text-xl">
                 <span className="md:hidden">
@@ -350,7 +364,7 @@ export function OrdersHistoryWorkspace({
             </div>
             <div className="rounded-2xl border border-border-subtle bg-surface p-3 md:px-4 md:py-3.5">
               <p className="truncate text-[11px] font-medium text-ink-secondary md:text-xs">
-                Transaksi Selesai
+                {t("orders.kpiCompleted")}
               </p>
               <p className="mt-1 truncate text-base font-bold text-ink-primary tabular-nums md:text-lg xl:text-xl">
                 {kpi.completedCount}
@@ -358,7 +372,7 @@ export function OrdersHistoryWorkspace({
             </div>
             <div className="rounded-2xl border border-border-subtle bg-surface p-3 md:px-4 md:py-3.5">
               <p className="truncate text-[11px] font-medium text-ink-secondary md:text-xs">
-                Rata-rata Order
+                {t("orders.kpiAvgOrder")}
               </p>
               <p className="mt-1 truncate text-base font-bold text-ink-primary tabular-nums md:text-lg xl:text-xl">
                 <span className="md:hidden">
@@ -375,15 +389,15 @@ export function OrdersHistoryWorkspace({
           <SearchInput
             value={searchInput}
             onChange={setSearchInput}
-            placeholder="Cari no. pesanan atau nama pelanggan..."
-            aria-label="Cari pesanan"
+            placeholder={t("orders.searchPlaceholder")}
+            aria-label={t("orders.searchAria")}
           />
 
           {/* Mobile Single Combinable Filter Chip Row (M08) */}
           <div
             className="-mx-4 scrollbar-none flex flex-nowrap items-center gap-1.5 overflow-x-auto px-4 pb-0.5 md:hidden"
             role="group"
-            aria-label="Filter pesanan"
+            aria-label={t("orders.filterAria")}
           >
             <Chip
               selected={
@@ -396,7 +410,7 @@ export function OrdersHistoryWorkspace({
               }}
               className="shrink-0 px-3 text-xs font-semibold"
             >
-              Semua
+              {t("common.all")}
             </Chip>
 
             {ORDER_TYPE_FILTERS.filter((o) => o.value !== "ALL").map((opt) => (
@@ -411,7 +425,7 @@ export function OrdersHistoryWorkspace({
                 }
                 className="shrink-0 px-3 text-xs font-semibold"
               >
-                {opt.label}
+                {t(opt.labelKey)}
               </Chip>
             ))}
 
@@ -433,7 +447,7 @@ export function OrdersHistoryWorkspace({
                   }
                   className="shrink-0 px-3 text-xs font-semibold"
                 >
-                  {opt.label}
+                  {t(opt.labelKey)}
                 </Chip>
               ),
             )}
@@ -444,10 +458,10 @@ export function OrdersHistoryWorkspace({
             <div
               className="flex flex-wrap items-center gap-1.5"
               role="group"
-              aria-label="Filter tipe pesanan"
+              aria-label={t("orders.filterTypeAria")}
             >
               <span className="mr-1 text-[11px] font-semibold tracking-wide text-ink-muted uppercase">
-                Tipe
+                {t("orders.filterType")}
               </span>
               {ORDER_TYPE_FILTERS.map((opt) => (
                 <Chip
@@ -457,7 +471,7 @@ export function OrdersHistoryWorkspace({
                   onClick={() => setOrderTypeFilter(opt.value)}
                   className="px-3 text-xs font-semibold"
                 >
-                  {opt.label}
+                  {t(opt.labelKey)}
                 </Chip>
               ))}
             </div>
@@ -465,10 +479,10 @@ export function OrdersHistoryWorkspace({
             <div
               className="flex flex-wrap items-center gap-1.5"
               role="group"
-              aria-label="Filter metode pembayaran"
+              aria-label={t("orders.filterPaymentAria")}
             >
               <span className="mr-1 text-[11px] font-semibold tracking-wide text-ink-muted uppercase">
-                Bayar
+                {t("orders.filterPayment")}
               </span>
               {PAYMENT_METHOD_FILTERS.map((opt) => (
                 <Chip
@@ -478,7 +492,7 @@ export function OrdersHistoryWorkspace({
                   onClick={() => setPaymentMethodFilter(opt.value)}
                   className="px-3 text-xs font-semibold"
                 >
-                  {opt.label}
+                  {t(opt.labelKey)}
                 </Chip>
               ))}
             </div>
@@ -490,7 +504,7 @@ export function OrdersHistoryWorkspace({
           {isLoading ? (
             <div className="flex items-center justify-center gap-2 py-12 text-sm text-ink-secondary">
               <Loader2 className="size-4 animate-spin" aria-hidden="true" />
-              <span>Memuat pesanan...</span>
+              <span>{t("orders.loading")}</span>
             </div>
           ) : orders.length === 0 ? (
             <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border-strong bg-surface px-6 py-12 text-center">
@@ -498,12 +512,12 @@ export function OrdersHistoryWorkspace({
                 <ReceiptText className="size-6" aria-hidden="true" />
               </div>
               <p className="mt-3 text-sm font-bold text-ink-primary">
-                Belum ada pesanan yang sesuai
+                {t("orders.emptyTitle")}
               </p>
               <p className="mt-1 max-w-xs text-xs text-ink-secondary">
                 {hasActiveFilters
-                  ? "Coba ubah kata kunci pencarian atau reset filter untuk melihat transaksi lain."
-                  : "Transaksi yang selesai pada rentang waktu ini akan muncul di sini."}
+                  ? t("orders.emptyFilteredDesc")
+                  : t("orders.emptyDesc")}
               </p>
               {hasActiveFilters ? (
                 <Button
@@ -511,7 +525,7 @@ export function OrdersHistoryWorkspace({
                   onClick={handleResetFilters}
                   className="mt-4"
                 >
-                  Reset Filter
+                  {t("common.resetFilter")}
                 </Button>
               ) : null}
             </div>
@@ -523,7 +537,8 @@ export function OrdersHistoryWorkspace({
                   (sum, item) => sum + item.qty,
                   0,
                 );
-                const customer = order.customerName.trim() || "Pelanggan Umum";
+                const customer =
+                  order.customerName.trim() || t("common.generalCustomer");
 
                 return (
                   <button
@@ -553,16 +568,21 @@ export function OrdersHistoryWorkspace({
                         <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-secondary">
                           <span className="tabular-nums">
                             {formatWibTime(order.createdAt)} •{" "}
-                            {getOrderTypeLabel(order.orderType)} •{" "}
-                            {getPaymentMethodLabel(order.paymentMethod)}
+                            {getOrderTypeLabel(order.orderType, language)} •{" "}
+                            {getPaymentMethodLabel(
+                              order.paymentMethod,
+                              language,
+                            )}
                           </span>
                         </div>
                         <div className="mt-1.5 flex items-center gap-2">
                           <Badge variant="success">
-                            {order.status === "PAID" ? "Lunas" : order.status}
+                            {order.status === "PAID"
+                              ? t("common.paid")
+                              : order.status}
                           </Badge>
                           <span className="text-xs text-ink-muted tabular-nums">
-                            {itemCount} item
+                            {t("common.itemCount", { count: itemCount })}
                           </span>
                         </div>
                       </div>
@@ -587,7 +607,7 @@ export function OrdersHistoryWorkspace({
                               {order.orderNumber}
                             </span>
                             <Badge variant="success" className="tabular-nums">
-                              Lunas • {itemCount} item
+                              {t("orders.paidItemBadge", { count: itemCount })}
                             </Badge>
                           </div>
                           <p className="mt-1 truncate text-sm font-medium text-ink-primary">
@@ -602,10 +622,10 @@ export function OrdersHistoryWorkspace({
                       <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-ink-secondary">
                         <span className="tabular-nums">
                           {formatWibTime(order.createdAt)} WIB •{" "}
-                          {getOrderTypeLabel(order.orderType)}
+                          {getOrderTypeLabel(order.orderType, language)}
                         </span>
                         <Badge variant="neutral">
-                          {getPaymentMethodLabel(order.paymentMethod)}
+                          {getPaymentMethodLabel(order.paymentMethod, language)}
                         </Badge>
                       </div>
                     </div>
@@ -627,10 +647,10 @@ export function OrdersHistoryWorkspace({
                           className="size-4 animate-spin"
                           aria-hidden="true"
                         />
-                        <span>Memuat...</span>
+                        <span>{t("orders.loadingMore")}</span>
                       </>
                     ) : (
-                      <span>Muat Lebih Banyak</span>
+                      <span>{t("common.loadMore")}</span>
                     )}
                   </Button>
                 </div>
@@ -642,10 +662,11 @@ export function OrdersHistoryWorkspace({
 
       {/* Right 460px Detail Pane (lg+) */}
       <aside
-        aria-label="Detail pesanan terpilih"
+        aria-label={t("orders.detailPaneAria")}
         className="hidden h-full w-[460px] shrink-0 border-l border-border-subtle bg-surface lg:block"
       >
         <OrderDetailPane
+          store={store}
           order={selectedOrder}
           onReprint={(ord) => setReprintOrder(ord)}
         />
@@ -656,7 +677,7 @@ export function OrdersHistoryWorkspace({
         open={dateSheetOpen}
         onClose={() => setDateSheetOpen(false)}
         mobileSheet
-        title="Pilih Rentang Tanggal"
+        title={t("orders.dateRangeTitle")}
         className="md:hidden"
         bodyClassName="px-4 py-3"
       >
@@ -679,7 +700,7 @@ export function OrdersHistoryWorkspace({
                     : "border-border-subtle bg-surface text-ink-primary hover:bg-surface-subtle",
                 )}
               >
-                <span>{preset.label}</span>
+                <span>{t(preset.labelKey)}</span>
                 {active ? (
                   <Check className="size-4 shrink-0" aria-hidden="true" />
                 ) : null}
@@ -693,7 +714,7 @@ export function OrdersHistoryWorkspace({
       <SlideOverDrawer
         open={mobileDetailOpen && Boolean(selectedOrder)}
         onClose={() => setMobileDetailOpen(false)}
-        title={selectedOrder?.orderNumber ?? "Detail Pesanan"}
+        title={selectedOrder?.orderNumber ?? t("orders.detailFallbackTitle")}
         mobileVariant="fullscreen"
         headerActions={
           isMobile && selectedOrder ? (
@@ -701,7 +722,9 @@ export function OrdersHistoryWorkspace({
               variant={selectedOrder.status === "PAID" ? "success" : "danger"}
               className="shrink-0"
             >
-              {selectedOrder.status === "PAID" ? "Lunas" : selectedOrder.status}
+              {selectedOrder.status === "PAID"
+                ? t("common.paid")
+                : selectedOrder.status}
             </Badge>
           ) : undefined
         }
@@ -709,6 +732,7 @@ export function OrdersHistoryWorkspace({
         bodyClassName="overflow-hidden p-0"
       >
         <OrderDetailPane
+          store={store}
           hideHeader
           hideStatusBadge={isMobile}
           order={selectedOrder}

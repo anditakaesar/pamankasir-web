@@ -13,6 +13,8 @@ export default async function PesananPage() {
         name: true,
         address: true,
         phone: true,
+        whatsappChannel: true,
+        whatsappTemplate: true,
       },
     }),
     getOrdersListAndKpis({
@@ -29,6 +31,8 @@ export default async function PesananPage() {
           name: "Paman Kasir",
           address: "",
           phone: "",
+          whatsappChannel: "WA_WEB",
+          whatsappTemplate: "",
         }
       }
       initialData={initialData}

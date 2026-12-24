@@ -1,6 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
+import { useI18n } from "@/lib/i18n/i18n-provider";
 
 const wibTimeFormatter = new Intl.DateTimeFormat("id-ID", {
   timeZone: "Asia/Jakarta",
@@ -24,6 +25,7 @@ export interface CatalogHeaderProps {
 }
 
 export function CatalogHeader({ storeName, totalQty }: CatalogHeaderProps) {
+  const { t, language } = useI18n();
   const currentTime = useSyncExternalStore(
     subscribeClock,
     formatCurrentWibTime,
@@ -37,7 +39,7 @@ export function CatalogHeader({ storeName, totalQty }: CatalogHeaderProps) {
           {storeName}
         </h1>
         <p className="mt-0.5 text-sm font-medium text-ink-secondary">
-          Kasir #01 • Menu Aktif
+          {t("pos.headerSubtitle")}
         </p>
       </div>
 
@@ -45,7 +47,7 @@ export function CatalogHeader({ storeName, totalQty }: CatalogHeaderProps) {
         className="inline-flex shrink-0 items-center rounded-full bg-primary-container px-3 py-1 text-xs font-semibold text-on-primary-container tabular-nums md:hidden"
         aria-live="polite"
       >
-        {totalQty} Item
+        {t("common.itemCount", { count: totalQty })}
       </span>
 
       <div
@@ -57,7 +59,7 @@ export function CatalogHeader({ storeName, totalQty }: CatalogHeaderProps) {
           aria-hidden="true"
         />
         <span className="tabular-nums">
-          Kasir Aktif •{" "}
+          {language === "EN" ? "Register Active" : "Kasir Aktif"} •{" "}
           {currentTime ? `${currentTime.replace(".", ":")} WIB` : "--:-- WIB"}
         </span>
       </div>

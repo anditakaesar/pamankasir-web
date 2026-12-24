@@ -1,9 +1,11 @@
 import { formatIdr } from "../format";
 import { formatChargeRowLabel } from "./pricing";
 import type {
+  AppLanguage,
   AppliedChargeLine,
   PosOrderType,
   PosPaymentMethod,
+  WhatsappChannel,
 } from "./types";
 import { formatWibReceiptDateTime } from "./wib-date";
 
@@ -29,6 +31,8 @@ export interface ReceiptFormatInput {
     name: string;
     address?: string;
     phone?: string;
+    whatsappChannel?: WhatsappChannel;
+    whatsappTemplate?: string;
   };
   isSettled: boolean;
   orderNumber?: string;
@@ -47,6 +51,7 @@ export interface ReceiptFormatInput {
   paymentMethod?: PosPaymentMethod;
   cashReceivedIdr?: number | null;
   changeDueIdr?: number | null;
+  language?: AppLanguage;
 }
 
 export interface ThermalReceiptBlock {
@@ -60,18 +65,27 @@ export interface ThermalReceiptBlock {
   plainText: string;
 }
 
-export function getOrderTypeLabel(orderType: PosOrderType): string {
+export function getOrderTypeLabel(
+  orderType: PosOrderType,
+  language: AppLanguage = "ID",
+): string {
+  if (language === "EN") {
+    return orderType === "DINE_IN" ? "Dine In" : "Takeaway";
+  }
   return orderType === "DINE_IN" ? "Makan di Tempat" : "Bawa Pulang";
 }
 
-export function getPaymentMethodLabel(paymentMethod: PosPaymentMethod): string {
+export function getPaymentMethodLabel(
+  paymentMethod: PosPaymentMethod,
+  language: AppLanguage = "ID",
+): string {
   switch (paymentMethod) {
     case "CASH":
-      return "Tunai";
+      return language === "EN" ? "Cash" : "Tunai";
     case "QRIS":
       return "QRIS";
     case "CARD":
-      return "Kartu";
+      return language === "EN" ? "Card" : "Kartu";
   }
 }
 
@@ -209,6 +223,8 @@ function pushIndentedWrapped(
 export function formatThermalReceipt(
   input: ReceiptFormatInput,
 ): ThermalReceiptBlock {
+  const lang: AppLanguage = input.language ?? "ID";
+  const isEn = lang === "EN";
   const dividerEq = repeatChar("=", RECEIPT_COLS);
   const dividerDash = repeatChar("-", RECEIPT_COLS);
 
@@ -231,15 +247,17 @@ export function formatThermalReceipt(
 
   // Status banner
   const statusText = input.isSettled
-    ? `LUNAS • ${getPaymentMethodLabel(input.paymentMethod ?? "CASH")}`
-    : "*** BELUM LUNAS ***";
+    ? `${isEn ? "PAID" : "LUNAS"} • ${getPaymentMethodLabel(input.paymentMethod ?? "CASH", lang)}`
+    : isEn
+      ? "*** UNSETTLED ***"
+      : "*** BELUM LUNAS ***";
   const statusLines: ReceiptTextLine[] = [
     { text: dividerEq, tone: "normal" },
     { text: centerLine(statusText, RECEIPT_COLS), tone: "bold" },
     { text: dividerDash, tone: "normal" },
   ];
 
-  // Metadata (exact M3.1: No, Tgl, Tipe, optional Plgn)
+  // Metadata (exact M3.1: No, Tgl/Date, Tipe/Type, optional Plgn/Cust)
   const metaLines: ReceiptTextLine[] = [
     {
       text: twoColLine(
@@ -251,23 +269,34 @@ export function formatThermalReceipt(
       tone: "normal",
     },
     {
-      text: twoColLine("Tgl", formatWibReceiptDateTime(input.createdAt)),
+      text: twoColLine(
+        isEn ? "Date" : "Tgl",
+        formatWibReceiptDateTime(input.createdAt),
+      ),
       tone: "normal",
     },
     {
-      text: twoColLine("Tipe", getOrderTypeLabel(input.orderType)),
+      text: twoColLine(
+        isEn ? "Type" : "Tipe",
+        getOrderTypeLabel(input.orderType, lang),
+      ),
       tone: "normal",
     },
   ];
 
   if (input.customerName?.trim()) {
     metaLines.push(
-      ...twoColWrapped("Plgn", input.customerName.trim(), "normal"),
+      ...twoColWrapped(
+        isEn ? "Cust" : "Plgn",
+        input.customerName.trim(),
+        "normal",
+      ),
     );
   }
   metaLines.push({ text: dividerDash, tone: "normal" });
 
   // Items
+  const noteWord = isEn ? "Note" : "Catatan";
   const itemLines: ReceiptTextLine[] = [];
   for (const item of input.items) {
     itemLines.push(
@@ -283,7 +312,7 @@ export function formatThermalReceipt(
     if (item.itemNote?.trim()) {
       pushIndentedWrapped(
         itemLines,
-        `Catatan: ${item.itemNote}`,
+        `${noteWord}: ${item.itemNote}`,
         "  ",
         "muted",
       );
@@ -293,7 +322,7 @@ export function formatThermalReceipt(
   if (input.orderNote?.trim()) {
     itemLines.push({ text: dividerDash, tone: "normal" });
     for (const line of wrapLines(
-      `Catatan: ${input.orderNote.trim()}`,
+      `${noteWord}: ${input.orderNote.trim()}`,
       RECEIPT_COLS,
     )) {
       itemLines.push({ text: line, tone: "muted" });
@@ -306,7 +335,7 @@ export function formatThermalReceipt(
   const totalQty = input.items.reduce((sum, item) => sum + item.qty, 0);
   const totalLines: ReceiptTextLine[] = [
     ...twoColWrapped(
-      `Subtotal (${totalQty} item)`,
+      isEn ? `Subtotal (${totalQty} items)` : `Subtotal (${totalQty} item)`,
       formatIdr(input.subtotalIdr),
       "normal",
     ),
@@ -314,7 +343,11 @@ export function formatThermalReceipt(
 
   if (input.discountIdr > 0) {
     totalLines.push(
-      ...twoColWrapped("Diskon", `-${formatIdr(input.discountIdr)}`, "normal"),
+      ...twoColWrapped(
+        isEn ? "Discount" : "Diskon",
+        `-${formatIdr(input.discountIdr)}`,
+        "normal",
+      ),
     );
   }
 
@@ -347,11 +380,14 @@ export function formatThermalReceipt(
         ? input.changeDueIdr
         : Math.max(0, input.cashReceivedIdr - input.grandTotalIdr);
     totalLines.push({
-      text: twoColLine("Tunai Diterima", formatIdr(input.cashReceivedIdr)),
+      text: twoColLine(
+        isEn ? "Cash Received" : "Tunai Diterima",
+        formatIdr(input.cashReceivedIdr),
+      ),
       tone: "normal",
     });
     totalLines.push({
-      text: twoColLine("Kembalian", formatIdr(changeDue)),
+      text: twoColLine(isEn ? "Change" : "Kembalian", formatIdr(changeDue)),
       tone: "normal",
     });
   }
@@ -360,7 +396,10 @@ export function formatThermalReceipt(
   const footerLines: ReceiptTextLine[] = [
     { text: dividerDash, tone: "normal" },
     {
-      text: centerLine("Terima kasih atas kunjungan Anda", RECEIPT_COLS),
+      text: centerLine(
+        isEn ? "Thank you for your visit" : "Terima kasih atas kunjungan Anda",
+        RECEIPT_COLS,
+      ),
       tone: "muted",
     },
     { text: centerLine("by PamanKasir", RECEIPT_COLS), tone: "muted" },

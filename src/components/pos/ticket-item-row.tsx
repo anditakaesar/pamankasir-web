@@ -3,6 +3,7 @@
 import { Minus, Plus } from "lucide-react";
 import { CategoryIcon } from "@/components/pos/category-icon";
 import { cn, formatIdr } from "@/lib/format";
+import { useI18n } from "@/lib/i18n/i18n-provider";
 import { getCategoryToneStyle } from "@/lib/pos/category-tone";
 import type { CartLine } from "@/lib/pos/types";
 
@@ -19,6 +20,7 @@ export function TicketItemRow({
   onIncrement,
   onDecrement,
 }: TicketItemRowProps) {
+  const { t } = useI18n();
   const tone = getCategoryToneStyle(line.categoryColorTone);
   const lineTotalIdr = line.unitPriceIdr * line.qty;
 
@@ -72,7 +74,7 @@ export function TicketItemRow({
         <button
           type="button"
           onClick={() => onDecrement(line)}
-          aria-label={`Kurangi ${line.name}`}
+          aria-label={t("pos.decrementItemAria", { name: line.name })}
           className="inline-flex size-11 cursor-pointer items-center justify-center rounded-lg text-ink-primary transition-colors hover:bg-surface-tonal focus-visible:outline-2 focus-visible:outline-primary"
         >
           <Minus className="size-3.5" aria-hidden="true" />
@@ -88,7 +90,7 @@ export function TicketItemRow({
         <button
           type="button"
           onClick={() => onIncrement(line)}
-          aria-label={`Tambah ${line.name}`}
+          aria-label={t("pos.incrementItemAria", { name: line.name })}
           className="inline-flex size-11 cursor-pointer items-center justify-center rounded-lg bg-active-pill text-on-primary-container transition-colors hover:bg-primary-container focus-visible:outline-2 focus-visible:outline-primary"
         >
           <Plus className="size-3.5" aria-hidden="true" />

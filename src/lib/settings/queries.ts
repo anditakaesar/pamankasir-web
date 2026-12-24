@@ -3,6 +3,7 @@ import type {
   AdditionalChargeAdminDto,
   ChargesAdminData,
   StoreProfileDto,
+  StoreWhatsappDto,
 } from "./types";
 
 export const CHARGE_ADMIN_INCLUDE = {
@@ -54,6 +55,33 @@ export async function getStoreProfile(
       name: "Paman Kasir",
       address: "",
       phone: "",
+    }
+  );
+}
+
+export async function getStoreWhatsappSettings(
+  storeId: string,
+): Promise<StoreWhatsappDto> {
+  const store = await prisma.store.findUnique({
+    where: { id: storeId },
+    select: {
+      id: true,
+      name: true,
+      address: true,
+      phone: true,
+      whatsappChannel: true,
+      whatsappTemplate: true,
+    },
+  });
+
+  return (
+    store ?? {
+      id: storeId,
+      name: "Paman Kasir",
+      address: "",
+      phone: "",
+      whatsappChannel: "WA_WEB",
+      whatsappTemplate: "",
     }
   );
 }

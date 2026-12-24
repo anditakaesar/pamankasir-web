@@ -1,15 +1,27 @@
 "use client";
 
-import { ChevronRight, LogOut, Percent, Printer, Store } from "lucide-react";
+import {
+  ChevronRight,
+  FileText,
+  LogOut,
+  MessageCircle,
+  Percent,
+  Printer,
+  Store,
+} from "lucide-react";
 import Link from "next/link";
 import { logoutAction } from "@/lib/actions/auth-actions";
 import { getStoreInitials } from "@/lib/format";
+import { useI18n } from "@/lib/i18n/i18n-provider";
+import type { AppLanguage, WhatsappChannel } from "@/lib/pos/types";
 import { APP_VERSION_LABEL } from "@/lib/version";
 
 export interface SettingsHubProps {
   storeName: string;
   storeAddress: string;
   activeChargesCount: number;
+  whatsappChannel: WhatsappChannel;
+  language: AppLanguage;
   email: string;
 }
 
@@ -17,8 +29,11 @@ export function SettingsHub({
   storeName,
   storeAddress,
   activeChargesCount,
+  whatsappChannel,
+  language,
   email,
 }: SettingsHubProps) {
+  const { t } = useI18n();
   const initials = getStoreInitials(storeName);
   const storeSubtitle = storeAddress.trim()
     ? `${storeName} • ${storeAddress.trim()}`
@@ -27,23 +42,43 @@ export function SettingsHub({
   const items = [
     {
       href: "/pengaturan/profil-toko",
-      title: "Profil Toko",
+      title: t("nav.settingsStoreProfile"),
       subtitle: storeSubtitle,
       icon: Store,
       iconClass: "bg-active-pill text-primary",
     },
     {
       href: "/pengaturan/biaya-tambahan",
-      title: "Biaya Tambahan",
-      subtitle: `${activeChargesCount} aturan dikonfigurasi`,
+      title: t("nav.settingsCharges"),
+      subtitle: t("settings.chargesSubtitle", { count: activeChargesCount }),
       icon: Percent,
       iconClass: "bg-cat-bakery-bg text-cat-bakery-fg",
     },
     {
       href: "/pengaturan/printer",
-      title: "Printer Thermal (58mm)",
-      subtitle: "Cetak Browser aktif",
+      title: t("nav.settingsPrinterFull"),
+      subtitle: t("settings.printerSubtitle"),
       icon: Printer,
+      iconClass: "bg-surface-tonal text-ink-secondary",
+    },
+    {
+      href: "/pengaturan/whatsapp",
+      title: t("nav.settingsWhatsapp"),
+      subtitle:
+        whatsappChannel === "CLIPBOARD"
+          ? t("settings.whatsappSubtitleClipboard")
+          : t("settings.whatsappSubtitleWeb"),
+      icon: MessageCircle,
+      iconClass: "bg-[#dcfce7] text-[#15803d]",
+    },
+    {
+      href: "/pengaturan/bahasa-legal",
+      title: t("nav.settingsLanguageLegal"),
+      subtitle:
+        language === "EN"
+          ? t("settings.languageSubtitleEn")
+          : t("settings.languageSubtitleId"),
+      icon: FileText,
       iconClass: "bg-surface-tonal text-ink-secondary",
     },
   ];
@@ -52,17 +87,17 @@ export function SettingsHub({
     <div className="flex min-h-full flex-col bg-canvas md:hidden">
       <header className="shrink-0 border-b border-border-subtle bg-surface px-4 pt-4 pb-3.5">
         <h1 className="text-xl font-bold tracking-tight text-ink-primary">
-          Pengaturan
+          {t("nav.settingsTitle")}
         </h1>
         <p className="mt-0.5 text-xs text-ink-secondary">
-          Konfigurasi toko &amp; POS
+          {t("nav.settingsSubtitle")}
         </p>
       </header>
 
       <div className="flex flex-1 flex-col gap-4 px-4 py-4">
-        {/* Phase 1 Settings Menu */}
+        {/* Settings Menu */}
         <nav
-          aria-label="Daftar pengaturan"
+          aria-label={t("nav.settingsAria")}
           className="divide-y divide-border-subtle overflow-hidden rounded-2xl border border-border-subtle bg-surface"
         >
           {items.map(({ href, title, subtitle, icon: Icon, iconClass }) => (
@@ -104,7 +139,9 @@ export function SettingsHub({
               {storeName} • Paman Kasir {APP_VERSION_LABEL}
             </p>
             <p className="mt-0.5 truncate text-xs text-ink-secondary">
-              {email ? `${email} • Sesi aktif` : "Sesi aktif"}
+              {email
+                ? t("settings.activeSessionWithEmail", { email })
+                : t("settings.activeSession")}
             </p>
           </div>
         </div>
@@ -116,7 +153,7 @@ export function SettingsHub({
             className="flex min-h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-2xl border border-danger/30 bg-surface px-4 text-sm font-semibold text-danger transition-colors hover:bg-danger-bg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-danger"
           >
             <LogOut className="size-4 shrink-0" aria-hidden="true" />
-            <span>Keluar</span>
+            <span>{t("nav.logout")}</span>
           </button>
         </form>
       </div>

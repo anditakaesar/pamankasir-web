@@ -5,11 +5,17 @@ export type PosChargePricingType = "PERCENTAGE" | "FIXED" | "OPEN";
 
 export type PosOrderType = "DINE_IN" | "TAKEAWAY";
 
+export type WhatsappChannel = "WA_WEB" | "CLIPBOARD";
+
+export type AppLanguage = "ID" | "EN";
+
 export interface PosStoreInfo {
   id: string;
   name: string;
   address: string;
   phone: string;
+  whatsappChannel?: WhatsappChannel;
+  whatsappTemplate?: string;
 }
 
 export interface PosCategory {

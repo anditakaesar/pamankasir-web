@@ -36,6 +36,7 @@ import { Button } from "@/components/ui/button";
 import { SearchInput } from "@/components/ui/search-input";
 import { useToast } from "@/components/ui/toast";
 import { cn } from "@/lib/format";
+import { useI18n } from "@/lib/i18n/i18n-provider";
 import type { CategoriesAdminData, CategoryAdminDto } from "@/lib/menu/types";
 import { getCategoryToneStyle } from "@/lib/pos/category-tone";
 
@@ -174,6 +175,8 @@ export interface CategoriesWorkspaceProps {
 export function CategoriesWorkspace({ initialData }: CategoriesWorkspaceProps) {
   const router = useRouter();
   const { showToast } = useToast();
+  const { t, language } = useI18n();
+  const isEn = language === "EN";
   const dndId = useId();
 
   const [categories, setCategories] = useState<CategoryAdminDto[]>(
@@ -306,7 +309,7 @@ export function CategoriesWorkspace({ initialData }: CategoriesWorkspaceProps) {
   return (
     <>
       <MenuPageHeader
-        subtitle={`${categories.length} kategori terkonfigurasi • ${initialData.storeName}`}
+        subtitle={`${categories.length} ${isEn ? "categories configured" : "kategori terkonfigurasi"} • ${initialData.storeName}`}
         action={
           <Button
             variant="primary"
@@ -314,8 +317,8 @@ export function CategoriesWorkspace({ initialData }: CategoriesWorkspaceProps) {
             className="rounded-full px-4 md:px-5"
           >
             <Plus className="size-4" aria-hidden="true" />
-            <span className="md:hidden">Tambah</span>
-            <span className="hidden md:inline">Tambah Kategori</span>
+            <span className="md:hidden">{t("common.add")}</span>
+            <span className="hidden md:inline">{t("menu.addCategory")}</span>
           </Button>
         }
       />
@@ -325,19 +328,27 @@ export function CategoriesWorkspace({ initialData }: CategoriesWorkspaceProps) {
           <SearchInput
             value={search}
             onChange={setSearch}
-            placeholder="Cari kategori..."
+            placeholder={isEn ? "Search categories..." : "Cari kategori..."}
             className="w-full md:max-w-xs"
           />
           <p className="text-xs font-medium text-ink-secondary">
             {isFiltering ? (
-              "Hapus pencarian untuk mengubah urutan"
+              isEn ? (
+                "Clear search to reorder"
+              ) : (
+                "Hapus pencarian untuk mengubah urutan"
+              )
             ) : (
               <>
                 <span className="md:hidden">
-                  Seret pegangan kiri untuk mengatur urutan tab di Kasir
+                  {isEn
+                    ? "Drag handle on the left to reorder Register tabs"
+                    : "Seret pegangan kiri untuk mengatur urutan tab di Kasir"}
                 </span>
                 <span className="hidden md:inline">
-                  Seret atau gunakan tombol panah untuk mengatur urutan di Kasir
+                  {isEn
+                    ? "Drag or use arrows to reorder Register tabs"
+                    : "Seret atau gunakan tombol panah untuk mengatur urutan di Kasir"}
                 </span>
               </>
             )}
@@ -352,13 +363,21 @@ export function CategoriesWorkspace({ initialData }: CategoriesWorkspaceProps) {
               </span>
               <h2 className="mt-4 text-base font-semibold text-ink-primary">
                 {categories.length === 0
-                  ? "Belum ada kategori"
-                  : "Kategori tidak ditemukan"}
+                  ? isEn
+                    ? "No categories yet"
+                    : "Belum ada kategori"
+                  : isEn
+                    ? "No matching categories"
+                    : "Kategori tidak ditemukan"}
               </h2>
               <p className="mt-1 max-w-sm text-sm text-ink-secondary">
                 {categories.length === 0
-                  ? "Tambahkan kategori pertama untuk mengelompokkan menu Anda."
-                  : "Coba ubah kata kunci pencarian kategori."}
+                  ? isEn
+                    ? "Add your first category to group menu items."
+                    : "Tambahkan kategori pertama untuk mengelompokkan menu Anda."
+                  : isEn
+                    ? "Try a different search keyword."
+                    : "Coba ubah kata kunci pencarian kategori."}
               </p>
               {categories.length === 0 ? (
                 <Button
@@ -367,7 +386,7 @@ export function CategoriesWorkspace({ initialData }: CategoriesWorkspaceProps) {
                   className="mt-5 rounded-full"
                 >
                   <Plus className="size-4" aria-hidden="true" />
-                  Tambah Kategori
+                  {t("menu.addCategory")}
                 </Button>
               ) : (
                 <Button
@@ -375,7 +394,7 @@ export function CategoriesWorkspace({ initialData }: CategoriesWorkspaceProps) {
                   onClick={() => setSearch("")}
                   className="mt-5 rounded-full"
                 >
-                  Reset Pencarian
+                  {t("common.resetFilter")}
                 </Button>
               )}
             </div>

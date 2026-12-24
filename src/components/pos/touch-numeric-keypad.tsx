@@ -3,6 +3,7 @@
 import { Delete } from "lucide-react";
 import { useEffect } from "react";
 import { cn } from "@/lib/format";
+import { useI18n } from "@/lib/i18n/i18n-provider";
 
 const KEYPAD_KEYS = [
   "7",
@@ -34,6 +35,7 @@ export function TouchNumericKeypad({
   disabled = false,
   keyboardEnabled = true,
 }: TouchNumericKeypadProps) {
+  const { t, language } = useI18n();
   useEffect(() => {
     if (disabled || !keyboardEnabled) return;
 
@@ -70,7 +72,9 @@ export function TouchNumericKeypad({
   return (
     <div
       role="group"
-      aria-label="Keypad nominal tunai"
+      aria-label={
+        language === "EN" ? "Cash numeric keypad" : "Keypad nominal tunai"
+      }
       className="grid grid-cols-3 gap-2.5"
     >
       {KEYPAD_KEYS.map((key) => {
@@ -80,7 +84,7 @@ export function TouchNumericKeypad({
             key={key}
             type="button"
             disabled={disabled}
-            aria-label={isBackspace ? "Hapus digit terakhir" : key}
+            aria-label={isBackspace ? t("payment.backspaceAria") : key}
             onClick={() => (isBackspace ? onBackspace() : onDigit(key))}
             className={cn(
               "inline-flex min-h-[52px] cursor-pointer items-center justify-center rounded-xl border border-border-subtle text-lg font-semibold transition-colors select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50",

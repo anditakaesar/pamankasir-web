@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { SearchInput } from "@/components/ui/search-input";
 import { cn } from "@/lib/format";
+import { useI18n } from "@/lib/i18n/i18n-provider";
 import { getVariantRuleSummaryBadge } from "@/lib/menu/schemas";
 import type { VariantGroupAdminDto, VariantsAdminData } from "@/lib/menu/types";
 import {
@@ -22,6 +23,8 @@ export interface VariantsWorkspaceProps {
 
 export function VariantsWorkspace({ initialData }: VariantsWorkspaceProps) {
   const router = useRouter();
+  const { t, language } = useI18n();
+  const isEn = language === "EN";
 
   const [groups, setGroups] = useState<VariantGroupAdminDto[]>(
     initialData.variantGroups,
@@ -76,7 +79,7 @@ export function VariantsWorkspace({ initialData }: VariantsWorkspaceProps) {
   return (
     <>
       <MenuPageHeader
-        subtitle={`${groups.length} grup varian terkonfigurasi • ${initialData.storeName}`}
+        subtitle={`${groups.length} ${isEn ? "variant groups configured" : "grup varian terkonfigurasi"} • ${initialData.storeName}`}
         action={
           <Button
             variant="primary"
@@ -84,8 +87,8 @@ export function VariantsWorkspace({ initialData }: VariantsWorkspaceProps) {
             className="rounded-full px-4 md:px-5"
           >
             <Plus className="size-4" aria-hidden="true" />
-            <span className="md:hidden">Tambah</span>
-            <span className="hidden md:inline">Tambah Varian</span>
+            <span className="md:hidden">{t("common.add")}</span>
+            <span className="hidden md:inline">{t("menu.addVariant")}</span>
           </Button>
         }
       />
@@ -95,11 +98,15 @@ export function VariantsWorkspace({ initialData }: VariantsWorkspaceProps) {
           <SearchInput
             value={search}
             onChange={setSearch}
-            placeholder="Cari grup varian..."
+            placeholder={
+              isEn ? "Search variant groups..." : "Cari grup varian..."
+            }
             className="w-full md:max-w-xs"
           />
           <p className="hidden text-xs font-medium text-ink-secondary tabular-nums md:block">
-            Menampilkan {filteredGroups.length} dari {groups.length} grup varian
+            {isEn
+              ? `Showing ${filteredGroups.length} of ${groups.length} variant groups`
+              : `Menampilkan ${filteredGroups.length} dari ${groups.length} grup varian`}
           </p>
         </div>
 
@@ -111,13 +118,21 @@ export function VariantsWorkspace({ initialData }: VariantsWorkspaceProps) {
               </span>
               <h2 className="mt-4 text-base font-semibold text-ink-primary">
                 {groups.length === 0
-                  ? "Belum ada grup varian"
-                  : "Grup varian tidak ditemukan"}
+                  ? isEn
+                    ? "No variant groups yet"
+                    : "Belum ada grup varian"
+                  : isEn
+                    ? "No matching variant groups"
+                    : "Grup varian tidak ditemukan"}
               </h2>
               <p className="mt-1 max-w-sm text-sm text-ink-secondary">
                 {groups.length === 0
-                  ? "Tambahkan grup varian seperti Ukuran Gelas, Pilihan Susu, atau Tingkat Gula."
-                  : "Coba ubah kata kunci pencarian varian."}
+                  ? isEn
+                    ? "Add variant groups like Cup Size, Milk Choice, or Sugar Level."
+                    : "Tambahkan grup varian seperti Ukuran Gelas, Pilihan Susu, atau Tingkat Gula."
+                  : isEn
+                    ? "Try a different search keyword."
+                    : "Coba ubah kata kunci pencarian varian."}
               </p>
               {groups.length === 0 ? (
                 <Button
@@ -126,7 +141,7 @@ export function VariantsWorkspace({ initialData }: VariantsWorkspaceProps) {
                   className="mt-5 rounded-full"
                 >
                   <Plus className="size-4" aria-hidden="true" />
-                  Tambah Varian
+                  {t("menu.addVariant")}
                 </Button>
               ) : (
                 <Button
@@ -134,7 +149,7 @@ export function VariantsWorkspace({ initialData }: VariantsWorkspaceProps) {
                   onClick={() => setSearch("")}
                   className="mt-5 rounded-full"
                 >
-                  Reset Pencarian
+                  {t("common.resetFilter")}
                 </Button>
               )}
             </div>

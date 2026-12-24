@@ -5,10 +5,12 @@ import { useActionState, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { loginAction, type LoginFormState } from "@/lib/actions/auth-actions";
+import { useI18n } from "@/lib/i18n/i18n-provider";
 
 const initialState: LoginFormState = {};
 
 export function LoginForm({ callbackUrl }: { callbackUrl?: string }) {
+  const { t, language } = useI18n();
   const [state, formAction, isPending] = useActionState(
     loginAction,
     initialState,
@@ -35,10 +37,10 @@ export function LoginForm({ callbackUrl }: { callbackUrl?: string }) {
         id="email"
         name="email"
         type="email"
-        label="Email"
+        label={t("auth.emailLabel")}
         autoComplete="email"
         required
-        placeholder="kasir@kopidanco.id"
+        placeholder={t("auth.emailPlaceholder")}
         leadingIcon={<Mail className="size-4" />}
         disabled={isPending}
       />
@@ -47,7 +49,7 @@ export function LoginForm({ callbackUrl }: { callbackUrl?: string }) {
         id="password"
         name="password"
         type={showPassword ? "text" : "password"}
-        label="Kata Sandi"
+        label={t("auth.passwordLabel")}
         autoComplete="current-password"
         required
         placeholder="••••••••••••"
@@ -58,7 +60,7 @@ export function LoginForm({ callbackUrl }: { callbackUrl?: string }) {
             type="button"
             onClick={() => setShowPassword((prev) => !prev)}
             aria-label={
-              showPassword ? "Sembunyikan kata sandi" : "Tampilkan kata sandi"
+              showPassword ? t("auth.hidePassword") : t("auth.showPassword")
             }
             className="inline-flex size-9 cursor-pointer items-center justify-center rounded-lg text-ink-muted transition-colors hover:bg-surface-tonal hover:text-ink-primary focus-visible:outline-2 focus-visible:outline-primary"
           >
@@ -83,17 +85,17 @@ export function LoginForm({ callbackUrl }: { callbackUrl?: string }) {
           disabled={isPending}
           className="size-5 cursor-pointer rounded border-border-strong accent-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
         />
-        <span>Tetap masuk di perangkat kasir ini</span>
+        <span>{t("auth.rememberMe")}</span>
       </label>
 
       <Button type="submit" size="lg" disabled={isPending} className="w-full">
-        {isPending ? "Memproses..." : "Masuk"}
+        {isPending ? t("auth.submitting") : t("auth.submit")}
       </Button>
 
       <p className="text-center text-sm text-ink-muted">
-        Butuh akses kasir?{" "}
+        {language === "EN" ? "Need cashier access? " : "Butuh akses kasir? "}
         <span className="font-medium text-ink-secondary">
-          Hubungi Pemilik Toko
+          {language === "EN" ? "Contact Store Owner" : "Hubungi Pemilik Toko"}
         </span>
       </p>
     </form>

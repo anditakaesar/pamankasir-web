@@ -151,4 +151,27 @@ describe("formatThermalReceipt", () => {
     expect(receipt.plainText).not.toContain("Tunai Diterima");
     expect(receipt.plainText).not.toContain("Kembalian");
   });
+
+  test("renders English labels when language is EN", () => {
+    const receipt = formatThermalReceipt({
+      ...baseInput,
+      isSettled: true,
+      orderNumber: "#ORD-021",
+      paymentMethod: "CASH",
+      cashReceivedIdr: 150000,
+      changeDueIdr: 35000,
+      language: "EN",
+    });
+
+    for (const line of receipt.allLines) {
+      expect(line.length).toBeLessThanOrEqual(RECEIPT_COLS);
+    }
+
+    expect(receipt.plainText).toContain("PAID • Cash");
+    expect(receipt.plainText).toContain("Dine In");
+    expect(receipt.plainText).toContain("Discount");
+    expect(receipt.plainText).toContain("Cash Received");
+    expect(receipt.plainText).toContain("Change");
+    expect(receipt.plainText).toContain("Thank you for your visit");
+  });
 });

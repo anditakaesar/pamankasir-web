@@ -5,10 +5,11 @@ import {
   UtensilsCrossed,
   type LucideIcon,
 } from "lucide-react";
+import type { TranslationKey } from "@/lib/i18n/messages-id";
 
 export interface NavItem {
   key: string;
-  label: string;
+  labelKey: TranslationKey;
   matchPrefix: string;
   railHref: string;
   mobileHref: string;
@@ -18,7 +19,7 @@ export interface NavItem {
 export const NAV_ITEMS: NavItem[] = [
   {
     key: "kasir",
-    label: "Kasir",
+    labelKey: "nav.kasir",
     matchPrefix: "/kasir",
     railHref: "/kasir",
     mobileHref: "/kasir",
@@ -26,7 +27,7 @@ export const NAV_ITEMS: NavItem[] = [
   },
   {
     key: "pesanan",
-    label: "Pesanan",
+    labelKey: "nav.pesanan",
     matchPrefix: "/pesanan",
     railHref: "/pesanan",
     mobileHref: "/pesanan",
@@ -34,7 +35,7 @@ export const NAV_ITEMS: NavItem[] = [
   },
   {
     key: "menu",
-    label: "Menu",
+    labelKey: "nav.menu",
     matchPrefix: "/menu",
     railHref: "/menu",
     mobileHref: "/menu",
@@ -42,7 +43,7 @@ export const NAV_ITEMS: NavItem[] = [
   },
   {
     key: "pengaturan",
-    label: "Pengaturan",
+    labelKey: "nav.pengaturan",
     matchPrefix: "/pengaturan",
     railHref: "/pengaturan/profil-toko",
     mobileHref: "/pengaturan",

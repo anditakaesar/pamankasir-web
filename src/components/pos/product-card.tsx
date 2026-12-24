@@ -3,6 +3,7 @@
 import { Minus, Plus } from "lucide-react";
 import { CategoryIcon } from "@/components/pos/category-icon";
 import { cn, formatIdr } from "@/lib/format";
+import { useI18n } from "@/lib/i18n/i18n-provider";
 import { getCategoryToneStyle } from "@/lib/pos/category-tone";
 import type { PosMenuItem } from "@/lib/pos/types";
 
@@ -21,11 +22,12 @@ export function ProductCard({
   onIncrement,
   onDecrement,
 }: ProductCardProps) {
+  const { t } = useI18n();
   const isSelected = qtyInCart > 0;
   const hasVariants = item.variantGroups.length > 0;
   const tone = getCategoryToneStyle(item.categoryColorTone);
   const categoryLabel = hasVariants
-    ? `${item.categoryName} • Varian`
+    ? `${item.categoryName} • ${t("pos.variantShort")}`
     : item.categoryName;
 
   return (
@@ -72,7 +74,7 @@ export function ProductCard({
 
             {isSelected ? (
               <span
-                aria-label={`${qtyInCart} di keranjang`}
+                aria-label={t("pos.inCartAria", { count: qtyInCart })}
                 className="inline-flex size-6 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-bold text-white tabular-nums shadow-xs"
               >
                 {qtyInCart}
@@ -96,7 +98,7 @@ export function ProductCard({
             <button
               type="button"
               onClick={() => onDecrement(item)}
-              aria-label={`Kurangi ${item.name}`}
+              aria-label={t("pos.decrementItemAria", { name: item.name })}
               className="group -m-1.5 inline-flex size-11 cursor-pointer items-center justify-center rounded-xl focus-visible:outline-none md:m-0"
             >
               <span className="inline-flex size-8 items-center justify-center rounded-lg border border-border-subtle bg-surface-subtle text-ink-primary transition-colors group-hover:bg-surface-tonal group-focus-visible:outline-2 group-focus-visible:outline-offset-2 group-focus-visible:outline-primary md:size-11 md:rounded-xl">
@@ -108,8 +110,8 @@ export function ProductCard({
               onClick={() => onIncrement(item)}
               aria-label={
                 hasVariants
-                  ? `Pilih varian ${item.name}`
-                  : `Tambah ${item.name}`
+                  ? t("pos.selectVariantAria", { name: item.name })
+                  : t("pos.incrementItemAria", { name: item.name })
               }
               className="group -m-1.5 inline-flex size-11 cursor-pointer items-center justify-center rounded-xl focus-visible:outline-none md:m-0"
             >
@@ -123,7 +125,9 @@ export function ProductCard({
             type="button"
             onClick={() => onIncrement(item)}
             aria-label={
-              hasVariants ? `Pilih varian ${item.name}` : `Tambah ${item.name}`
+              hasVariants
+                ? t("pos.selectVariantAria", { name: item.name })
+                : t("pos.incrementItemAria", { name: item.name })
             }
             className="group -m-1.5 inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-xl focus-visible:outline-none md:m-0"
           >

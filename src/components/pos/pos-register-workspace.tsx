@@ -1,14 +1,18 @@
 "use client";
 
 import { ArrowRight, ShoppingBag, Trash2 } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useMemo, useState, useSyncExternalStore } from "react";
 import { useCart } from "@/components/pos/cart-provider";
 import { CatalogEmptyState } from "@/components/pos/catalog-empty-state";
 import { CatalogHeader } from "@/components/pos/catalog-header";
-import { CatalogToolbar } from "@/components/pos/catalog-toolbar";
+import {
+  CatalogToolbar,
+  type CatalogViewMode,
+} from "@/components/pos/catalog-toolbar";
 import { MobileCartSheet } from "@/components/pos/mobile-cart-sheet";
 import { OrderTicketPanel } from "@/components/pos/order-ticket-panel";
 import { ProductCard } from "@/components/pos/product-card";
+import { ProductListRow } from "@/components/pos/product-list-row";
 import { VariantPickerModal } from "@/components/pos/variant-picker-modal";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
@@ -16,12 +20,39 @@ import { SlideOverDrawer } from "@/components/ui/slide-over-drawer";
 import { useToast } from "@/components/ui/toast";
 import { cn, formatIdr } from "@/lib/format";
 import { useIsMobile } from "@/lib/hooks/use-media-query";
+import { useI18n } from "@/lib/i18n/i18n-provider";
 import type {
   CartLine,
   PosMenuItem,
   PosRegisterData,
   SelectedVariantOption,
 } from "@/lib/pos/types";
+
+const VIEW_MODE_STORAGE_KEY = "paman-kasir-view-mode";
+const VIEW_MODE_CHANGE_EVENT = "paman-kasir-view-mode-change";
+
+function subscribeViewMode(callback: () => void) {
+  window.addEventListener("storage", callback);
+  window.addEventListener(VIEW_MODE_CHANGE_EVENT, callback);
+  return () => {
+    window.removeEventListener("storage", callback);
+    window.removeEventListener(VIEW_MODE_CHANGE_EVENT, callback);
+  };
+}
+
+function getViewModeSnapshot(): CatalogViewMode {
+  try {
+    return window.localStorage.getItem(VIEW_MODE_STORAGE_KEY) === "list"
+      ? "list"
+      : "grid";
+  } catch {
+    return "grid";
+  }
+}
+
+function getViewModeServerSnapshot(): CatalogViewMode {
+  return "grid";
+}
 
 interface PickerTarget {
   mode: "add" | "edit";
@@ -47,11 +78,30 @@ export function PosRegisterWorkspace({ data }: PosRegisterWorkspaceProps) {
     clearCart,
   } = useCart();
   const { showToast } = useToast();
+  const { t } = useI18n();
   const isMobile = useIsMobile();
 
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategoryId, setSelectedCategoryId] = useState("ALL");
+  const [viewModeOverride, setViewModeOverride] =
+    useState<CatalogViewMode | null>(null);
+  const storedViewMode = useSyncExternalStore(
+    subscribeViewMode,
+    getViewModeSnapshot,
+    getViewModeServerSnapshot,
+  );
+  const viewMode = viewModeOverride ?? storedViewMode;
   const [pickerTarget, setPickerTarget] = useState<PickerTarget | null>(null);
+
+  const handleViewModeChange = (mode: CatalogViewMode) => {
+    setViewModeOverride(mode);
+    try {
+      window.localStorage.setItem(VIEW_MODE_STORAGE_KEY, mode);
+      window.dispatchEvent(new Event(VIEW_MODE_CHANGE_EVENT));
+    } catch {
+      // Ignore quota / privacy mode failures; local override still applies
+    }
+  };
   const [clearModalOpen, setClearModalOpen] = useState(false);
   const [cartSheetOpen, setCartSheetOpen] = useState(false);
   const [mobileTicketOpen, setMobileTicketOpen] = useState(false);
@@ -108,7 +158,7 @@ export function PosRegisterWorkspace({ data }: PosRegisterWorkspaceProps) {
 
     decrementLatestByMenuItem(item.id);
     if (latestLine.qty === 1) {
-      showToast(`${latestLine.name} dihapus dari pesanan.`, "info");
+      showToast(t("pos.removedFromCart", { name: latestLine.name }), "info");
     }
   };
 
@@ -139,7 +189,7 @@ export function PosRegisterWorkspace({ data }: PosRegisterWorkspaceProps) {
   const handleDecrementTicketLine = (line: CartLine) => {
     decrementLine(line.lineKey);
     if (line.qty === 1) {
-      showToast(`${line.name} dihapus dari pesanan.`, "info");
+      showToast(t("pos.removedFromCart", { name: line.name }), "info");
       if (state.items.length === 1) {
         setCartSheetOpen(false);
       }
@@ -162,7 +212,7 @@ export function PosRegisterWorkspace({ data }: PosRegisterWorkspaceProps) {
     setClearModalOpen(false);
     setCartSheetOpen(false);
     setMobileTicketOpen(false);
-    showToast("Pesanan dikosongkan.", "info");
+    showToast(t("pos.cartCleared"), "info");
   };
 
   const handleProceedToDetail = () => {
@@ -179,6 +229,8 @@ export function PosRegisterWorkspace({ data }: PosRegisterWorkspaceProps) {
           <CatalogToolbar
             searchQuery={searchQuery}
             onSearchChange={setSearchQuery}
+            viewMode={viewMode}
+            onViewModeChange={handleViewModeChange}
             categories={data.categories}
             selectedCategoryId={selectedCategoryId}
             onSelectCategory={setSelectedCategoryId}
@@ -197,6 +249,19 @@ export function PosRegisterWorkspace({ data }: PosRegisterWorkspaceProps) {
                 setSelectedCategoryId("ALL");
               }}
             />
+          ) : viewMode === "list" ? (
+            <div className="flex flex-col gap-2.5">
+              {filteredItems.map((item) => (
+                <ProductListRow
+                  key={item.id}
+                  item={item}
+                  qtyInCart={qtyByMenuItemId[item.id] ?? 0}
+                  onSelect={handleProductSelectOrIncrement}
+                  onIncrement={handleProductSelectOrIncrement}
+                  onDecrement={handleProductDecrement}
+                />
+              ))}
+            </div>
           ) : (
             <div className="grid grid-cols-2 gap-3 md:gap-3.5 lg:grid-cols-3">
               {filteredItems.map((item) => (
@@ -231,7 +296,7 @@ export function PosRegisterWorkspace({ data }: PosRegisterWorkspaceProps) {
                 onClick={() => setClearModalOpen(true)}
                 className="-my-2 -mr-2 inline-flex min-h-11 shrink-0 cursor-pointer items-center rounded-lg px-2.5 text-xs font-semibold text-danger transition-colors hover:bg-danger-bg focus-visible:outline-2 focus-visible:outline-danger"
               >
-                Hapus
+                {t("common.delete")}
               </button>
             </div>
             <button
@@ -241,7 +306,9 @@ export function PosRegisterWorkspace({ data }: PosRegisterWorkspaceProps) {
             >
               <span className="inline-flex items-center gap-2 text-sm font-semibold">
                 <ShoppingBag className="size-4 shrink-0" aria-hidden="true" />
-                <span className="tabular-nums">Keranjang ({totalQty})</span>
+                <span className="tabular-nums">
+                  {t("pos.cartBarSummary", { count: totalQty })}
+                </span>
               </span>
               <span className="inline-flex items-center gap-1.5 text-sm font-bold tabular-nums">
                 {formatIdr(breakdown.grandTotalIdr)}
@@ -258,7 +325,9 @@ export function PosRegisterWorkspace({ data }: PosRegisterWorkspaceProps) {
           >
             <span className="inline-flex items-center gap-2 text-sm font-semibold">
               <ShoppingBag className="size-4 shrink-0" aria-hidden="true" />
-              <span className="tabular-nums">Detail Pesanan ({totalQty})</span>
+              <span className="tabular-nums">
+                {t("pos.orderDetailSummary", { count: totalQty })}
+              </span>
             </span>
             <span className="inline-flex items-center gap-1.5 text-sm font-bold tabular-nums">
               {formatIdr(breakdown.grandTotalIdr)}
@@ -270,10 +339,11 @@ export function PosRegisterWorkspace({ data }: PosRegisterWorkspaceProps) {
 
       {/* Persistent Desktop/Landscape Right Order Ticket (lg+) */}
       <aside
-        aria-label="Panel pesanan"
+        aria-label={t("pos.orderPanelAria")}
         className="hidden h-full w-[400px] shrink-0 border-l border-border-subtle bg-surface lg:block"
       >
         <OrderTicketPanel
+          store={data.store}
           onEditLine={handleEditTicketLine}
           onDecrementLine={handleDecrementTicketLine}
           onRequestClearCart={() => setClearModalOpen(true)}
@@ -294,8 +364,10 @@ export function PosRegisterWorkspace({ data }: PosRegisterWorkspaceProps) {
       <SlideOverDrawer
         open={mobileTicketOpen}
         onClose={() => setMobileTicketOpen(false)}
-        title={isMobile ? "Detail Pesanan" : "Pesanan"}
-        description={isMobile ? undefined : `${totalQty} item dipilih`}
+        title={isMobile ? t("pos.ticketDetailTitle") : t("pos.ticketTitle")}
+        description={
+          isMobile ? undefined : t("pos.itemsSelected", { count: totalQty })
+        }
         mobileVariant="fullscreen"
         headerActions={
           isMobile ? (
@@ -303,7 +375,7 @@ export function PosRegisterWorkspace({ data }: PosRegisterWorkspaceProps) {
               type="button"
               disabled={totalQty === 0}
               onClick={() => setClearModalOpen(true)}
-              aria-label="Kosongkan pesanan"
+              aria-label={t("pos.clearCartAria")}
               className="inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-xl text-danger transition-colors hover:bg-danger-bg focus-visible:outline-2 focus-visible:outline-danger disabled:pointer-events-none disabled:opacity-40"
             >
               <Trash2 className="size-5" aria-hidden="true" />
@@ -314,6 +386,7 @@ export function PosRegisterWorkspace({ data }: PosRegisterWorkspaceProps) {
         bodyClassName="overflow-hidden p-0"
       >
         <OrderTicketPanel
+          store={data.store}
           hideHeaderTitle
           layout={isMobile ? "mobile-screen" : "panel"}
           onAddMore={() => setMobileTicketOpen(false)}
@@ -341,23 +414,20 @@ export function PosRegisterWorkspace({ data }: PosRegisterWorkspaceProps) {
         open={clearModalOpen}
         onClose={() => setClearModalOpen(false)}
         mobileSheet
-        title="Kosongkan pesanan?"
-        description="Semua item, diskon, dan catatan pada tiket aktif akan dihapus."
+        title={t("pos.clearCartTitle")}
+        description={t("pos.clearCartDesc")}
         footer={
           <>
             <Button variant="outlined" onClick={() => setClearModalOpen(false)}>
-              Batal
+              {t("common.cancel")}
             </Button>
             <Button variant="destructive" onClick={handleConfirmClearCart}>
-              Kosongkan
+              {t("pos.clearCartConfirm")}
             </Button>
           </>
         }
       >
-        <p className="text-sm text-ink-secondary">
-          Tindakan ini hanya menghapus tiket yang sedang aktif dan tidak
-          mempengaruhi riwayat transaksi tersimpan.
-        </p>
+        <p className="text-sm text-ink-secondary">{t("pos.clearCartBody")}</p>
       </Modal>
     </div>
   );

@@ -11,6 +11,8 @@ export default async function PembayaranPage() {
       name: true,
       address: true,
       phone: true,
+      whatsappChannel: true,
+      whatsappTemplate: true,
     },
   });
 
@@ -22,6 +24,8 @@ export default async function PembayaranPage() {
           name: "Paman Kasir",
           address: "",
           phone: "",
+          whatsappChannel: "WA_WEB",
+          whatsappTemplate: "",
         }
       }
     />

@@ -9,6 +9,7 @@ import { Modal } from "@/components/ui/modal";
 import { SlideOverDrawer } from "@/components/ui/slide-over-drawer";
 import { Switch } from "@/components/ui/switch";
 import { useToast } from "@/components/ui/toast";
+import { useI18n } from "@/lib/i18n/i18n-provider";
 import { formatIntegerInput } from "@/lib/menu/schemas";
 import type { PosChargePricingType } from "@/lib/pos/types";
 import {
@@ -45,6 +46,8 @@ function EditChargeDrawerContent({
   onDeleted,
 }: EditChargeDrawerProps) {
   const { showToast } = useToast();
+  const { t, language } = useI18n();
+  const isEn = language === "EN";
   const isEdit = mode === "edit" && charge !== null;
 
   const [name, setName] = useState(isEdit ? charge.name : "");
@@ -199,11 +202,13 @@ function EditChargeDrawerContent({
       <SlideOverDrawer
         open={open}
         onClose={isSaving ? () => {} : onClose}
-        title={isEdit ? "Ubah Biaya" : "Tambah Biaya"}
+        title={isEdit ? t("charges.edit") : t("charges.add")}
         description={
           isEdit
-            ? `${charge.name} • ${getChargeTypeLabel(pricingType)}`
-            : "Tambahkan pajak, biaya layanan, kemasan, atau ongkir."
+            ? `${charge.name} • ${getChargeTypeLabel(pricingType, language)}`
+            : isEn
+              ? "Add tax, service fee, packaging, or delivery fee."
+              : "Tambahkan pajak, biaya layanan, kemasan, atau ongkir."
         }
         width="lg"
         mobileVariant="fullscreen"
@@ -228,7 +233,7 @@ function EditChargeDrawerContent({
               disabled={isSaving}
               className="rounded-full px-6"
             >
-              Batal
+              {t("common.cancel")}
             </Button>
             <Button
               variant="primary"
@@ -239,10 +244,10 @@ function EditChargeDrawerContent({
               {isSaving ? (
                 <>
                   <Loader2 className="size-4 animate-spin" aria-hidden="true" />
-                  Menyimpan...
+                  {t("common.saving")}
                 </>
               ) : (
-                "Simpan Biaya"
+                t("charges.save")
               )}
             </Button>
           </>
@@ -251,8 +256,12 @@ function EditChargeDrawerContent({
         <div className="flex flex-col gap-5">
           <Input
             id="charge-name"
-            label="Nama Biaya"
-            placeholder="Contoh: Pajak (PB1), Biaya Kemasan, Ongkir"
+            label={isEn ? "Charge Name" : "Nama Biaya"}
+            placeholder={
+              isEn
+                ? "e.g., Tax (PB1), Packaging, Delivery"
+                : "Contoh: Pajak (PB1), Biaya Kemasan, Ongkir"
+            }
             value={name}
             onChange={(e) => setName(e.target.value)}
             maxLength={80}
@@ -262,7 +271,7 @@ function EditChargeDrawerContent({
           {/* Tipe Harga (matching FigCraft 12) */}
           <div className="flex flex-col gap-2">
             <span className="text-sm font-medium text-ink-primary">
-              Tipe Harga
+              {isEn ? "Pricing Type" : "Tipe Harga"}
             </span>
             <div className="grid grid-cols-2 gap-2.5">
               <Chip
@@ -271,7 +280,7 @@ function EditChargeDrawerContent({
                 disabled={isSaving}
                 className="w-full justify-center rounded-xl"
               >
-                Persentase (%)
+                {t("charges.typePercentage")} (%)
               </Chip>
               <Chip
                 selected={pricingType === "FIXED"}
@@ -279,7 +288,7 @@ function EditChargeDrawerContent({
                 disabled={isSaving}
                 className="w-full justify-center rounded-xl"
               >
-                Nominal Tetap (Rp)
+                {t("charges.typeFixed")} (Rp)
               </Chip>
               <Chip
                 selected={pricingType === "OPEN"}
@@ -287,7 +296,7 @@ function EditChargeDrawerContent({
                 disabled={isSaving}
                 className="col-span-2 w-full justify-center rounded-xl"
               >
-                Nominal Bebas (Rp)
+                {t("charges.typeOpen")} (Rp)
               </Chip>
             </div>
           </div>
@@ -336,34 +345,42 @@ function EditChargeDrawerContent({
             >
               <div className="min-w-0">
                 <p className="text-sm font-semibold text-ink-primary">
-                  Terapkan Otomatis
+                  {isEn ? "Auto Apply" : "Terapkan Otomatis"}
                 </p>
                 <p className="mt-0.5 text-xs text-ink-secondary">
                   {isOpenPricing
-                    ? "Nonaktif otomatis untuk tipe Nominal Bebas"
-                    : "Sertakan otomatis pada setiap pesanan baru"}
+                    ? isEn
+                      ? "Automatically disabled for Open Amount"
+                      : "Nonaktif otomatis untuk tipe Nominal Bebas"
+                    : isEn
+                      ? "Include automatically on every new order"
+                      : "Sertakan otomatis pada setiap pesanan baru"}
                 </p>
               </div>
               <Switch
                 checked={isOpenPricing ? false : autoApply}
                 onCheckedChange={setAutoApply}
                 disabled={isSaving || isOpenPricing}
-                aria-label="Terapkan Otomatis"
+                aria-label={isEn ? "Auto Apply" : "Terapkan Otomatis"}
               />
             </div>
 
             <div className="flex items-center justify-between gap-4 rounded-2xl border border-border-subtle bg-surface px-4 py-3">
               <div className="min-w-0">
-                <p className="text-sm font-semibold text-ink-primary">Aktif</p>
+                <p className="text-sm font-semibold text-ink-primary">
+                  {t("common.active")}
+                </p>
                 <p className="mt-0.5 text-xs text-ink-secondary">
-                  Tersedia untuk dipilih di ringkasan pesanan
+                  {isEn
+                    ? "Available to select in the order summary"
+                    : "Tersedia untuk dipilih di ringkasan pesanan"}
                 </p>
               </div>
               <Switch
                 checked={isActive}
                 onCheckedChange={setIsActive}
                 disabled={isSaving}
-                aria-label="Aktif"
+                aria-label={t("common.active")}
               />
             </div>
           </div>

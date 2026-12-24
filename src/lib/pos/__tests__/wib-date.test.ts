@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import {
   formatWibDisplayDateTime,
+  formatWibIsoMinutes,
   formatWibReceiptDateTime,
   formatWibTime,
   getWibDateParts,
@@ -53,10 +54,14 @@ describe("wib-date", () => {
     expect(afternoon.getTime()).toBeLessThan(endUtc.getTime());
   });
 
-  test("formats time, receipt datetime, and display datetime in WIB", () => {
+  test("formats time, iso minutes, receipt datetime, and display datetime in WIB", () => {
     const sample = new Date("2026-12-23T02:30:00.000Z"); // 23 Dec 2026 09:30 WIB
     expect(formatWibTime(sample)).toBe("09:30");
+    expect(formatWibIsoMinutes(sample)).toBe("2026-12-23 09:30");
     expect(formatWibReceiptDateTime(sample)).toBe("23/12/2026 09:30");
     expect(formatWibDisplayDateTime(sample)).toBe("23 Des 2026 • 09:30 WIB");
+    expect(formatWibDisplayDateTime(sample, "EN")).toBe(
+      "23 Dec 2026 • 09:30 WIB",
+    );
   });
 });

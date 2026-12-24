@@ -10,6 +10,7 @@ import { Modal } from "@/components/ui/modal";
 import { SlideOverDrawer } from "@/components/ui/slide-over-drawer";
 import { useToast } from "@/components/ui/toast";
 import { cn, formatIdr } from "@/lib/format";
+import { useI18n } from "@/lib/i18n/i18n-provider";
 import { formatIntegerInput } from "@/lib/menu/schemas";
 import type { CategoryAdminDto } from "@/lib/menu/types";
 import {
@@ -49,6 +50,8 @@ function EditCategoryDrawerContent({
   onCategoryCreated,
 }: EditCategoryDrawerProps) {
   const { showToast } = useToast();
+  const { t, language } = useI18n();
+  const isEn = language === "EN";
 
   const isEdit = mode === "edit" && category !== null;
 
@@ -178,11 +181,13 @@ function EditCategoryDrawerContent({
       <SlideOverDrawer
         open={open}
         onClose={isSaving ? () => {} : onClose}
-        title={isEdit ? "Ubah Kategori" : "Tambah Kategori"}
+        title={isEdit ? t("menu.editCategory") : t("menu.addCategory")}
         description={
           isEdit
-            ? `${category.name} • ${category.menuItemCount} menu tertaut`
-            : "Kelompokkan menu agar mudah dicari di layar Kasir."
+            ? `${category.name} • ${category.menuItemCount} ${isEn ? "linked items" : "menu tertaut"}`
+            : isEn
+              ? "Group menu items for easier browsing on the Register."
+              : "Kelompokkan menu agar mudah dicari di layar Kasir."
         }
         width="lg"
         mobileVariant="sheet"
@@ -207,7 +212,7 @@ function EditCategoryDrawerContent({
               disabled={isSaving}
               className="rounded-full px-6"
             >
-              Batal
+              {t("common.cancel")}
             </Button>
             <Button
               variant="primary"
@@ -218,8 +223,10 @@ function EditCategoryDrawerContent({
               {isSaving ? (
                 <>
                   <Loader2 className="size-4 animate-spin" aria-hidden="true" />
-                  Menyimpan...
+                  {t("common.saving")}
                 </>
+              ) : isEn ? (
+                "Save Category"
               ) : (
                 "Simpan Kategori"
               )}
@@ -230,8 +237,12 @@ function EditCategoryDrawerContent({
         <div className="flex flex-col gap-5">
           <Input
             id="category-name"
-            label="Nama Kategori"
-            placeholder="Contoh: Kopi, Teh, Makanan Berat"
+            label={isEn ? "Category Name" : "Nama Kategori"}
+            placeholder={
+              isEn
+                ? "e.g., Coffee, Tea, Mains"
+                : "Contoh: Kopi, Teh, Makanan Berat"
+            }
             value={name}
             onChange={(e) => setName(e.target.value)}
             maxLength={80}
@@ -240,7 +251,7 @@ function EditCategoryDrawerContent({
 
           <Input
             id="category-sort-order"
-            label="Urutan Tampil"
+            label={isEn ? "Display Order" : "Urutan Tampil"}
             inputMode="numeric"
             value={sortOrder === 0 ? "" : String(sortOrder)}
             onChange={(e) => setSortOrder(formatIntegerInput(e.target.value))}
@@ -251,7 +262,7 @@ function EditCategoryDrawerContent({
 
           <div className="flex flex-col gap-2">
             <span className="text-sm font-medium text-ink-primary">
-              Ikon Kategori
+              {isEn ? "Category Icon" : "Ikon Kategori"}
             </span>
             <div className="grid grid-cols-4 gap-2">
               {CATEGORY_ICON_OPTIONS.map((opt) => {
@@ -292,7 +303,7 @@ function EditCategoryDrawerContent({
 
           <div className="flex flex-col gap-2">
             <span className="text-sm font-medium text-ink-primary">
-              Warna Aksen
+              {isEn ? "Accent Color" : "Warna Aksen"}
             </span>
             <div className="grid grid-cols-2 gap-2">
               {CATEGORY_TONE_OPTIONS.map((tone) => {

@@ -1,24 +1,16 @@
-import { Badge } from "@/components/ui/badge";
+import { LanguageLegalWorkspace } from "@/components/settings/language-legal-workspace";
+import { requireSession } from "@/lib/auth-guard";
+import { prisma } from "@/lib/db";
+import type { AppLanguage } from "@/lib/pos/types";
 
-export default function BahasaLegalPage() {
-  return (
-    <section className="flex max-w-3xl flex-col gap-5">
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="text-2xl font-bold tracking-tight text-ink-primary">
-            Bahasa &amp; Legal
-          </h2>
-          <p className="mt-1 text-sm text-ink-secondary">
-            Pilihan bahasa Indonesia / English, EULA, dan lisensi GNU AGPLv3.
-          </p>
-        </div>
-        <Badge variant="primary">Target: M6 — Phase 2</Badge>
-      </header>
+export default async function BahasaLegalPage() {
+  const session = await requireSession();
+  const store = await prisma.store.findUnique({
+    where: { id: session.storeId },
+    select: { language: true },
+  });
 
-      <div className="rounded-2xl border border-dashed border-border-strong bg-surface p-6 text-sm/6 text-ink-secondary">
-        Pengalih bahasa &amp; pembaca dokumen legal dijadwalkan pada{" "}
-        <strong className="text-ink-primary">M6</strong>.
-      </div>
-    </section>
-  );
+  const initialLanguage: AppLanguage = store?.language ?? "ID";
+
+  return <LanguageLegalWorkspace initialLanguage={initialLanguage} />;
 }

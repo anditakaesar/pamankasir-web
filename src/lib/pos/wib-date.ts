@@ -1,4 +1,4 @@
-import type { OrderDatePreset } from "./types";
+import type { AppLanguage, OrderDatePreset } from "./types";
 
 export const WIB_TIMEZONE = "Asia/Jakarta";
 const WIB_OFFSET_MS = 7 * 60 * 60 * 1000;
@@ -96,12 +96,37 @@ const ID_SHORT_MONTHS = [
   "Des",
 ];
 
+const EN_SHORT_MONTHS = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
+];
+
 /**
  * Formats timestamp as "09:30" in WIB.
  */
 export function formatWibTime(value: Date | string): string {
   const { hours, minutes } = getWibDateTimeParts(toDate(value));
   return `${pad2(hours)}:${pad2(minutes)}`;
+}
+
+/**
+ * Formats timestamp as "2026-12-23 09:30" in WIB (used in WhatsApp summaries).
+ */
+export function formatWibIsoMinutes(value: Date | string): string {
+  const { year, month, day, hours, minutes } = getWibDateTimeParts(
+    toDate(value),
+  );
+  return `${year}-${pad2(month)}-${pad2(day)} ${pad2(hours)}:${pad2(minutes)}`;
 }
 
 /**
@@ -117,10 +142,14 @@ export function formatWibReceiptDateTime(value: Date | string): string {
 /**
  * Formats timestamp as "23 Des 2026 • 09:30 WIB" for Order History headers.
  */
-export function formatWibDisplayDateTime(value: Date | string): string {
+export function formatWibDisplayDateTime(
+  value: Date | string,
+  language: AppLanguage = "ID",
+): string {
   const { year, month, day, hours, minutes } = getWibDateTimeParts(
     toDate(value),
   );
-  const monthLabel = ID_SHORT_MONTHS[month - 1] ?? pad2(month);
+  const months = language === "EN" ? EN_SHORT_MONTHS : ID_SHORT_MONTHS;
+  const monthLabel = months[month - 1] ?? pad2(month);
   return `${day} ${monthLabel} ${year} • ${pad2(hours)}:${pad2(minutes)} WIB`;
 }

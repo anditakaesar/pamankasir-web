@@ -9,7 +9,12 @@ export default async function PengaturanIndexPage() {
   const [store, activeChargesCount] = await Promise.all([
     prisma.store.findUnique({
       where: { id: session.storeId },
-      select: { name: true, address: true },
+      select: {
+        name: true,
+        address: true,
+        whatsappChannel: true,
+        language: true,
+      },
     }),
     prisma.additionalCharge.count({
       where: { storeId: session.storeId, isActive: true },
@@ -23,6 +28,8 @@ export default async function PengaturanIndexPage() {
         storeName={store?.name ?? "Paman Kasir"}
         storeAddress={store?.address ?? ""}
         activeChargesCount={activeChargesCount}
+        whatsappChannel={store?.whatsappChannel ?? "WA_WEB"}
+        language={store?.language ?? "ID"}
         email={session.email}
       />
     </>

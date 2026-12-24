@@ -5,6 +5,7 @@ import { useCart } from "@/components/pos/cart-provider";
 import { TicketItemRow } from "@/components/pos/ticket-item-row";
 import { Modal } from "@/components/ui/modal";
 import { formatIdr } from "@/lib/format";
+import { useI18n } from "@/lib/i18n/i18n-provider";
 import type { CartLine } from "@/lib/pos/types";
 
 export interface MobileCartSheetProps {
@@ -24,6 +25,7 @@ export function MobileCartSheet({
   onRequestClearCart,
   onProceedToDetail,
 }: MobileCartSheetProps) {
+  const { t } = useI18n();
   const { state, breakdown, totalQty, incrementLine } = useCart();
   const hasItems = state.items.length > 0;
 
@@ -31,10 +33,11 @@ export function MobileCartSheet({
     <div className="flex items-center justify-between gap-2">
       <div className="min-w-0">
         <h2 className="truncate text-base font-bold text-ink-primary">
-          Keranjang Saat Ini
+          {t("pos.cartSheetTitle")}
         </h2>
         <p className="mt-0.5 truncate text-xs font-medium text-ink-secondary tabular-nums">
-          {totalQty} item • Subtotal {formatIdr(breakdown.subtotalIdr)}
+          {t("common.itemCount", { count: totalQty })} • Subtotal{" "}
+          {formatIdr(breakdown.subtotalIdr)}
         </p>
       </div>
 
@@ -44,7 +47,7 @@ export function MobileCartSheet({
         onClick={onRequestClearCart}
         className="inline-flex min-h-11 shrink-0 cursor-pointer items-center justify-center rounded-xl px-3 text-sm font-semibold text-danger transition-colors hover:bg-danger-bg focus-visible:outline-2 focus-visible:outline-danger disabled:pointer-events-none disabled:opacity-40"
       >
-        Hapus
+        {t("common.delete")}
       </button>
     </div>
   );
@@ -57,7 +60,7 @@ export function MobileCartSheet({
       className="flex min-h-12 w-full cursor-pointer items-center justify-between gap-3 rounded-xl bg-primary px-4 text-white transition-colors hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:pointer-events-none disabled:opacity-50"
     >
       <span className="truncate text-sm font-semibold tabular-nums">
-        Detail Pesanan ({totalQty})
+        {t("pos.orderDetailSummary", { count: totalQty })}
       </span>
       <span className="inline-flex shrink-0 items-center gap-1.5 border-l border-white/25 pl-3 text-sm font-bold tabular-nums">
         {formatIdr(breakdown.grandTotalIdr)}
@@ -82,10 +85,10 @@ export function MobileCartSheet({
             <ShoppingBag className="size-5" aria-hidden="true" />
           </div>
           <p className="mt-3 text-sm font-semibold text-ink-primary">
-            Keranjang masih kosong
+            {t("pos.emptyCartTitle")}
           </p>
           <p className="mt-1 text-xs/relaxed text-ink-secondary">
-            Pilih menu dari katalog untuk mulai menambahkan item.
+            {t("pos.emptyCartDescMobile")}
           </p>
         </div>
       ) : (

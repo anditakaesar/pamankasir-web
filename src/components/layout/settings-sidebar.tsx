@@ -4,54 +4,63 @@ import { FileText, MessageCircle, Percent, Printer, Store } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/format";
+import { useI18n } from "@/lib/i18n/i18n-provider";
+import type { TranslationKey } from "@/lib/i18n/messages-id";
 import { APP_VERSION_LABEL } from "@/lib/version";
 
-const SETTINGS_ITEMS = [
+const SETTINGS_ITEMS: Array<{
+  href: string;
+  labelKey: TranslationKey;
+  icon: typeof Store;
+}> = [
   {
     href: "/pengaturan/profil-toko",
-    label: "Profil Toko",
+    labelKey: "nav.settingsStoreProfile",
     icon: Store,
   },
   {
     href: "/pengaturan/biaya-tambahan",
-    label: "Biaya Tambahan",
+    labelKey: "nav.settingsCharges",
     icon: Percent,
   },
   {
     href: "/pengaturan/printer",
-    label: "Printer 58mm",
+    labelKey: "nav.settingsPrinter",
     icon: Printer,
   },
   {
     href: "/pengaturan/whatsapp",
-    label: "Template WhatsApp",
+    labelKey: "nav.settingsWhatsapp",
     icon: MessageCircle,
   },
   {
     href: "/pengaturan/bahasa-legal",
-    label: "Bahasa & Legal",
+    labelKey: "nav.settingsLanguageLegal",
     icon: FileText,
   },
 ];
 
 export function SettingsSidebar({ storeName }: { storeName: string }) {
   const pathname = usePathname();
+  const { t } = useI18n();
 
   return (
     <>
       {/* Tablet Portrait (< lg): horizontal scrollable tab strip */}
       <nav
-        aria-label="Menu pengaturan"
+        aria-label={t("nav.settingsAria")}
         className="hidden shrink-0 flex-col gap-2 border-b border-border-subtle bg-surface px-4 py-3 md:flex lg:hidden"
       >
         <div className="flex items-baseline justify-between gap-2">
-          <h1 className="text-base font-bold text-ink-primary">Pengaturan</h1>
+          <h1 className="text-base font-bold text-ink-primary">
+            {t("nav.settingsTitle")}
+          </h1>
           <span className="text-xs text-ink-muted">
             {storeName} • {APP_VERSION_LABEL}
           </span>
         </div>
         <div className="flex gap-2 overflow-x-auto pb-0.5">
-          {SETTINGS_ITEMS.map(({ href, label, icon: Icon }) => {
+          {SETTINGS_ITEMS.map(({ href, labelKey, icon: Icon }) => {
             const isActive =
               pathname === href || pathname.startsWith(`${href}/`);
             return (
@@ -67,7 +76,7 @@ export function SettingsSidebar({ storeName }: { storeName: string }) {
                 )}
               >
                 <Icon className="size-4 shrink-0" aria-hidden="true" />
-                {label}
+                {t(labelKey)}
               </Link>
             );
           })}
@@ -76,17 +85,21 @@ export function SettingsSidebar({ storeName }: { storeName: string }) {
 
       {/* Landscape & Desktop (lg+): 240px left vertical sidebar */}
       <aside
-        aria-label="Menu pengaturan"
+        aria-label={t("nav.settingsAria")}
         className="hidden h-full w-[240px] shrink-0 flex-col justify-between border-r border-border-subtle bg-surface p-4 lg:flex"
       >
         <div className="flex flex-col gap-4">
           <div className="px-2">
-            <h1 className="text-lg font-bold text-ink-primary">Pengaturan</h1>
-            <p className="text-xs text-ink-muted">Konfigurasi toko &amp; POS</p>
+            <h1 className="text-lg font-bold text-ink-primary">
+              {t("nav.settingsTitle")}
+            </h1>
+            <p className="text-xs text-ink-muted">
+              {t("nav.settingsSubtitle")}
+            </p>
           </div>
 
           <nav className="flex flex-col gap-1">
-            {SETTINGS_ITEMS.map(({ href, label, icon: Icon }) => {
+            {SETTINGS_ITEMS.map(({ href, labelKey, icon: Icon }) => {
               const isActive =
                 pathname === href || pathname.startsWith(`${href}/`);
               return (
@@ -102,7 +115,7 @@ export function SettingsSidebar({ storeName }: { storeName: string }) {
                   )}
                 >
                   <Icon className="size-4 shrink-0" aria-hidden="true" />
-                  <span>{label}</span>
+                  <span>{t(labelKey)}</span>
                 </Link>
               );
             })}
@@ -113,7 +126,9 @@ export function SettingsSidebar({ storeName }: { storeName: string }) {
           <p className="font-semibold text-ink-secondary">
             Paman Kasir {APP_VERSION_LABEL}
           </p>
-          <p className="mt-0.5 truncate">{storeName} • Lisensi AGPLv3</p>
+          <p className="mt-0.5 truncate">
+            {t("nav.licenseFooter", { storeName })}
+          </p>
         </div>
       </aside>
     </>

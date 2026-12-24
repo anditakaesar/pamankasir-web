@@ -1,33 +1,10 @@
 import { Printer, Receipt, Store, TabletSmartphone } from "lucide-react";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { LoginForm } from "@/components/auth/login-form";
 import { auth } from "@/lib/auth";
+import { LANGUAGE_COOKIE_NAME, parseAppLanguage } from "@/lib/i18n/types";
 import { APP_VERSION_LABEL } from "@/lib/version";
-
-const HERO_FEATURES = [
-  {
-    icon: TabletSmartphone,
-    title: "Kasir Layar Sentuh Responsif",
-    description: "Pilih menu, varian, dan jumlah lebih cepat di layar sentuh.",
-  },
-  {
-    icon: Receipt,
-    title: "Pajak, Layanan & Multi-Pembayaran",
-    description:
-      "Dukung Tunai, QRIS, Kartu, PB1, dan hitung kembalian otomatis.",
-  },
-  {
-    icon: Printer,
-    title: "Riwayat Pesanan & Cetak Struk Instan",
-    description: "Pantau omzet harian dan cetak ulang struk 58mm kapan saja.",
-  },
-];
-
-const PORTRAIT_PILLS = [
-  "Layar Sentuh 44px+",
-  "Tunai, QRIS & Kartu",
-  "Struk 58mm & WhatsApp",
-];
 
 export default async function MasukPage({
   searchParams,
@@ -39,7 +16,60 @@ export default async function MasukPage({
     redirect("/kasir");
   }
 
-  const { callbackUrl } = await searchParams;
+  const [{ callbackUrl }, cookieStore] = await Promise.all([
+    searchParams,
+    cookies(),
+  ]);
+  const isEn =
+    parseAppLanguage(cookieStore.get(LANGUAGE_COOKIE_NAME)?.value) === "EN";
+
+  const heroFeatures = isEn
+    ? [
+        {
+          icon: TabletSmartphone,
+          title: "Responsive Touch Register",
+          description:
+            "Pick menu items, variants, and quantities faster on touch screens.",
+        },
+        {
+          icon: Receipt,
+          title: "Taxes, Fees & Multi-Payment",
+          description:
+            "Supports Cash, QRIS, Card, PB1 tax, and automatic change calculation.",
+        },
+        {
+          icon: Printer,
+          title: "Order History & Instant Print",
+          description:
+            "Track daily revenue and reprint 58mm thermal receipts anytime.",
+        },
+      ]
+    : [
+        {
+          icon: TabletSmartphone,
+          title: "Kasir Layar Sentuh Responsif",
+          description:
+            "Pilih menu, varian, dan jumlah lebih cepat di layar sentuh.",
+        },
+        {
+          icon: Receipt,
+          title: "Pajak, Layanan & Multi-Pembayaran",
+          description:
+            "Dukung Tunai, QRIS, Kartu, PB1, dan hitung kembalian otomatis.",
+        },
+        {
+          icon: Printer,
+          title: "Riwayat Pesanan & Cetak Struk Instan",
+          description:
+            "Pantau omzet harian dan cetak ulang struk 58mm kapan saja.",
+        },
+      ];
+
+  const portraitPills = isEn
+    ? ["44px+ Touch Targets", "Cash, QRIS & Card", "58mm Receipt & WhatsApp"]
+    : ["Layar Sentuh 44px+", "Tunai, QRIS & Kartu", "Struk 58mm & WhatsApp"];
+
+  const langLabel = isEn ? "English" : "Bahasa Indonesia";
 
   return (
     <div className="flex min-h-dvh flex-col bg-canvas lg:flex-row">
@@ -52,28 +82,33 @@ export default async function MasukPage({
           <div>
             <p className="text-lg font-bold tracking-tight">Paman Kasir</p>
             <p className="text-xs text-white/80">
-              Sistem Kasir Web &amp; Tablet
+              {isEn ? "Web & Tablet POS System" : "Sistem Kasir Web & Tablet"}
             </p>
           </div>
         </div>
 
         <div className="flex flex-col gap-6">
           <div className="inline-flex w-fit items-center rounded-full bg-white/15 px-3.5 py-1.5 text-xs font-medium text-white">
-            POS Modern untuk F&amp;B &amp; Retail
+            {isEn
+              ? "Modern POS for F&B & Retail"
+              : "POS Modern untuk F&B & Retail"}
           </div>
 
           <div className="flex flex-col gap-3">
             <h1 className="text-3xl/tight font-bold tracking-tight">
-              Kelola transaksi kasir lebih cepat dan rapi.
+              {isEn
+                ? "Handle checkout faster and cleaner."
+                : "Kelola transaksi kasir lebih cepat dan rapi."}
             </h1>
             <p className="text-sm/6 text-white/85">
-              Dirancang khusus untuk layar sentuh tablet dan desktop — dari
-              pencatatan pesanan hingga cetak struk dalam hitungan detik.
+              {isEn
+                ? "Built for tablet and desktop touch screens — from taking orders to printing receipts in seconds."
+                : "Dirancang khusus untuk layar sentuh tablet dan desktop — dari pencatatan pesanan hingga cetak struk dalam hitungan detik."}
             </p>
           </div>
 
           <div className="flex flex-col gap-3">
-            {HERO_FEATURES.map(({ icon: Icon, title, description }) => (
+            {heroFeatures.map(({ icon: Icon, title, description }) => (
               <div
                 key={title}
                 className="flex items-start gap-3.5 rounded-2xl bg-white/10 p-4 backdrop-blur-xs"
@@ -93,8 +128,7 @@ export default async function MasukPage({
         </div>
 
         <p className="text-xs text-white/75">
-          © 2026 Paman Kasir &nbsp;|&nbsp; Bahasa Indonesia •{" "}
-          {APP_VERSION_LABEL}
+          © 2026 Paman Kasir &nbsp;|&nbsp; {langLabel} • {APP_VERSION_LABEL}
         </p>
       </aside>
 
@@ -105,7 +139,9 @@ export default async function MasukPage({
         </div>
         <h1 className="text-xl font-bold tracking-tight">Paman Kasir</h1>
         <p className="text-xs text-white/85">
-          Kasir POS modern untuk UMKM &amp; kedai kopi
+          {isEn
+            ? "Modern POS for small businesses & cafés"
+            : "Kasir POS modern untuk UMKM & kedai kopi"}
         </p>
       </header>
 
@@ -118,23 +154,26 @@ export default async function MasukPage({
           <div>
             <p className="text-base font-bold tracking-tight">Paman Kasir</p>
             <p className="text-xs text-white/80">
-              Sistem Kasir Web &amp; Tablet
+              {isEn ? "Web & Tablet POS System" : "Sistem Kasir Web & Tablet"}
             </p>
           </div>
         </div>
 
         <div className="flex flex-col gap-2">
           <h1 className="text-2xl/tight font-bold tracking-tight">
-            Kelola transaksi kasir lebih cepat dan rapi.
+            {isEn
+              ? "Handle checkout faster and cleaner."
+              : "Kelola transaksi kasir lebih cepat dan rapi."}
           </h1>
           <p className="text-sm/5 text-white/85">
-            Dirancang untuk layar sentuh tablet &amp; desktop — dari pilih menu
-            hingga cetak struk thermal 58mm.
+            {isEn
+              ? "Designed for tablet & desktop touch screens — from picking items to printing 58mm receipts."
+              : "Dirancang untuk layar sentuh tablet & desktop — dari pilih menu hingga cetak struk thermal 58mm."}
           </p>
         </div>
 
         <div className="flex flex-wrap gap-2">
-          {PORTRAIT_PILLS.map((pill) => (
+          {portraitPills.map((pill) => (
             <span
               key={pill}
               className="rounded-full bg-white/15 px-3 py-1.5 text-xs font-medium text-white"
@@ -156,11 +195,17 @@ export default async function MasukPage({
               id="masuk-heading"
               className="text-xl font-bold tracking-tight text-ink-primary md:text-2xl"
             >
-              <span className="md:hidden">Masuk ke Kasir</span>
-              <span className="hidden md:inline">Selamat Datang</span>
+              <span className="md:hidden">
+                {isEn ? "Sign in to Register" : "Masuk ke Kasir"}
+              </span>
+              <span className="hidden md:inline">
+                {isEn ? "Welcome Back" : "Selamat Datang"}
+              </span>
             </h2>
             <p className="text-sm text-ink-secondary">
-              Masuk untuk membuka kasir toko Anda.
+              {isEn
+                ? "Sign in to open your store register."
+                : "Masuk untuk membuka kasir toko Anda."}
             </p>
           </div>
 
@@ -168,11 +213,12 @@ export default async function MasukPage({
         </section>
 
         <p className="mt-6 text-center text-xs text-ink-muted md:hidden">
-          Paman Kasir {APP_VERSION_LABEL} • Mode Web &amp; Mobile
+          Paman Kasir {APP_VERSION_LABEL} •{" "}
+          {isEn ? "Web & Mobile Mode" : "Mode Web & Mobile"}
         </p>
 
         <p className="mt-6 hidden text-center text-xs text-ink-muted md:block lg:hidden">
-          © 2026 Paman Kasir • {APP_VERSION_LABEL} • Bahasa Indonesia
+          © 2026 Paman Kasir • {APP_VERSION_LABEL} • {langLabel}
         </p>
       </main>
     </div>

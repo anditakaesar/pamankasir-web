@@ -2,8 +2,11 @@ import { describe, expect, test } from "bun:test";
 import { RECEIPT_COLS } from "@/lib/pos/receipt-formatter";
 import {
   formatChargeAdminSubtitle,
+  MAX_WHATSAPP_TEMPLATE_LEN,
   normalizeChargeRules,
+  updateStoreLanguageSchema,
   updateStoreProfileSchema,
+  updateStoreWhatsappSchema,
   upsertChargeSchema,
 } from "@/lib/settings/schemas";
 import {
@@ -139,5 +142,52 @@ describe("formatTestPrintReceipt", () => {
     for (const line of receipt.lines) {
       expect(line.text.length).toBeLessThanOrEqual(RECEIPT_COLS);
     }
+  });
+});
+
+describe("updateStoreWhatsappSchema", () => {
+  test("accepts valid channel and template within max length", () => {
+    const res = updateStoreWhatsappSchema.safeParse({
+      whatsappChannel: "WA_WEB",
+      whatsappTemplate: "Transfer BCA 1234567890",
+    });
+    expect(res.success).toBe(true);
+
+    expect(
+      updateStoreWhatsappSchema.safeParse({
+        whatsappChannel: "CLIPBOARD",
+        whatsappTemplate: "",
+      }).success,
+    ).toBe(true);
+  });
+
+  test("rejects unknown channel and oversized template", () => {
+    expect(
+      updateStoreWhatsappSchema.safeParse({
+        whatsappChannel: "SMS",
+        whatsappTemplate: "hi",
+      }).success,
+    ).toBe(false);
+
+    expect(
+      updateStoreWhatsappSchema.safeParse({
+        whatsappChannel: "WA_WEB",
+        whatsappTemplate: "a".repeat(MAX_WHATSAPP_TEMPLATE_LEN + 1),
+      }).success,
+    ).toBe(false);
+  });
+});
+
+describe("updateStoreLanguageSchema", () => {
+  test("accepts ID and EN and rejects unsupported locales", () => {
+    expect(
+      updateStoreLanguageSchema.safeParse({ language: "ID" }).success,
+    ).toBe(true);
+    expect(
+      updateStoreLanguageSchema.safeParse({ language: "EN" }).success,
+    ).toBe(true);
+    expect(
+      updateStoreLanguageSchema.safeParse({ language: "JP" }).success,
+    ).toBe(false);
   });
 });

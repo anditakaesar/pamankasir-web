@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/components/ui/toast";
 import { cn } from "@/lib/format";
+import { useI18n } from "@/lib/i18n/i18n-provider";
 import {
   formatThermalReceipt,
   type ReceiptTextLine,
@@ -42,6 +43,7 @@ export function StoreProfileWorkspace({
 }: StoreProfileWorkspaceProps) {
   const router = useRouter();
   const { showToast } = useToast();
+  const { t, language } = useI18n();
 
   const [savedProfile, setSavedProfile] =
     useState<StoreProfileDto>(initialProfile);
@@ -87,8 +89,9 @@ export function StoreProfileWorkspace({
         appliedCharges: [],
         grandTotalIdr: 70000,
         paymentMethod: "QRIS",
+        language,
       }),
-    [name, address, phone],
+    [name, address, phone, language],
   );
 
   const handleReset = () => {
@@ -132,7 +135,7 @@ export function StoreProfileWorkspace({
         (StoreProfileDto & { error?: string }) | null;
 
       if (!res.ok || !data || data.error) {
-        setFormError(data?.error ?? "Gagal menyimpan profil toko.");
+        setFormError(data?.error ?? t("storeProfile.saveError"));
         return;
       }
 
@@ -140,10 +143,10 @@ export function StoreProfileWorkspace({
       setName(data.name);
       setAddress(data.address);
       setPhone(data.phone);
-      showToast("Profil toko berhasil diperbarui.", "success");
+      showToast(t("storeProfile.saveSuccess"), "success");
       router.refresh();
     } catch {
-      setFormError("Terjadi gangguan jaringan. Coba lagi.");
+      setFormError(t("common.networkError"));
     } finally {
       setIsSaving(false);
     }
@@ -152,19 +155,18 @@ export function StoreProfileWorkspace({
   return (
     <div className="flex h-full flex-col md:block md:h-auto">
       <MobileTopBar
-        title="Profil Toko"
+        title={t("storeProfile.title")}
         backHref="/pengaturan"
-        backLabel="Kembali ke Pengaturan"
+        backLabel={t("common.backToSettings")}
       />
 
       <section className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 py-4 md:max-w-6xl md:gap-6 md:overflow-visible md:p-0">
         <header className="hidden md:block">
           <h2 className="text-2xl font-bold tracking-tight text-ink-primary">
-            Profil Toko
+            {t("storeProfile.title")}
           </h2>
           <p className="mt-1 text-sm text-ink-secondary">
-            Ditampilkan pada header layar Kasir, struk 58mm, dan pesan WhatsApp
-            pelanggan.
+            {t("storeProfile.subtitle")}
           </p>
         </header>
 
@@ -174,9 +176,7 @@ export function StoreProfileWorkspace({
             className="mt-0.5 size-4 shrink-0 text-primary"
             aria-hidden="true"
           />
-          <p className="leading-relaxed">
-            Ditampilkan di header Kasir &amp; struk pelanggan
-          </p>
+          <p className="leading-relaxed">{t("storeProfile.mobileTip")}</p>
         </div>
 
         <div className="grid grid-cols-1 items-start gap-4 md:gap-6 xl:grid-cols-[minmax(0,1fr)_344px]">
@@ -185,8 +185,8 @@ export function StoreProfileWorkspace({
             <div className="flex flex-col gap-5">
               <Input
                 id="store-name"
-                label="Nama Toko"
-                placeholder="Contoh: Kopi & Co."
+                label={t("storeProfile.nameLabel")}
+                placeholder={t("storeProfile.namePlaceholder")}
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 error={fieldErrors.name}
@@ -199,12 +199,12 @@ export function StoreProfileWorkspace({
                   htmlFor="store-address"
                   className="text-sm font-medium text-ink-primary"
                 >
-                  Alamat Toko
+                  {t("storeProfile.addressLabel")}
                 </label>
                 <textarea
                   id="store-address"
                   rows={3}
-                  placeholder="Contoh: Jl. Senopati No. 45, Jakarta Selatan"
+                  placeholder={t("storeProfile.addressPlaceholder")}
                   value={address}
                   onChange={(e) => setAddress(e.target.value)}
                   aria-invalid={fieldErrors.address ? true : undefined}
@@ -232,9 +232,9 @@ export function StoreProfileWorkspace({
 
               <Input
                 id="store-phone"
-                label="No. Telepon / WhatsApp Toko"
+                label={t("storeProfile.phoneLabel")}
                 type="tel"
-                placeholder="Contoh: +62 812-3456-7890"
+                placeholder={t("storeProfile.phonePlaceholder")}
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
                 error={fieldErrors.phone}
@@ -245,8 +245,7 @@ export function StoreProfileWorkspace({
               <div className="hidden items-start gap-3 rounded-xl border border-primary/15 bg-primary-container/35 px-4 py-3 text-sm text-primary md:flex">
                 <Info className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
                 <p className="leading-relaxed">
-                  Perubahan profil toko langsung diperbarui pada header Kasir,
-                  inisial navigasi, dan header struk thermal 58mm.
+                  {t("storeProfile.desktopTip")}
                 </p>
               </div>
 
@@ -267,7 +266,7 @@ export function StoreProfileWorkspace({
                 disabled={!isDirty || isSaving}
                 className="rounded-full px-6"
               >
-                Batal
+                {t("common.cancel")}
               </Button>
               <Button
                 variant="primary"
@@ -281,10 +280,10 @@ export function StoreProfileWorkspace({
                       className="size-4 animate-spin"
                       aria-hidden="true"
                     />
-                    Menyimpan...
+                    {t("common.saving")}
                   </>
                 ) : (
-                  "Simpan Toko"
+                  t("storeProfile.save")
                 )}
               </Button>
             </div>
@@ -295,7 +294,7 @@ export function StoreProfileWorkspace({
             {/* Pratinjau Header Kasir (md+) */}
             <div className="hidden rounded-2xl border border-border-subtle bg-surface p-5 md:block">
               <p className="text-[11px] font-bold tracking-wider text-ink-secondary uppercase">
-                Pratinjau Header Kasir
+                {t("storeProfile.previewHeader")}
               </p>
               <div className="mt-3 flex items-center justify-between gap-3 rounded-xl border border-border-subtle bg-surface-subtle px-4 py-3">
                 <div className="min-w-0">
@@ -303,7 +302,7 @@ export function StoreProfileWorkspace({
                     {name.trim() || "Paman Kasir"}
                   </p>
                   <p className="text-xs font-medium text-primary">
-                    Kasir #01 • Menu Aktif
+                    {t("pos.headerSubtitle")}
                   </p>
                 </div>
                 <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-border-subtle bg-surface px-2.5 py-1 text-xs font-medium text-ink-primary">
@@ -311,7 +310,7 @@ export function StoreProfileWorkspace({
                     className="size-2 rounded-full bg-success"
                     aria-hidden="true"
                   />
-                  Aktif
+                  {t("common.active")}
                 </span>
               </div>
             </div>
@@ -319,11 +318,11 @@ export function StoreProfileWorkspace({
             {/* Pratinjau Header Struk 58mm */}
             <div className="rounded-2xl border border-border-subtle bg-surface p-4 md:p-5">
               <p className="text-[11px] font-bold tracking-wider text-ink-secondary uppercase">
-                Pratinjau Header Struk 58mm
+                {t("storeProfile.previewReceipt")}
               </p>
               <div className="mt-3 flex justify-center rounded-xl bg-slate-100 px-3 py-5">
                 <div
-                  aria-label="Pratinjau header struk thermal 58mm"
+                  aria-label={t("storeProfile.previewReceipt")}
                   className="w-[248px] rounded-sm border border-border-subtle bg-white px-4 py-4 font-mono text-[10.5px] leading-[1.45] text-[#111827] shadow-xs"
                 >
                   {renderPreviewLines(receiptPreview.headerLines, "hdr")}
@@ -346,7 +345,7 @@ export function StoreProfileWorkspace({
           disabled={!isDirty || isSaving}
           className="flex-1 rounded-full"
         >
-          Batal
+          {t("common.cancel")}
         </Button>
         <Button
           variant="primary"
@@ -358,10 +357,10 @@ export function StoreProfileWorkspace({
           {isSaving ? (
             <>
               <Loader2 className="size-4 animate-spin" aria-hidden="true" />
-              Menyimpan...
+              {t("common.saving")}
             </>
           ) : (
-            "Simpan Toko"
+            t("storeProfile.save")
           )}
         </Button>
       </MobileActionBar>

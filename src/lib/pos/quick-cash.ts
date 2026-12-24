@@ -12,13 +12,16 @@ const ROUND_STEPS = [5000, 10000, 20000, 50000, 100000];
  * Generates "Uang Pas" followed by up to 3 distinct rounded Indonesian Rupiah
  * bill suggestions strictly above `grandTotalIdr`.
  */
-export function getQuickCashOptions(grandTotalIdr: number): QuickCashOption[] {
+export function getQuickCashOptions(
+  grandTotalIdr: number,
+  exactLabel = "Uang Pas",
+): QuickCashOption[] {
   const safeTotal = Number.isFinite(grandTotalIdr)
     ? Math.max(0, Math.round(grandTotalIdr))
     : 0;
 
   const options: QuickCashOption[] = [
-    { label: "Uang Pas", amount: safeTotal, isExact: true },
+    { label: exactLabel, amount: safeTotal, isExact: true },
   ];
 
   if (safeTotal <= 0) {

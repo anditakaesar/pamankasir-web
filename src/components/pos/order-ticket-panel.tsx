@@ -3,6 +3,7 @@
 import {
   ArrowRight,
   Check,
+  MessageCircle,
   NotebookPen,
   Plus,
   ShoppingBag,
@@ -18,11 +19,18 @@ import { TicketItemRow } from "@/components/pos/ticket-item-row";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
+import { useToast } from "@/components/ui/toast";
 import { cn, formatIdr } from "@/lib/format";
+import { useI18n } from "@/lib/i18n/i18n-provider";
 import { formatChargeChipLabel, formatChargeRowLabel } from "@/lib/pos/pricing";
-import type { CartLine, PosCharge } from "@/lib/pos/types";
+import type { CartLine, PosCharge, PosStoreInfo } from "@/lib/pos/types";
+import {
+  formatOrderForWhatsApp,
+  shareViaWhatsApp,
+} from "@/lib/pos/whatsapp-formatter";
 
 export interface OrderTicketPanelProps {
+  store: PosStoreInfo;
   onEditLine: (line: CartLine) => void;
   onDecrementLine: (line: CartLine) => void;
   onRequestClearCart: () => void;
@@ -38,6 +46,7 @@ function parseDigits(value: string): number {
 }
 
 export function OrderTicketPanel({
+  store,
   onEditLine,
   onDecrementLine,
   onRequestClearCart,
@@ -45,6 +54,8 @@ export function OrderTicketPanel({
   layout = "panel",
   onAddMore,
 }: OrderTicketPanelProps) {
+  const { showToast } = useToast();
+  const { t, language } = useI18n();
   const {
     state,
     charges,
@@ -67,6 +78,54 @@ export function OrderTicketPanel({
   const [openChargeInput, setOpenChargeInput] = useState("");
 
   const hasItems = state.items.length > 0;
+
+  const handleShareWhatsApp = async () => {
+    if (!hasItems) return;
+    const text = formatOrderForWhatsApp({
+      store,
+      isSettled: false,
+      createdAt: new Date(),
+      customerName: state.customerName,
+      orderNote: state.orderNote,
+      items: state.items.map((line) => ({
+        qty: line.qty,
+        name: line.name,
+        variantSummary: line.variantSummary,
+        itemNote: line.itemNote,
+        lineTotalIdr: line.unitPriceIdr * line.qty,
+      })),
+      subtotalIdr: breakdown.subtotalIdr,
+      discountIdr: breakdown.discountIdr,
+      appliedCharges: breakdown.appliedCharges,
+      grandTotalIdr: breakdown.grandTotalIdr,
+      template: store.whatsappTemplate,
+      language,
+    });
+    const result = await shareViaWhatsApp({
+      text,
+      channel: store.whatsappChannel ?? "WA_WEB",
+    });
+    if (result === "opened") {
+      showToast(t("common.whatsappOpening"), "info");
+    } else if (result === "copied") {
+      showToast(t("common.whatsappCopied"), "success");
+    } else {
+      showToast(t("common.whatsappFailed"), "error");
+    }
+  };
+
+  const whatsappButton = (
+    <button
+      type="button"
+      disabled={!hasItems}
+      onClick={handleShareWhatsApp}
+      aria-label={t("pos.shareWhatsappAria")}
+      title={t("common.whatsappShare")}
+      className="inline-flex size-12 shrink-0 cursor-pointer items-center justify-center rounded-xl bg-[#16a34a] text-white transition-colors hover:bg-[#15803d] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#16a34a] disabled:pointer-events-none disabled:bg-surface-tonal disabled:text-ink-muted"
+    >
+      <MessageCircle className="size-5" aria-hidden="true" />
+    </button>
+  );
 
   const handleOpenDiscount = () => {
     setDiscountInput(state.discountIdr > 0 ? String(state.discountIdr) : "");
@@ -132,7 +191,7 @@ export function OrderTicketPanel({
         {state.orderType === "DINE_IN" ? (
           <Check className="size-4 shrink-0" aria-hidden="true" />
         ) : null}
-        <span className="truncate">Makan di Tempat</span>
+        <span className="truncate">{t("common.dineIn")}</span>
       </button>
 
       <button
@@ -149,7 +208,7 @@ export function OrderTicketPanel({
         {state.orderType === "TAKEAWAY" ? (
           <Check className="size-4 shrink-0" aria-hidden="true" />
         ) : null}
-        <span className="truncate">Bawa Pulang</span>
+        <span className="truncate">{t("common.takeaway")}</span>
       </button>
     </div>
   );
@@ -161,8 +220,8 @@ export function OrderTicketPanel({
         type="text"
         value={state.customerName}
         onChange={(e) => setCustomerName(e.target.value)}
-        placeholder="Nama pelanggan (opsional)"
-        aria-label="Nama pelanggan"
+        placeholder={t("pos.customerNamePlaceholder")}
+        aria-label={t("pos.customerNameAria")}
         className="min-h-11 w-full min-w-0 bg-transparent text-base text-ink-primary placeholder:text-ink-muted focus:outline-none md:text-sm"
       />
     </label>
@@ -178,8 +237,8 @@ export function OrderTicketPanel({
         type="text"
         value={state.orderNote}
         onChange={(e) => setOrderNote(e.target.value)}
-        placeholder="Catatan pesanan (opsional)"
-        aria-label="Catatan pesanan"
+        placeholder={t("pos.orderNotePlaceholder")}
+        aria-label={t("pos.orderNoteAria")}
         className="min-h-11 w-full min-w-0 bg-transparent text-base text-ink-primary placeholder:text-ink-muted focus:outline-none md:text-sm"
       />
     </label>
@@ -201,19 +260,19 @@ export function OrderTicketPanel({
         value={discountInput}
         onChange={(e) => setDiscountInput(e.target.value.replace(/\D/g, ""))}
         placeholder="0"
-        aria-label="Nominal diskon dalam Rupiah"
+        aria-label={t("pos.discountAmountAria")}
         className="min-h-10 min-w-0 flex-1 bg-transparent text-base font-semibold text-ink-primary tabular-nums focus:outline-none md:text-sm"
       />
       <button
         type="submit"
         className="inline-flex min-h-9 cursor-pointer items-center rounded-lg bg-primary px-3 text-xs font-semibold text-white hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-primary"
       >
-        Simpan
+        {t("common.save")}
       </button>
       <button
         type="button"
         onClick={handleClearDiscount}
-        aria-label="Hapus diskon"
+        aria-label={t("pos.clearDiscountAria")}
         className="inline-flex size-9 cursor-pointer items-center justify-center rounded-lg text-ink-muted hover:bg-surface-tonal hover:text-ink-primary focus-visible:outline-2 focus-visible:outline-primary"
       >
         <X className="size-4" aria-hidden="true" />
@@ -229,7 +288,7 @@ export function OrderTicketPanel({
     >
       <span className="inline-flex min-w-0 items-center gap-1.5 font-medium text-ink-secondary">
         <Tag className="size-4 shrink-0 text-ink-muted" aria-hidden="true" />
-        <span className="truncate">Diskon (Opsional)</span>
+        <span className="truncate">{t("pos.discountOptional")}</span>
       </span>
       <span
         className={cn(
@@ -247,7 +306,10 @@ export function OrderTicketPanel({
   const chargesSection =
     charges.length > 0 ? (
       <div className="flex flex-col gap-2">
-        <div className="flex flex-wrap gap-1.5" aria-label="Biaya tambahan">
+        <div
+          className="flex flex-wrap gap-1.5"
+          aria-label={t("pos.additionalCharges")}
+        >
           {charges.map((charge) => {
             const isApplied = state.appliedChargeIds.includes(charge.id);
             const openAmount = state.openChargeAmounts[charge.id] ?? 0;
@@ -276,7 +338,7 @@ export function OrderTicketPanel({
           >
             <span className="text-xs font-medium text-ink-secondary">
               {charges.find((c) => c.id === openChargeEditorId)?.name ??
-                "Biaya"}
+                t("pos.defaultChargeLabel")}
               :
             </span>
             <span className="text-sm font-medium text-ink-secondary">Rp</span>
@@ -289,14 +351,14 @@ export function OrderTicketPanel({
                 setOpenChargeInput(e.target.value.replace(/\D/g, ""))
               }
               placeholder="0"
-              aria-label="Nominal biaya bebas dalam Rupiah"
+              aria-label={t("pos.openChargeAmountAria")}
               className="min-h-10 min-w-0 flex-1 bg-transparent text-base font-semibold text-ink-primary tabular-nums focus:outline-none md:text-sm"
             />
             <button
               type="submit"
               className="inline-flex min-h-9 cursor-pointer items-center rounded-lg bg-primary px-3 text-xs font-semibold text-white hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-primary"
             >
-              Terapkan
+              {t("common.apply")}
             </button>
             <button
               type="button"
@@ -304,7 +366,7 @@ export function OrderTicketPanel({
                 setOpenChargeEditorId(null);
                 setOpenChargeInput("");
               }}
-              aria-label="Batal input biaya"
+              aria-label={t("pos.openChargeCancelAria")}
               className="inline-flex size-9 cursor-pointer items-center justify-center rounded-lg text-ink-muted hover:bg-surface-tonal hover:text-ink-primary focus-visible:outline-2 focus-visible:outline-primary"
             >
               <X className="size-4" aria-hidden="true" />
@@ -317,7 +379,7 @@ export function OrderTicketPanel({
   const totalsCard = (
     <div className="flex flex-col gap-1.5 rounded-xl bg-canvas p-3 text-sm">
       <div className="flex items-center justify-between gap-2 text-ink-secondary">
-        <span>Subtotal ({totalQty} item)</span>
+        <span>{t("pos.subtotalLabel", { count: totalQty })}</span>
         <span className="font-medium text-ink-primary tabular-nums">
           {formatIdr(breakdown.subtotalIdr)}
         </span>
@@ -325,7 +387,7 @@ export function OrderTicketPanel({
 
       {breakdown.discountIdr > 0 ? (
         <div className="flex items-center justify-between gap-2 text-ink-secondary">
-          <span>Diskon</span>
+          <span>{t("pos.discountLabel")}</span>
           <span className="font-medium text-danger tabular-nums">
             -{formatIdr(breakdown.discountIdr)}
           </span>
@@ -347,7 +409,7 @@ export function OrderTicketPanel({
       <div className="my-1 border-t border-border-subtle" />
 
       <div className="flex items-center justify-between gap-2">
-        <span className="font-bold text-ink-primary">Total Tagihan</span>
+        <span className="font-bold text-ink-primary">{t("pos.totalBill")}</span>
         <span className="text-base font-bold text-primary tabular-nums">
           {formatIdr(breakdown.grandTotalIdr)}
         </span>
@@ -364,21 +426,21 @@ export function OrderTicketPanel({
           <div className="flex flex-col gap-2.5">
             <div className="flex flex-col gap-1">
               <span className="text-xs font-medium text-ink-secondary">
-                Nama Pelanggan
+                {t("pos.customerNameLabel")}
               </span>
               {customerNameInput}
             </div>
 
             <div className="flex flex-col gap-1">
               <span className="text-xs font-medium text-ink-secondary">
-                Diskon (Opsional)
+                {t("pos.discountOptional")}
               </span>
               {isEditingDiscount ? discountEditor : discountButton}
             </div>
 
             <div className="flex flex-col gap-1">
               <span className="text-xs font-medium text-ink-secondary">
-                Catatan Pesanan
+                {t("pos.orderNoteLabel")}
               </span>
               {orderNoteInput}
             </div>
@@ -387,7 +449,7 @@ export function OrderTicketPanel({
           {charges.length > 0 ? (
             <div className="flex flex-col gap-2">
               <span className="text-xs font-semibold tracking-wide text-ink-secondary uppercase">
-                Biaya Tambahan
+                {t("pos.additionalCharges")}
               </span>
               {chargesSection}
             </div>
@@ -396,7 +458,7 @@ export function OrderTicketPanel({
           <div className="flex flex-col gap-2.5">
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-semibold tracking-wide text-ink-secondary uppercase tabular-nums">
-                Item Pesanan ({totalQty})
+                {t("pos.orderItemsHeading", { count: totalQty })}
               </span>
               {onAddMore ? (
                 <button
@@ -405,7 +467,7 @@ export function OrderTicketPanel({
                   className="-my-2 -mr-2 inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-1 rounded-lg px-2.5 text-xs font-semibold text-primary transition-colors hover:bg-primary-container/50 focus-visible:outline-2 focus-visible:outline-primary"
                 >
                   <Plus className="size-3.5" aria-hidden="true" />
-                  <span>Tambah lagi</span>
+                  <span>{t("pos.addMore")}</span>
                 </button>
               ) : null}
             </div>
@@ -416,10 +478,10 @@ export function OrderTicketPanel({
                   <ShoppingBag className="size-5" aria-hidden="true" />
                 </div>
                 <p className="mt-3 text-sm font-semibold text-ink-primary">
-                  Belum ada menu dipilih
+                  {t("pos.emptyCartTitle")}
                 </p>
                 <p className="mt-1 text-xs/relaxed text-ink-secondary">
-                  Kembali ke katalog untuk menambahkan item ke pesanan ini.
+                  {t("pos.emptyCartDescMobile")}
                 </p>
               </div>
             ) : (
@@ -441,22 +503,25 @@ export function OrderTicketPanel({
         </div>
 
         <div className="shrink-0 border-t border-border-subtle bg-surface px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-          {hasItems ? (
-            <Link
-              href="/kasir/pembayaran"
-              className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary px-5 text-base font-semibold text-white transition-colors hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-            >
-              <span className="tabular-nums">
-                Bayar • {formatIdr(breakdown.grandTotalIdr)}
-              </span>
-              <ArrowRight className="size-4 shrink-0" aria-hidden="true" />
-            </Link>
-          ) : (
-            <Button size="lg" disabled className="w-full">
-              <span>Bayar • Rp 0</span>
-              <ArrowRight className="size-4 shrink-0" aria-hidden="true" />
-            </Button>
-          )}
+          <div className="flex items-center gap-2.5">
+            {whatsappButton}
+            {hasItems ? (
+              <Link
+                href="/kasir/pembayaran"
+                className="inline-flex min-h-12 min-w-0 flex-1 items-center justify-center gap-2 rounded-xl bg-primary px-5 text-base font-semibold text-white transition-colors hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+              >
+                <span className="truncate tabular-nums">
+                  {t("pos.pay")} • {formatIdr(breakdown.grandTotalIdr)}
+                </span>
+                <ArrowRight className="size-4 shrink-0" aria-hidden="true" />
+              </Link>
+            ) : (
+              <Button size="lg" disabled className="min-w-0 flex-1">
+                <span>{t("pos.pay")} • Rp 0</span>
+                <ArrowRight className="size-4 shrink-0" aria-hidden="true" />
+              </Button>
+            )}
+          </div>
         </div>
       </div>
     );
@@ -469,10 +534,12 @@ export function OrderTicketPanel({
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             {!hideHeaderTitle ? (
-              <h2 className="text-lg font-bold text-ink-primary">Pesanan</h2>
+              <h2 className="text-lg font-bold text-ink-primary">
+                {t("pos.ticketTitle")}
+              </h2>
             ) : null}
             <Badge variant="primary" className="tabular-nums">
-              {totalQty} item
+              {t("common.itemCount", { count: totalQty })}
             </Badge>
           </div>
 
@@ -480,7 +547,7 @@ export function OrderTicketPanel({
             type="button"
             disabled={!hasItems}
             onClick={onRequestClearCart}
-            aria-label="Kosongkan pesanan"
+            aria-label={t("pos.clearCartAria")}
             className="inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-xl text-danger transition-colors hover:bg-danger-bg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-danger disabled:pointer-events-none disabled:opacity-40"
           >
             <Trash2 className="size-5" aria-hidden="true" />
@@ -501,11 +568,11 @@ export function OrderTicketPanel({
       <div className="flex min-h-0 flex-1 flex-col px-4 py-3">
         <div className="mb-2.5 flex shrink-0 items-center justify-between gap-2">
           <span className="text-xs font-semibold tracking-wide text-ink-secondary uppercase tabular-nums">
-            Daftar Pesanan ({totalQty})
+            {t("pos.orderListHeading", { count: totalQty })}
           </span>
           {hasItems ? (
             <span className="text-xs text-ink-muted">
-              Ketuk item untuk ubah varian
+              {t("pos.tapToEditVariant")}
             </span>
           ) : null}
         </div>
@@ -517,10 +584,10 @@ export function OrderTicketPanel({
                 <ShoppingBag className="size-5" aria-hidden="true" />
               </div>
               <p className="mt-3 text-sm font-semibold text-ink-primary">
-                Belum ada menu dipilih
+                {t("pos.emptyCartTitle")}
               </p>
               <p className="mt-1 text-xs/relaxed text-ink-secondary">
-                Ketuk produk di sebelah kiri untuk mulai membuat pesanan baru.
+                {t("pos.emptyCartDescDesktop")}
               </p>
             </div>
           ) : (
@@ -549,22 +616,25 @@ export function OrderTicketPanel({
         {totalsCard}
 
         {/* Checkout CTA */}
-        {hasItems ? (
-          <Link
-            href="/kasir/pembayaran"
-            className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary px-5 text-base font-semibold text-white transition-colors hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-          >
-            <span className="tabular-nums">
-              Lanjut Bayar • {formatIdr(breakdown.grandTotalIdr)}
-            </span>
-            <ArrowRight className="size-4 shrink-0" aria-hidden="true" />
-          </Link>
-        ) : (
-          <Button size="lg" disabled className="w-full">
-            <span>Lanjut Bayar • Rp 0</span>
-            <ArrowRight className="size-4 shrink-0" aria-hidden="true" />
-          </Button>
-        )}
+        <div className="flex items-center gap-2.5">
+          {whatsappButton}
+          {hasItems ? (
+            <Link
+              href="/kasir/pembayaran"
+              className="inline-flex min-h-12 min-w-0 flex-1 items-center justify-center gap-2 rounded-xl bg-primary px-5 text-base font-semibold text-white transition-colors hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+            >
+              <span className="truncate tabular-nums">
+                {t("pos.proceedPay")} • {formatIdr(breakdown.grandTotalIdr)}
+              </span>
+              <ArrowRight className="size-4 shrink-0" aria-hidden="true" />
+            </Link>
+          ) : (
+            <Button size="lg" disabled className="min-w-0 flex-1">
+              <span>{t("pos.proceedPay")} • Rp 0</span>
+              <ArrowRight className="size-4 shrink-0" aria-hidden="true" />
+            </Button>
+          )}
+        </div>
       </div>
     </div>
   );

@@ -4,12 +4,18 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/format";
+import { useI18n } from "@/lib/i18n/i18n-provider";
+import type { TranslationKey } from "@/lib/i18n/messages-id";
 
-const MENU_TABS = [
-  { href: "/menu", label: "Daftar Menu", exact: true },
-  { href: "/menu/kategori", label: "Kategori", exact: false },
-  { href: "/menu/varian", label: "Varian", exact: false },
-] as const;
+const MENU_TABS: Array<{
+  href: string;
+  labelKey: TranslationKey;
+  exact: boolean;
+}> = [
+  { href: "/menu", labelKey: "menu.tabCatalog", exact: true },
+  { href: "/menu/kategori", labelKey: "menu.tabCategories", exact: false },
+  { href: "/menu/varian", labelKey: "menu.tabVariants", exact: false },
+];
 
 export interface MenuPageHeaderProps {
   subtitle: string;
@@ -18,13 +24,16 @@ export interface MenuPageHeaderProps {
 
 export function MenuPageHeader({ subtitle, action }: MenuPageHeaderProps) {
   const pathname = usePathname();
+  const { t, language } = useI18n();
+  const subMenuAria =
+    language === "EN" ? "Catalog sub-menu" : "Sub-menu katalog";
 
   return (
     <header className="shrink-0 border-b border-border-subtle bg-surface px-4 pt-4 pb-3.5 md:px-6 md:pt-5 md:pb-0">
       <div className="flex items-center justify-between gap-3 md:flex-wrap md:gap-4">
         <div className="min-w-0">
           <h1 className="truncate text-xl font-bold tracking-tight text-ink-primary md:text-2xl">
-            Kelola Menu
+            {t("menu.title")}
           </h1>
           <p className="mt-0.5 truncate text-xs text-ink-secondary md:text-sm">
             {subtitle}
@@ -35,7 +44,7 @@ export function MenuPageHeader({ subtitle, action }: MenuPageHeaderProps) {
 
       {/* Mobile Segmented Control Tabs */}
       <nav
-        aria-label="Sub-menu katalog"
+        aria-label={subMenuAria}
         className="mt-3.5 grid grid-cols-3 gap-1 rounded-xl bg-surface-tonal p-1 md:hidden"
       >
         {MENU_TABS.map((tab) => {
@@ -55,7 +64,7 @@ export function MenuPageHeader({ subtitle, action }: MenuPageHeaderProps) {
                   : "text-ink-secondary hover:text-ink-primary",
               )}
             >
-              {tab.label}
+              {t(tab.labelKey)}
             </Link>
           );
         })}
@@ -63,7 +72,7 @@ export function MenuPageHeader({ subtitle, action }: MenuPageHeaderProps) {
 
       {/* Desktop/Tablet Underline Tabs */}
       <nav
-        aria-label="Sub-menu katalog"
+        aria-label={subMenuAria}
         className="mt-4 -mb-px hidden items-center gap-6 overflow-x-auto md:flex"
       >
         {MENU_TABS.map((tab) => {
@@ -83,7 +92,7 @@ export function MenuPageHeader({ subtitle, action }: MenuPageHeaderProps) {
                   : "border-transparent text-ink-secondary hover:text-ink-primary",
               )}
             >
-              {tab.label}
+              {t(tab.labelKey)}
             </Link>
           );
         })}

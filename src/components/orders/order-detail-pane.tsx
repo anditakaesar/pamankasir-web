@@ -1,18 +1,25 @@
 "use client";
 
-import { NotebookPen, Printer, ReceiptText } from "lucide-react";
+import { MessageCircle, NotebookPen, Printer, ReceiptText } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { useToast } from "@/components/ui/toast";
 import { formatIdr } from "@/lib/format";
+import { useI18n } from "@/lib/i18n/i18n-provider";
 import { formatChargeRowLabel } from "@/lib/pos/pricing";
 import {
   getOrderTypeLabel,
   getPaymentMethodLabel,
 } from "@/lib/pos/receipt-formatter";
-import type { OrderDetailDto } from "@/lib/pos/types";
+import type { OrderDetailDto, PosStoreInfo } from "@/lib/pos/types";
+import {
+  formatOrderForWhatsApp,
+  shareViaWhatsApp,
+} from "@/lib/pos/whatsapp-formatter";
 import { formatWibDisplayDateTime } from "@/lib/pos/wib-date";
 
 export interface OrderDetailPaneProps {
+  store: PosStoreInfo;
   order: OrderDetailDto | null;
   onReprint: (order: OrderDetailDto) => void;
   hideHeader?: boolean;
@@ -20,11 +27,14 @@ export interface OrderDetailPaneProps {
 }
 
 export function OrderDetailPane({
+  store,
   order,
   onReprint,
   hideHeader = false,
   hideStatusBadge = false,
 }: OrderDetailPaneProps) {
+  const { showToast } = useToast();
+  const { t, language } = useI18n();
   if (!order) {
     return (
       <div className="flex h-full flex-col items-center justify-center bg-surface px-8 py-12 text-center">
@@ -32,18 +42,59 @@ export function OrderDetailPane({
           <ReceiptText className="size-7" aria-hidden="true" />
         </div>
         <h2 className="mt-4 text-base font-bold text-ink-primary">
-          Pilih transaksi untuk melihat rincian
+          {t("orders.selectPromptTitle")}
         </h2>
         <p className="mt-1.5 max-w-xs text-sm text-ink-secondary">
-          Ketuk salah satu pesanan di daftar sebelah kiri untuk melihat detail
-          struk dan cetak ulang.
+          {t("orders.selectPromptDesc")}
         </p>
       </div>
     );
   }
 
   const totalQty = order.items.reduce((sum, item) => sum + item.qty, 0);
-  const customerLabel = order.customerName.trim() || "Pelanggan Umum";
+  const customerLabel =
+    order.customerName.trim() || t("common.generalCustomer");
+
+  const handleShareWhatsApp = async () => {
+    const text = formatOrderForWhatsApp({
+      store,
+      isSettled: order.status === "PAID",
+      orderNumber: order.orderNumber,
+      createdAt: order.createdAt,
+      customerName: order.customerName,
+      orderNote: order.note,
+      items: order.items.map((item) => ({
+        qty: item.qty,
+        name: item.itemName,
+        variantSummary: item.variantSummary,
+        itemNote: item.itemNote,
+        lineTotalIdr: item.lineTotalIdr,
+      })),
+      subtotalIdr: order.subtotalIdr,
+      discountIdr: order.discountIdr,
+      appliedCharges: order.charges.map((chg) => ({
+        name: chg.chargeName,
+        pricingType: chg.pricingType,
+        rateOrValue: chg.rateOrValue,
+        amountIdr: chg.amountIdr,
+      })),
+      grandTotalIdr: order.grandTotalIdr,
+      paymentMethod: order.paymentMethod,
+      template: store.whatsappTemplate,
+      language,
+    });
+    const result = await shareViaWhatsApp({
+      text,
+      channel: store.whatsappChannel ?? "WA_WEB",
+    });
+    if (result === "opened") {
+      showToast(t("common.whatsappOpening"), "info");
+    } else if (result === "copied") {
+      showToast(t("common.whatsappCopied"), "success");
+    } else {
+      showToast(t("common.whatsappFailed"), "error");
+    }
+  };
 
   return (
     <div className="flex h-full flex-col bg-surface">
@@ -56,7 +107,7 @@ export function OrderDetailPane({
                 {order.orderNumber}
               </h2>
               <p className="mt-0.5 text-xs text-ink-secondary">
-                {formatWibDisplayDateTime(order.createdAt)}
+                {formatWibDisplayDateTime(order.createdAt, language)}
               </p>
             </div>
             {!hideStatusBadge ? (
@@ -64,18 +115,18 @@ export function OrderDetailPane({
                 variant={order.status === "PAID" ? "success" : "danger"}
                 className="shrink-0"
               >
-                {order.status === "PAID" ? "Lunas" : order.status}
+                {order.status === "PAID" ? t("common.paid") : order.status}
               </Badge>
             ) : null}
           </div>
         ) : (
           <div className="flex items-center justify-between gap-2">
             <p className="text-xs text-ink-secondary">
-              {formatWibDisplayDateTime(order.createdAt)}
+              {formatWibDisplayDateTime(order.createdAt, language)}
             </p>
             {!hideStatusBadge ? (
               <Badge variant={order.status === "PAID" ? "success" : "danger"}>
-                {order.status === "PAID" ? "Lunas" : order.status}
+                {order.status === "PAID" ? t("common.paid") : order.status}
               </Badge>
             ) : null}
           </div>
@@ -84,21 +135,21 @@ export function OrderDetailPane({
         {/* 3-col Metadata Bar */}
         <div className="grid grid-cols-3 gap-2 rounded-xl bg-surface-subtle p-3 text-xs">
           <div className="min-w-0">
-            <p className="text-ink-muted">Pelanggan</p>
+            <p className="text-ink-muted">{t("orders.metaCustomer")}</p>
             <p className="mt-0.5 truncate font-semibold text-ink-primary">
               {customerLabel}
             </p>
           </div>
           <div className="min-w-0">
-            <p className="text-ink-muted">Tipe Pesanan</p>
+            <p className="text-ink-muted">{t("orders.metaOrderType")}</p>
             <p className="mt-0.5 truncate font-semibold text-ink-primary">
-              {getOrderTypeLabel(order.orderType)}
+              {getOrderTypeLabel(order.orderType, language)}
             </p>
           </div>
           <div className="min-w-0">
-            <p className="text-ink-muted">Pembayaran</p>
+            <p className="text-ink-muted">{t("orders.metaPayment")}</p>
             <p className="mt-0.5 truncate font-semibold text-ink-primary">
-              {getPaymentMethodLabel(order.paymentMethod)}
+              {getPaymentMethodLabel(order.paymentMethod, language)}
             </p>
           </div>
         </div>
@@ -108,7 +159,7 @@ export function OrderDetailPane({
       <div className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto px-4 py-4 md:px-5">
         <div className="flex items-center justify-between">
           <span className="text-xs font-semibold tracking-wide text-ink-secondary uppercase tabular-nums">
-            Rincian Item ({totalQty})
+            {t("orders.itemsHeading", { count: totalQty })}
           </span>
         </div>
 
@@ -132,7 +183,7 @@ export function OrderDetailPane({
                 ) : null}
                 {item.itemNote ? (
                   <p className="mt-0.5 text-xs text-ink-muted italic">
-                    Catatan: {item.itemNote}
+                    {t("common.noteLabel")}: {item.itemNote}
                   </p>
                 ) : null}
               </div>
@@ -158,7 +209,7 @@ export function OrderDetailPane({
       <div className="flex shrink-0 flex-col gap-3 border-t border-border-subtle bg-surface px-4 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))] md:px-5 md:pb-4">
         <div className="flex flex-col gap-1.5 rounded-xl bg-canvas p-3.5 text-sm">
           <div className="flex items-center justify-between text-ink-secondary">
-            <span>Subtotal ({totalQty} item)</span>
+            <span>{t("pos.subtotalLabel", { count: totalQty })}</span>
             <span className="font-medium text-ink-primary tabular-nums">
               {formatIdr(order.subtotalIdr)}
             </span>
@@ -166,7 +217,7 @@ export function OrderDetailPane({
 
           {order.discountIdr > 0 ? (
             <div className="flex items-center justify-between text-ink-secondary">
-              <span>Diskon</span>
+              <span>{t("pos.discountLabel")}</span>
               <span className="font-medium text-danger tabular-nums">
                 -{formatIdr(order.discountIdr)}
               </span>
@@ -197,8 +248,8 @@ export function OrderDetailPane({
 
           <div className="flex items-center justify-between">
             <span className="font-bold text-ink-primary">
-              <span className="md:hidden">Total Tagihan</span>
-              <span className="hidden md:inline">Total Dibayar</span>
+              <span className="md:hidden">{t("pos.totalBill")}</span>
+              <span className="hidden md:inline">{t("orders.totalPaid")}</span>
             </span>
             <span className="text-base font-bold text-primary tabular-nums">
               {formatIdr(order.grandTotalIdr)}
@@ -209,13 +260,13 @@ export function OrderDetailPane({
           typeof order.cashReceivedIdr === "number" ? (
             <div className="mt-1 flex flex-col gap-1 border-t border-dashed border-border-strong pt-2 text-xs text-ink-secondary">
               <div className="flex items-center justify-between">
-                <span>Tunai Diterima</span>
+                <span>{t("orders.cashReceived")}</span>
                 <span className="font-medium text-ink-primary tabular-nums">
                   {formatIdr(order.cashReceivedIdr)}
                 </span>
               </div>
               <div className="flex items-center justify-between">
-                <span>Kembalian</span>
+                <span>{t("payment.change")}</span>
                 <span className="font-semibold text-success tabular-nums">
                   {formatIdr(
                     typeof order.changeDueIdr === "number"
@@ -231,10 +282,21 @@ export function OrderDetailPane({
           ) : null}
         </div>
 
-        <Button size="lg" onClick={() => onReprint(order)} className="w-full">
-          <Printer className="size-4 shrink-0" aria-hidden="true" />
-          <span>Cetak Ulang Struk</span>
-        </Button>
+        <div className="flex flex-col gap-2">
+          <Button
+            variant="outlined"
+            size="lg"
+            onClick={handleShareWhatsApp}
+            className="w-full border-[#16a34a]/35 text-[#15803d] hover:bg-[#f0fdf4]"
+          >
+            <MessageCircle className="size-4 shrink-0" aria-hidden="true" />
+            <span>{t("common.whatsappShare")}</span>
+          </Button>
+          <Button size="lg" onClick={() => onReprint(order)} className="w-full">
+            <Printer className="size-4 shrink-0" aria-hidden="true" />
+            <span>{t("orders.reprint")}</span>
+          </Button>
+        </div>
       </div>
     </div>
   );

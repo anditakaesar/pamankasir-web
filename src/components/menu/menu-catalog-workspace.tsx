@@ -13,6 +13,7 @@ import { SearchInput } from "@/components/ui/search-input";
 import { Switch } from "@/components/ui/switch";
 import { useToast } from "@/components/ui/toast";
 import { cn, formatIdr } from "@/lib/format";
+import { useI18n } from "@/lib/i18n/i18n-provider";
 import type { MenuCatalogAdminData, MenuItemAdminDto } from "@/lib/menu/types";
 import { getCategoryToneStyle } from "@/lib/pos/category-tone";
 
@@ -25,6 +26,8 @@ export function MenuCatalogWorkspace({
 }: MenuCatalogWorkspaceProps) {
   const router = useRouter();
   const { showToast } = useToast();
+  const { t, language } = useI18n();
+  const isEn = language === "EN";
 
   const [items, setItems] = useState<MenuItemAdminDto[]>(initialData.items);
   const [search, setSearch] = useState("");
@@ -163,7 +166,7 @@ export function MenuCatalogWorkspace({
   return (
     <>
       <MenuPageHeader
-        subtitle={`${items.length} menu • ${activeCount} aktif • ${initialData.storeName}`}
+        subtitle={`${items.length} ${isEn ? "items" : "menu"} • ${activeCount} ${isEn ? "active" : "aktif"} • ${initialData.storeName}`}
         action={
           <Button
             variant="primary"
@@ -171,8 +174,8 @@ export function MenuCatalogWorkspace({
             className="rounded-full px-4 md:px-5"
           >
             <Plus className="size-4" aria-hidden="true" />
-            <span className="md:hidden">Tambah</span>
-            <span className="hidden md:inline">Tambah Menu</span>
+            <span className="md:hidden">{t("common.add")}</span>
+            <span className="hidden md:inline">{t("menu.addItem")}</span>
           </Button>
         }
       />
@@ -184,7 +187,7 @@ export function MenuCatalogWorkspace({
             <SearchInput
               value={search}
               onChange={setSearch}
-              placeholder="Cari nama menu..."
+              placeholder={t("menu.searchPlaceholder")}
               className="w-full md:max-w-xs"
             />
 
@@ -193,7 +196,7 @@ export function MenuCatalogWorkspace({
                 selected={selectedCategoryId === "ALL"}
                 onClick={() => setSelectedCategoryId("ALL")}
               >
-                Semua
+                {t("common.all")}
               </Chip>
               {initialData.categories.map((cat) => (
                 <Chip
@@ -208,7 +211,9 @@ export function MenuCatalogWorkspace({
           </div>
 
           <p className="hidden text-xs font-medium whitespace-nowrap text-ink-secondary tabular-nums md:block">
-            Menampilkan {filteredItems.length} dari {items.length} menu
+            {isEn
+              ? `Showing ${filteredItems.length} of ${items.length} items`
+              : `Menampilkan ${filteredItems.length} dari ${items.length} menu`}
           </p>
         </div>
 
@@ -219,13 +224,13 @@ export function MenuCatalogWorkspace({
             </span>
             <h2 className="mt-4 text-base font-semibold text-ink-primary">
               {items.length === 0
-                ? "Belum ada menu di katalog"
-                : "Menu tidak ditemukan"}
+                ? t("menu.emptyTitle")
+                : t("pos.noResultsTitle")}
             </h2>
             <p className="mt-1 max-w-sm text-sm text-ink-secondary">
               {items.length === 0
-                ? "Tambahkan menu pertama agar langsung tampil di layar Kasir."
-                : "Coba ubah kata kunci pencarian atau filter kategori."}
+                ? t("menu.emptyDesc")
+                : t("pos.noResultsDesc")}
             </p>
             {items.length === 0 ? (
               <Button
@@ -234,7 +239,7 @@ export function MenuCatalogWorkspace({
                 className="mt-5 rounded-full"
               >
                 <Plus className="size-4" aria-hidden="true" />
-                Tambah Menu Pertama
+                {t("menu.addItem")}
               </Button>
             ) : (
               <Button
@@ -245,7 +250,7 @@ export function MenuCatalogWorkspace({
                 }}
                 className="mt-5 rounded-full"
               >
-                Reset Filter
+                {t("common.resetFilter")}
               </Button>
             )}
           </div>
@@ -302,7 +307,9 @@ export function MenuCatalogWorkspace({
                           variant={item.isActive ? "success" : "danger"}
                           className="shrink-0"
                         >
-                          {item.isActive ? "Aktif" : "Nonaktif"}
+                          {item.isActive
+                            ? t("common.active")
+                            : t("common.inactive")}
                         </Badge>
                       </div>
                       <p className="mt-0.5 truncate text-xs font-medium text-ink-secondary tabular-nums">
@@ -350,15 +357,21 @@ export function MenuCatalogWorkspace({
                 <table className="w-full min-w-[780px] border-collapse text-left">
                   <thead>
                     <tr className="border-b border-border-subtle bg-surface-subtle text-xs font-semibold text-ink-secondary">
-                      <th className="px-5 py-3.5">Menu</th>
-                      <th className="px-4 py-3.5">Kategori</th>
-                      <th className="px-4 py-3.5">Harga</th>
-                      <th className="px-4 py-3.5">Varian</th>
+                      <th className="px-5 py-3.5">{isEn ? "Item" : "Menu"}</th>
+                      <th className="px-4 py-3.5">
+                        {isEn ? "Category" : "Kategori"}
+                      </th>
+                      <th className="px-4 py-3.5">
+                        {isEn ? "Price" : "Harga"}
+                      </th>
+                      <th className="px-4 py-3.5">{t("menu.tabVariants")}</th>
                       <th className="px-4 py-3.5">Status</th>
                       <th className="px-4 py-3.5 text-center">
-                        Aktif di Kasir
+                        {isEn ? "Active in Register" : "Aktif di Kasir"}
                       </th>
-                      <th className="px-5 py-3.5 text-right">Ubah</th>
+                      <th className="px-5 py-3.5 text-right">
+                        {t("common.edit")}
+                      </th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border-subtle">
@@ -432,7 +445,9 @@ export function MenuCatalogWorkspace({
                             <Badge
                               variant={item.isActive ? "success" : "danger"}
                             >
-                              {item.isActive ? "Aktif" : "Nonaktif"}
+                              {item.isActive
+                                ? t("common.active")
+                                : t("common.inactive")}
                             </Badge>
                           </td>
                           <td className="px-4 py-3.5">

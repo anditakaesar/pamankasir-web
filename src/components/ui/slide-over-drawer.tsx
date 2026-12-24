@@ -3,6 +3,7 @@
 import { ArrowLeft, X } from "lucide-react";
 import { useEffect, useId, type ReactNode } from "react";
 import { cn } from "@/lib/format";
+import { useI18n } from "@/lib/i18n/i18n-provider";
 
 export interface SlideOverDrawerProps {
   open: boolean;
@@ -38,6 +39,7 @@ export function SlideOverDrawer({
   bodyClassName,
   footerClassName,
 }: SlideOverDrawerProps) {
+  const { t } = useI18n();
   const titleId = useId();
   const descId = useId();
 
@@ -112,7 +114,7 @@ export function SlideOverDrawer({
               <button
                 type="button"
                 onClick={onClose}
-                aria-label="Kembali"
+                aria-label={t("common.back")}
                 className="inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-xl text-ink-primary transition-colors hover:bg-surface-tonal focus-visible:outline-2 focus-visible:outline-primary md:hidden"
               >
                 <ArrowLeft className="size-5" aria-hidden="true" />
@@ -141,7 +143,7 @@ export function SlideOverDrawer({
             <button
               type="button"
               onClick={onClose}
-              aria-label="Tutup panel"
+              aria-label={t("common.closePanel")}
               className={cn(
                 "size-11 shrink-0 cursor-pointer items-center justify-center rounded-xl text-ink-secondary transition-colors hover:bg-surface-tonal hover:text-ink-primary focus-visible:outline-2 focus-visible:outline-primary",
                 isSheet ? "inline-flex" : "hidden md:inline-flex",

@@ -4,6 +4,7 @@ import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/format";
+import { useI18n } from "@/lib/i18n/i18n-provider";
 
 export interface MobileTopBarProps {
   title: string;
@@ -20,10 +21,12 @@ export function MobileTopBar({
   subtitle,
   backHref,
   onBack,
-  backLabel = "Kembali",
+  backLabel,
   actions,
   className,
 }: MobileTopBarProps) {
+  const { t } = useI18n();
+  const resolvedBackLabel = backLabel ?? t("common.back");
   const hasBack = Boolean(backHref || onBack);
 
   return (
@@ -42,7 +45,7 @@ export function MobileTopBar({
         {backHref ? (
           <Link
             href={backHref}
-            aria-label={backLabel}
+            aria-label={resolvedBackLabel}
             className="inline-flex size-11 shrink-0 items-center justify-center rounded-xl text-ink-primary transition-colors hover:bg-surface-tonal focus-visible:outline-2 focus-visible:outline-primary"
           >
             <ArrowLeft className="size-5" aria-hidden="true" />
@@ -51,7 +54,7 @@ export function MobileTopBar({
           <button
             type="button"
             onClick={onBack}
-            aria-label={backLabel}
+            aria-label={resolvedBackLabel}
             className="inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-xl text-ink-primary transition-colors hover:bg-surface-tonal focus-visible:outline-2 focus-visible:outline-primary"
           >
             <ArrowLeft className="size-5" aria-hidden="true" />

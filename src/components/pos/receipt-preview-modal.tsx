@@ -5,13 +5,19 @@ import { useMemo } from "react";
 import { createPortal } from "react-dom";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
+import { useToast } from "@/components/ui/toast";
 import { cn, formatIdr } from "@/lib/format";
+import { useI18n } from "@/lib/i18n/i18n-provider";
 import {
   formatThermalReceipt,
   getPaymentMethodLabel,
   type ReceiptFormatInput,
   type ReceiptTextLine,
 } from "@/lib/pos/receipt-formatter";
+import {
+  formatOrderForWhatsApp,
+  shareViaWhatsApp,
+} from "@/lib/pos/whatsapp-formatter";
 
 export interface ReceiptPreviewModalProps {
   open: boolean;
@@ -53,9 +59,11 @@ export function ReceiptPreviewModal({
   successBanner = false,
   closeLabel,
 }: ReceiptPreviewModalProps) {
+  const { showToast } = useToast();
+  const { t, language } = useI18n();
   const receipt = useMemo(
-    () => formatThermalReceipt(receiptInput),
-    [receiptInput],
+    () => formatThermalReceipt({ ...receiptInput, language }),
+    [receiptInput, language],
   );
 
   const displayOrderNumber =
@@ -64,17 +72,54 @@ export function ReceiptPreviewModal({
       : "DRAFT";
 
   const resolvedCloseLabel =
-    closeLabel ?? (successBanner ? "Pesanan Baru" : "Tutup");
+    closeLabel ?? (successBanner ? t("receipt.newOrder") : t("common.close"));
 
   const handlePrint = () => {
     window.print();
   };
 
+  const handleShareWhatsApp = async () => {
+    const text = formatOrderForWhatsApp({
+      store: receiptInput.store,
+      isSettled: receiptInput.isSettled,
+      orderNumber: receiptInput.orderNumber,
+      createdAt: receiptInput.createdAt,
+      customerName: receiptInput.customerName,
+      orderNote: receiptInput.orderNote,
+      items: receiptInput.items,
+      subtotalIdr: receiptInput.subtotalIdr,
+      discountIdr: receiptInput.discountIdr,
+      appliedCharges: receiptInput.appliedCharges,
+      grandTotalIdr: receiptInput.grandTotalIdr,
+      paymentMethod: receiptInput.paymentMethod,
+      template: receiptInput.store.whatsappTemplate,
+      language,
+    });
+    const result = await shareViaWhatsApp({
+      text,
+      channel: receiptInput.store.whatsappChannel ?? "WA_WEB",
+    });
+    if (result === "opened") {
+      showToast(t("common.whatsappOpening"), "info");
+    } else if (result === "copied") {
+      showToast(t("common.whatsappCopied"), "success");
+    } else {
+      showToast(t("common.whatsappFailed"), "error");
+    }
+  };
+
   const successSubtitle =
     receiptInput.paymentMethod === "CASH" &&
     typeof receiptInput.changeDueIdr === "number"
-      ? `Kembalian ${formatIdr(receiptInput.changeDueIdr)}`
-      : `Lunas • ${getPaymentMethodLabel(receiptInput.paymentMethod ?? "CASH")}`;
+      ? t("receipt.changeSubtitle", {
+          amount: formatIdr(receiptInput.changeDueIdr),
+        })
+      : t("receipt.paidSubtitle", {
+          method: getPaymentMethodLabel(
+            receiptInput.paymentMethod ?? "CASH",
+            language,
+          ),
+        });
 
   const headerContent = successBanner ? (
     <div className="flex items-start gap-3">
@@ -83,7 +128,7 @@ export function ReceiptPreviewModal({
       </div>
       <div className="min-w-0">
         <h2 className="text-base font-bold text-ink-primary">
-          Pembayaran Berhasil • {displayOrderNumber}
+          {t("receipt.successTitle", { orderNumber: displayOrderNumber })}
         </h2>
         <p className="mt-0.5 text-sm font-medium text-success tabular-nums">
           {successSubtitle}
@@ -93,11 +138,14 @@ export function ReceiptPreviewModal({
   ) : (
     <div className="min-w-0">
       <h2 className="text-base font-bold text-ink-primary">
-        Pratinjau Struk • {displayOrderNumber}
+        {t("receipt.previewTitle", { orderNumber: displayOrderNumber })}
       </h2>
       <p className="mt-0.5 text-xs text-ink-secondary">
-        {receiptInput.isSettled ? "LUNAS" : "BELUM LUNAS"} • Thermal 58mm (32
-        kolom)
+        {t("receipt.previewSubtitle", {
+          status: receiptInput.isSettled
+            ? t("common.paid").toUpperCase()
+            : t("common.unsettled").toUpperCase(),
+        })}
       </p>
     </div>
   );
@@ -115,11 +163,11 @@ export function ReceiptPreviewModal({
           <>
             <Button
               variant="outlined"
-              disabled
-              className="hidden w-full justify-center text-ink-muted md:inline-flex"
+              onClick={handleShareWhatsApp}
+              className="w-full justify-center border-[#16a34a]/35 text-[#15803d] hover:bg-[#f0fdf4]"
             >
               <MessageCircle className="size-4 shrink-0" aria-hidden="true" />
-              <span>Bagikan via WhatsApp (Segera Hadir)</span>
+              <span>{t("common.whatsappShare")}</span>
             </Button>
 
             <div className="grid grid-cols-2 gap-2.5">
@@ -132,7 +180,7 @@ export function ReceiptPreviewModal({
                 className="w-full"
               >
                 <Printer className="size-4 shrink-0" aria-hidden="true" />
-                <span>Cetak Struk</span>
+                <span>{t("receipt.print")}</span>
               </Button>
             </div>
           </>
@@ -140,7 +188,7 @@ export function ReceiptPreviewModal({
       >
         <div className="flex justify-center bg-slate-100 px-4 py-6">
           <div
-            aria-label="Pratinjau struk thermal 58mm"
+            aria-label={t("receipt.previewAria")}
             className="w-[248px] rounded-sm border border-border-subtle bg-white px-4 py-5 font-mono text-[11px] leading-[1.45] text-[#111827] shadow-sm"
           >
             {renderReceiptLines(receipt.headerLines, "hdr")}

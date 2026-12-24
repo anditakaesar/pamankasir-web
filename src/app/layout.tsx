@@ -1,7 +1,14 @@
 import type { Metadata, Viewport } from "next";
 import { Inter, JetBrains_Mono } from "next/font/google";
+import { cookies } from "next/headers";
 import "@/app/globals.css";
 import { ToastProvider } from "@/components/ui/toast";
+import { I18nProvider } from "@/lib/i18n/i18n-provider";
+import {
+  getHtmlLang,
+  LANGUAGE_COOKIE_NAME,
+  parseAppLanguage,
+} from "@/lib/i18n/types";
 
 const inter = Inter({
   subsets: ["latin"],
@@ -28,15 +35,25 @@ export const metadata: Metadata = {
     "Sistem kasir web & tablet modern untuk F&B dan retail — cetak struk thermal 58mm.",
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const cookieStore = await cookies();
+  const initialLanguage = parseAppLanguage(
+    cookieStore.get(LANGUAGE_COOKIE_NAME)?.value,
+  );
+
   return (
-    <html lang="id" className={`${inter.variable} ${jetbrainsMono.variable}`}>
+    <html
+      lang={getHtmlLang(initialLanguage)}
+      className={`${inter.variable} ${jetbrainsMono.variable}`}
+    >
       <body className="min-h-dvh bg-canvas font-sans text-ink-primary antialiased">
-        <ToastProvider>{children}</ToastProvider>
+        <I18nProvider initialLanguage={initialLanguage}>
+          <ToastProvider>{children}</ToastProvider>
+        </I18nProvider>
       </body>
     </html>
   );

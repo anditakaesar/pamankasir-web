@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { SearchInput } from "@/components/ui/search-input";
 import { cn } from "@/lib/format";
+import { useI18n } from "@/lib/i18n/i18n-provider";
 import type { PosChargePricingType } from "@/lib/pos/types";
 import { formatChargeAdminSubtitle } from "@/lib/settings/schemas";
 import type {
@@ -49,6 +50,7 @@ export interface ChargesWorkspaceProps {
 
 export function ChargesWorkspace({ initialData }: ChargesWorkspaceProps) {
   const router = useRouter();
+  const { t, language } = useI18n();
 
   const [charges, setCharges] = useState<AdditionalChargeAdminDto[]>(
     initialData.charges,
@@ -66,9 +68,9 @@ export function ChargesWorkspace({ initialData }: ChargesWorkspaceProps) {
     return charges.filter(
       (chg) =>
         chg.name.toLowerCase().includes(q) ||
-        formatChargeAdminSubtitle(chg).toLowerCase().includes(q),
+        formatChargeAdminSubtitle(chg, language).toLowerCase().includes(q),
     );
-  }, [charges, search]);
+  }, [charges, search, language]);
 
   const openCreateDrawer = () => {
     setDrawerMode("create");
@@ -102,9 +104,9 @@ export function ChargesWorkspace({ initialData }: ChargesWorkspaceProps) {
   return (
     <div className="flex h-full flex-col md:block md:h-auto">
       <MobileTopBar
-        title="Biaya Tambahan"
+        title={t("charges.title")}
         backHref="/pengaturan"
-        backLabel="Kembali ke Pengaturan"
+        backLabel={t("common.backToSettings")}
         actions={
           <Button
             variant="primary"
@@ -112,7 +114,7 @@ export function ChargesWorkspace({ initialData }: ChargesWorkspaceProps) {
             className="min-h-10 rounded-full px-3.5 text-xs"
           >
             <Plus className="size-4" aria-hidden="true" />
-            Tambah
+            {t("common.add")}
           </Button>
         }
       />
@@ -121,11 +123,11 @@ export function ChargesWorkspace({ initialData }: ChargesWorkspaceProps) {
         <header className="hidden flex-wrap items-center justify-between gap-4 md:flex">
           <div className="min-w-0">
             <h2 className="text-2xl font-bold tracking-tight text-ink-primary">
-              Biaya Tambahan
+              {t("charges.title")}
             </h2>
             <p className="mt-1 text-sm text-ink-secondary">
-              {charges.length} aturan dikonfigurasi • Pajak, layanan &amp; biaya
-              tambahan
+              {t("settings.chargesSubtitle", { count: charges.length })} •{" "}
+              {t("charges.subtitle")}
             </p>
           </div>
 
@@ -135,7 +137,7 @@ export function ChargesWorkspace({ initialData }: ChargesWorkspaceProps) {
             className="rounded-full px-5"
           >
             <Plus className="size-4" aria-hidden="true" />
-            Tambah Biaya
+            {t("charges.add")}
           </Button>
         </header>
 
@@ -143,11 +145,17 @@ export function ChargesWorkspace({ initialData }: ChargesWorkspaceProps) {
           <SearchInput
             value={search}
             onChange={setSearch}
-            placeholder="Cari biaya tambahan..."
+            placeholder={
+              language === "EN"
+                ? "Search additional charges..."
+                : "Cari biaya tambahan..."
+            }
             className="w-full md:max-w-xs"
           />
           <p className="hidden text-xs font-medium text-ink-secondary tabular-nums md:block">
-            Menampilkan {filteredCharges.length} dari {charges.length} aturan
+            {language === "EN"
+              ? `Showing ${filteredCharges.length} of ${charges.length} rules`
+              : `Menampilkan ${filteredCharges.length} dari ${charges.length} aturan`}
           </p>
         </div>
 
@@ -160,13 +168,17 @@ export function ChargesWorkspace({ initialData }: ChargesWorkspaceProps) {
               </span>
               <h3 className="mt-4 text-base font-semibold text-ink-primary">
                 {charges.length === 0
-                  ? "Belum ada biaya tambahan"
-                  : "Biaya tambahan tidak ditemukan"}
+                  ? t("charges.emptyTitle")
+                  : language === "EN"
+                    ? "No matching charges"
+                    : "Biaya tambahan tidak ditemukan"}
               </h3>
               <p className="mt-1 max-w-sm text-sm text-ink-secondary">
                 {charges.length === 0
-                  ? "Tambahkan pajak (PB1), biaya layanan, kemasan, atau ongkir."
-                  : "Coba ubah kata kunci pencarian."}
+                  ? t("charges.emptyDesc")
+                  : language === "EN"
+                    ? "Try a different search query."
+                    : "Coba ubah kata kunci pencarian."}
               </p>
               {charges.length === 0 ? (
                 <Button
@@ -175,7 +187,7 @@ export function ChargesWorkspace({ initialData }: ChargesWorkspaceProps) {
                   className="mt-5 rounded-full"
                 >
                   <Plus className="size-4" aria-hidden="true" />
-                  Tambah Biaya
+                  {t("charges.add")}
                 </Button>
               ) : (
                 <Button
@@ -183,7 +195,7 @@ export function ChargesWorkspace({ initialData }: ChargesWorkspaceProps) {
                   onClick={() => setSearch("")}
                   className="mt-5 rounded-full"
                 >
-                  Reset Pencarian
+                  {t("common.resetFilter")}
                 </Button>
               )}
             </div>
@@ -212,25 +224,27 @@ export function ChargesWorkspace({ initialData }: ChargesWorkspaceProps) {
                         {charge.name}
                       </h3>
                       {!charge.isActive ? (
-                        <Badge variant="danger">Nonaktif</Badge>
+                        <Badge variant="danger">{t("common.inactive")}</Badge>
                       ) : (
                         <Badge
                           variant={charge.autoApply ? "primary" : "neutral"}
                           className="md:hidden"
                         >
-                          {charge.autoApply ? "Otomatis" : "Opsional"}
+                          {charge.autoApply
+                            ? t("common.auto")
+                            : t("common.optional")}
                         </Badge>
                       )}
                     </div>
                     <p className="mt-0.5 truncate text-xs text-ink-secondary tabular-nums">
-                      {formatChargeAdminSubtitle(charge)}
+                      {formatChargeAdminSubtitle(charge, language)}
                     </p>
                   </div>
 
                   <button
                     type="button"
                     onClick={() => openEditDrawer(charge)}
-                    aria-label={`Ubah biaya ${charge.name}`}
+                    aria-label={`${t("common.edit")} ${charge.name}`}
                     className="inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full bg-surface-subtle text-ink-secondary transition-colors hover:bg-active-pill hover:text-on-primary-container focus-visible:outline-2 focus-visible:outline-primary md:rounded-xl"
                   >
                     <Pencil className="size-4" aria-hidden="true" />

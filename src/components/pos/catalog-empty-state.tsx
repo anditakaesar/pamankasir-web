@@ -3,6 +3,7 @@
 import { SearchX, UtensilsCrossed } from "lucide-react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
+import { useI18n } from "@/lib/i18n/i18n-provider";
 
 export interface CatalogEmptyStateProps {
   mode: "no-results" | "empty-catalog";
@@ -13,6 +14,7 @@ export function CatalogEmptyState({
   mode,
   onResetFilters,
 }: CatalogEmptyStateProps) {
+  const { t } = useI18n();
   if (mode === "empty-catalog") {
     return (
       <div className="flex flex-1 flex-col items-center justify-center rounded-2xl border border-dashed border-border-strong bg-surface px-6 py-14 text-center">
@@ -20,17 +22,16 @@ export function CatalogEmptyState({
           <UtensilsCrossed className="size-6" aria-hidden="true" />
         </div>
         <h2 className="mt-4 text-base font-semibold text-ink-primary">
-          Belum ada menu aktif
+          {t("pos.emptyCatalogTitle")}
         </h2>
         <p className="mt-1 max-w-sm text-sm text-ink-secondary">
-          Tambahkan atau aktifkan produk terlebih dahulu di halaman Menu agar
-          muncul di layar kasir.
+          {t("pos.emptyCatalogDesc")}
         </p>
         <Link
           href="/menu"
           className="mt-5 inline-flex min-h-11 items-center justify-center rounded-xl bg-primary px-5 text-sm font-medium text-white transition-colors hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
         >
-          Kelola Menu
+          {t("pos.goToMenu")}
         </Link>
       </div>
     );
@@ -42,15 +43,14 @@ export function CatalogEmptyState({
         <SearchX className="size-6" aria-hidden="true" />
       </div>
       <h2 className="mt-4 text-base font-semibold text-ink-primary">
-        Menu tidak ditemukan
+        {t("pos.noResultsTitle")}
       </h2>
       <p className="mt-1 max-w-sm text-sm text-ink-secondary">
-        Tidak ada menu aktif yang sesuai dengan pencarian atau filter kategori
-        saat ini.
+        {t("pos.noResultsDesc")}
       </p>
       {onResetFilters ? (
         <Button variant="outlined" className="mt-5" onClick={onResetFilters}>
-          Reset Pencarian
+          {t("common.resetFilter")}
         </Button>
       ) : null}
     </div>

@@ -1,9 +1,34 @@
 import { z } from "zod";
 import { formatIdr } from "@/lib/format";
-import type { PosChargePricingType } from "@/lib/pos/types";
+import type { AppLanguage, PosChargePricingType } from "@/lib/pos/types";
 import type { AdditionalChargeAdminDto } from "./types";
 
 export const MAX_CHARGE_FIXED_IDR = 100_000_000;
+export const MAX_WHATSAPP_TEMPLATE_LEN = 1000;
+
+export const whatsappChannelSchema = z.enum(["WA_WEB", "CLIPBOARD"]);
+
+export const appLanguageSchema = z.enum(["ID", "EN"]);
+
+export const updateStoreLanguageSchema = z.object({
+  language: appLanguageSchema,
+});
+
+export type UpdateStoreLanguageInput = z.infer<
+  typeof updateStoreLanguageSchema
+>;
+
+export const updateStoreWhatsappSchema = z.object({
+  whatsappChannel: whatsappChannelSchema,
+  whatsappTemplate: z
+    .string()
+    .trim()
+    .max(MAX_WHATSAPP_TEMPLATE_LEN, "Template pesan maksimal 1.000 karakter."),
+});
+
+export type UpdateStoreWhatsappInput = z.infer<
+  typeof updateStoreWhatsappSchema
+>;
 
 export const updateStoreProfileSchema = z.object({
   name: z
@@ -98,27 +123,45 @@ export const patchChargeSchema = z
 
 export type PatchChargeInput = z.infer<typeof patchChargeSchema>;
 
-export function getChargeTypeLabel(pricingType: PosChargePricingType): string {
+export function getChargeTypeLabel(
+  pricingType: PosChargePricingType,
+  language: AppLanguage = "ID",
+): string {
+  const isEn = language === "EN";
   switch (pricingType) {
     case "PERCENTAGE":
-      return "Persentase";
+      return isEn ? "Percentage" : "Persentase";
     case "FIXED":
-      return "Nominal Tetap";
+      return isEn ? "Fixed Amount" : "Nominal Tetap";
     case "OPEN":
-      return "Nominal Bebas";
+      return isEn ? "Open Amount" : "Nominal Bebas";
   }
 }
 
 export function formatChargeAdminSubtitle(
   charge: Pick<AdditionalChargeAdminDto, "pricingType" | "value" | "autoApply">,
+  language: AppLanguage = "ID",
 ): string {
-  const applyLabel = charge.autoApply ? "Otomatis" : "Opsional";
+  const isEn = language === "EN";
+  const applyLabel = charge.autoApply
+    ? isEn
+      ? "Auto"
+      : "Otomatis"
+    : isEn
+      ? "Optional"
+      : "Opsional";
   switch (charge.pricingType) {
     case "PERCENTAGE":
-      return `Persentase • ${charge.value}% dari subtotal • ${applyLabel}`;
+      return isEn
+        ? `Percentage • ${charge.value}% of subtotal • ${applyLabel}`
+        : `Persentase • ${charge.value}% dari subtotal • ${applyLabel}`;
     case "FIXED":
-      return `Nominal Tetap • ${formatIdr(charge.value)} • ${applyLabel}`;
+      return isEn
+        ? `Fixed Amount • ${formatIdr(charge.value)} • ${applyLabel}`
+        : `Nominal Tetap • ${formatIdr(charge.value)} • ${applyLabel}`;
     case "OPEN":
-      return "Nominal Bebas • Diisi per pesanan • Opsional";
+      return isEn
+        ? "Open Amount • Entered per order • Optional"
+        : "Nominal Bebas • Diisi per pesanan • Opsional";
   }
 }

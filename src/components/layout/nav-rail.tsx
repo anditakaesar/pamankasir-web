@@ -6,14 +6,16 @@ import { usePathname } from "next/navigation";
 import { NAV_ITEMS, isNavItemActive } from "@/components/layout/nav-items";
 import { logoutAction } from "@/lib/actions/auth-actions";
 import { cn, getStoreInitials } from "@/lib/format";
+import { useI18n } from "@/lib/i18n/i18n-provider";
 
 export function NavRail({ storeName }: { storeName: string }) {
   const pathname = usePathname();
+  const { t } = useI18n();
   const initials = getStoreInitials(storeName);
 
   return (
     <aside
-      aria-label="Navigasi utama"
+      aria-label={t("nav.mainAria")}
       className="hidden h-dvh w-[88px] shrink-0 flex-col items-center justify-between border-r border-border-subtle bg-surface px-2 py-4 md:flex"
     >
       {/* Top Brand Mark */}
@@ -33,39 +35,41 @@ export function NavRail({ storeName }: { storeName: string }) {
 
       {/* Center Nav Items */}
       <nav className="flex w-full flex-col items-center gap-2">
-        {NAV_ITEMS.map(({ key, railHref, label, matchPrefix, icon: Icon }) => {
-          const isActive = isNavItemActive(pathname, matchPrefix);
+        {NAV_ITEMS.map(
+          ({ key, railHref, labelKey, matchPrefix, icon: Icon }) => {
+            const isActive = isNavItemActive(pathname, matchPrefix);
 
-          return (
-            <Link
-              key={key}
-              href={railHref}
-              aria-current={isActive ? "page" : undefined}
-              className="group flex min-h-11 w-full flex-col items-center gap-1 rounded-xl py-1 text-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-            >
-              <span
-                className={cn(
-                  "flex h-9 w-14 items-center justify-center rounded-full transition-colors",
-                  isActive
-                    ? "bg-active-pill text-on-primary-container"
-                    : "text-ink-secondary group-hover:bg-surface-tonal group-hover:text-ink-primary",
-                )}
+            return (
+              <Link
+                key={key}
+                href={railHref}
+                aria-current={isActive ? "page" : undefined}
+                className="group flex min-h-11 w-full flex-col items-center gap-1 rounded-xl py-1 text-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
               >
-                <Icon className="size-5" aria-hidden="true" />
-              </span>
-              <span
-                className={cn(
-                  "text-[11px]/tight",
-                  isActive
-                    ? "font-semibold text-on-primary-container"
-                    : "font-medium text-ink-secondary group-hover:text-ink-primary",
-                )}
-              >
-                {label}
-              </span>
-            </Link>
-          );
-        })}
+                <span
+                  className={cn(
+                    "flex h-9 w-14 items-center justify-center rounded-full transition-colors",
+                    isActive
+                      ? "bg-active-pill text-on-primary-container"
+                      : "text-ink-secondary group-hover:bg-surface-tonal group-hover:text-ink-primary",
+                  )}
+                >
+                  <Icon className="size-5" aria-hidden="true" />
+                </span>
+                <span
+                  className={cn(
+                    "text-[11px]/tight",
+                    isActive
+                      ? "font-semibold text-on-primary-container"
+                      : "font-medium text-ink-secondary group-hover:text-ink-primary",
+                  )}
+                >
+                  {t(labelKey)}
+                </span>
+              </Link>
+            );
+          },
+        )}
       </nav>
 
       {/* Bottom Store Avatar & Logout */}
@@ -84,7 +88,9 @@ export function NavRail({ storeName }: { storeName: string }) {
             className="flex min-h-11 w-full cursor-pointer flex-col items-center justify-center gap-1 rounded-xl py-1.5 text-ink-secondary transition-colors hover:bg-danger-bg hover:text-danger focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-danger"
           >
             <LogOut className="size-5" aria-hidden="true" />
-            <span className="text-[11px]/tight font-medium">Keluar</span>
+            <span className="text-[11px]/tight font-medium">
+              {t("nav.logout")}
+            </span>
           </button>
         </form>
       </div>

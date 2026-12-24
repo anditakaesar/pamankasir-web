@@ -8,6 +8,7 @@ import { MobileTopBar } from "@/components/layout/mobile-top-bar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/format";
+import { useI18n } from "@/lib/i18n/i18n-provider";
 import type { ReceiptTextLine } from "@/lib/pos/receipt-formatter";
 import { formatTestPrintReceipt } from "@/lib/settings/test-print";
 import type { StoreProfileDto } from "@/lib/settings/types";
@@ -44,6 +45,8 @@ export interface PrinterBrowserWorkspaceProps {
 export function PrinterBrowserWorkspace({
   store,
 }: PrinterBrowserWorkspaceProps) {
+  const { t, language } = useI18n();
+  const isEn = language === "EN";
   const [printTimestamp, setPrintTimestamp] = useState<string | null>(null);
 
   const previewReceipt = useMemo(
@@ -53,8 +56,9 @@ export function PrinterBrowserWorkspace({
         address: store.address,
         phone: store.phone,
         printedAt: printTimestamp ?? STATIC_PREVIEW_TIME,
+        language,
       }),
-    [store.name, store.address, store.phone, printTimestamp],
+    [store.name, store.address, store.phone, printTimestamp, language],
   );
 
   const handleTestPrint = () => {
@@ -70,19 +74,18 @@ export function PrinterBrowserWorkspace({
     <>
       <div className="flex h-full flex-col md:block md:h-auto">
         <MobileTopBar
-          title="Printer 58mm"
+          title={t("nav.settingsPrinter")}
           backHref="/pengaturan"
-          backLabel="Kembali ke Pengaturan"
+          backLabel={t("common.backToSettings")}
         />
 
         <section className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 py-4 md:max-w-5xl md:gap-5 md:overflow-visible md:p-0">
           <header className="hidden md:block">
             <h2 className="text-2xl font-bold tracking-tight text-ink-primary">
-              Printer 58mm
+              {t("nav.settingsPrinter")}
             </h2>
             <p className="mt-1 text-sm text-ink-secondary">
-              Pengaturan cetak browser 58mm (32 kolom) dan cetak uji kalibrasi
-              struk.
+              {t("printer.subtitle")}
             </p>
           </header>
 
@@ -95,13 +98,16 @@ export function PrinterBrowserWorkspace({
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
                   <h3 className="text-base font-bold text-ink-primary">
-                    Cetak Browser (Thermal 58mm)
+                    {isEn
+                      ? "Browser Print (58mm Thermal)"
+                      : "Cetak Browser (Thermal 58mm)"}
                   </h3>
-                  <Badge variant="success">Aktif</Badge>
+                  <Badge variant="success">{t("common.active")}</Badge>
                 </div>
                 <p className="mt-1 text-sm leading-relaxed text-ink-secondary">
-                  Format kertas 58mm • 32 kolom • Kompatibel di semua browser
-                  termasuk iPadOS Safari &amp; Android Chrome.
+                  {isEn
+                    ? "58mm paper • 32 columns • Compatible with all browsers including iPadOS Safari & Android Chrome."
+                    : "Format kertas 58mm • 32 kolom • Kompatibel di semua browser termasuk iPadOS Safari & Android Chrome."}
                 </p>
               </div>
             </div>
@@ -112,7 +118,7 @@ export function PrinterBrowserWorkspace({
               className="hidden shrink-0 rounded-full px-6 md:inline-flex"
             >
               <Printer className="size-4" aria-hidden="true" />
-              Cetak Uji
+              {t("printer.testPrint")}
             </Button>
           </div>
 
@@ -223,7 +229,7 @@ export function PrinterBrowserWorkspace({
             className="w-full rounded-full"
           >
             <Printer className="size-4" aria-hidden="true" />
-            Cetak Uji
+            {t("printer.testPrint")}
           </Button>
         </MobileActionBar>
       </div>

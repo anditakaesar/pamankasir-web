@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Modal } from "@/components/ui/modal";
 import { QtyStepper } from "@/components/ui/qty-stepper";
 import { cn, formatIdr } from "@/lib/format";
+import { useI18n } from "@/lib/i18n/i18n-provider";
 import { getCategoryToneStyle } from "@/lib/pos/category-tone";
 import { calculateLineUnitPrice } from "@/lib/pos/pricing";
 import type {
@@ -71,6 +72,7 @@ export function VariantPickerModal({
   onClose,
   onConfirm,
 }: VariantPickerModalProps) {
+  const { t, language } = useI18n();
   const [selectionsByGroup, setSelectionsByGroup] = useState<
     Record<string, string[]>
   >(() => buildInitialSelections(item, initialLine));
@@ -92,8 +94,9 @@ export function VariantPickerModal({
   const lineTotalIdr = unitPriceIdr * qty;
 
   const validation = useMemo(
-    () => validateAllVariantGroups(item.variantGroups, selectionsByGroup),
-    [item.variantGroups, selectionsByGroup],
+    () =>
+      validateAllVariantGroups(item.variantGroups, selectionsByGroup, language),
+    [item.variantGroups, selectionsByGroup, language],
   );
 
   const handleToggle = (groupId: string, optionId: string) => {
@@ -149,7 +152,8 @@ export function VariantPickerModal({
           {item.name}
         </h2>
         <p className="mt-0.5 text-sm font-medium text-ink-secondary tabular-nums">
-          Harga dasar: {formatIdr(item.priceIdr)}
+          {language === "EN" ? "Base price" : "Harga dasar"}:{" "}
+          {formatIdr(item.priceIdr)}
         </p>
       </div>
     </div>
@@ -172,19 +176,19 @@ export function VariantPickerModal({
         {mode === "edit" ? (
           <>
             <span className="tabular-nums md:hidden">
-              Simpan • {formatIdr(lineTotalIdr)}
+              {t("common.save")} • {formatIdr(lineTotalIdr)}
             </span>
             <span className="hidden tabular-nums md:inline">
-              Perbarui Item • {formatIdr(lineTotalIdr)}
+              {t("variant.saveChanges", { total: formatIdr(lineTotalIdr) })}
             </span>
           </>
         ) : (
           <>
             <span className="tabular-nums md:hidden">
-              Tambah • {formatIdr(lineTotalIdr)}
+              {t("common.add")} • {formatIdr(lineTotalIdr)}
             </span>
             <span className="hidden tabular-nums md:inline">
-              Tambah ke Pesanan • {formatIdr(lineTotalIdr)}
+              {t("variant.addToOrder", { total: formatIdr(lineTotalIdr) })}
             </span>
           </>
         )}
@@ -205,7 +209,11 @@ export function VariantPickerModal({
         {item.variantGroups.map((group) => {
           const selectedIds = selectionsByGroup[group.id] ?? [];
           const required = isGroupRequired(group);
-          const groupCheck = validateGroupSelection(group, selectedIds);
+          const groupCheck = validateGroupSelection(
+            group,
+            selectedIds,
+            language,
+          );
           const showGroupError = showErrors && !groupCheck.valid;
 
           return (
@@ -215,7 +223,7 @@ export function VariantPickerModal({
                   {group.name}
                 </legend>
                 <Badge variant={required ? "primary" : "neutral"}>
-                  {getRuleBadgeLabel(group)}
+                  {getRuleBadgeLabel(group, language)}
                 </Badge>
               </div>
 
@@ -253,8 +261,8 @@ export function VariantPickerModal({
 
         <Input
           id="variant-item-note"
-          label="Catatan Item (Opsional)"
-          placeholder="Mis. es sedikit, ekstra panas..."
+          label={t("variant.itemNoteLabel")}
+          placeholder={t("variant.itemNotePlaceholder")}
           leadingIcon={<NotebookPen className="size-4" />}
           value={itemNote}
           onChange={(e) => setItemNote(e.target.value)}

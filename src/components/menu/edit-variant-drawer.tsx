@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Modal } from "@/components/ui/modal";
 import { SlideOverDrawer } from "@/components/ui/slide-over-drawer";
 import { useToast } from "@/components/ui/toast";
+import { useI18n } from "@/lib/i18n/i18n-provider";
 import { formatIntegerInput } from "@/lib/menu/schemas";
 import type { VariantGroupAdminDto } from "@/lib/menu/types";
 import type { PosSelectionRule } from "@/lib/pos/types";
@@ -56,6 +57,8 @@ function EditVariantDrawerContent({
   onDeleted,
 }: EditVariantDrawerProps) {
   const { showToast } = useToast();
+  const { t, language } = useI18n();
+  const isEn = language === "EN";
   const keyCounterRef = useRef(0);
 
   const isEdit = mode === "edit" && group !== null;
@@ -250,11 +253,13 @@ function EditVariantDrawerContent({
       <SlideOverDrawer
         open={open}
         onClose={isSaving ? () => {} : onClose}
-        title={isEdit ? "Ubah Varian" : "Tambah Varian"}
+        title={isEdit ? t("menu.editVariant") : t("menu.addVariant")}
         description={
           isEdit
-            ? `${group.name} • ${group.menuItemCount} menu tertaut`
-            : "Buat pilihan tambahan seperti ukuran, level gula, atau topping."
+            ? `${group.name} • ${group.menuItemCount} ${isEn ? "linked items" : "menu tertaut"}`
+            : isEn
+              ? "Create add-on choices such as size, sugar level, or toppings."
+              : "Buat pilihan tambahan seperti ukuran, level gula, atau topping."
         }
         width="lg"
         mobileVariant="fullscreen"
@@ -279,7 +284,7 @@ function EditVariantDrawerContent({
               disabled={isSaving}
               className="rounded-full px-6"
             >
-              Batal
+              {t("common.cancel")}
             </Button>
             <Button
               variant="primary"
@@ -290,8 +295,10 @@ function EditVariantDrawerContent({
               {isSaving ? (
                 <>
                   <Loader2 className="size-4 animate-spin" aria-hidden="true" />
-                  Menyimpan...
+                  {t("common.saving")}
                 </>
+              ) : isEn ? (
+                "Save Variant"
               ) : (
                 "Simpan Varian"
               )}
@@ -302,8 +309,12 @@ function EditVariantDrawerContent({
         <div className="flex flex-col gap-5">
           <Input
             id="variant-group-name"
-            label="Nama Grup Varian"
-            placeholder="Contoh: Ukuran Gelas, Topping"
+            label={isEn ? "Variant Group Name" : "Nama Grup Varian"}
+            placeholder={
+              isEn
+                ? "e.g., Cup Size, Toppings"
+                : "Contoh: Ukuran Gelas, Topping"
+            }
             value={name}
             onChange={(e) => setName(e.target.value)}
             maxLength={80}
@@ -312,7 +323,7 @@ function EditVariantDrawerContent({
 
           <div className="flex flex-col gap-2">
             <span className="text-sm font-medium text-ink-primary">
-              Aturan Pilihan
+              {isEn ? "Selection Rule" : "Aturan Pilihan"}
             </span>
             <div className="grid grid-cols-2 gap-2.5">
               {RULE_OPTIONS.map((rule) => (
@@ -361,7 +372,9 @@ function EditVariantDrawerContent({
           <div className="flex flex-col gap-2.5">
             <div className="flex items-center justify-between gap-2">
               <span className="text-sm font-semibold text-ink-primary">
-                Opsi Varian ({options.length})
+                {isEn
+                  ? `Variant Options (${options.length})`
+                  : `Opsi Varian (${options.length})`}
               </span>
               <button
                 type="button"
@@ -370,7 +383,7 @@ function EditVariantDrawerContent({
                 className="inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-full bg-active-pill px-3.5 text-xs font-semibold text-on-primary-container transition-colors hover:bg-primary-container focus-visible:outline-2 focus-visible:outline-primary disabled:opacity-50"
               >
                 <Plus className="size-3.5" aria-hidden="true" />
-                Tambah Opsi
+                {isEn ? "Add Option" : "Tambah Opsi"}
               </button>
             </div>
 

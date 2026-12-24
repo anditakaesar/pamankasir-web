@@ -1,5 +1,6 @@
 import { formatIdr } from "../format";
 import type {
+  AppLanguage,
   PosVariantGroup,
   PosVariantOption,
   SelectedVariantOption,
@@ -16,7 +17,9 @@ export function validateGroupSelection(
     "name" | "selectionRule" | "minSelect" | "maxSelect"
   >,
   selectedOptionIds: string[],
+  language: AppLanguage = "ID",
 ): GroupValidationResult {
+  const isEn = language === "EN";
   const uniqueCount = new Set(selectedOptionIds).size;
 
   switch (group.selectionRule) {
@@ -24,7 +27,9 @@ export function validateGroupSelection(
       if (uniqueCount > 1) {
         return {
           valid: false,
-          error: `${group.name}: pilih maksimal 1 opsi.`,
+          error: isEn
+            ? `${group.name}: select at most 1 option.`
+            : `${group.name}: pilih maksimal 1 opsi.`,
         };
       }
       return { valid: true };
@@ -33,7 +38,9 @@ export function validateGroupSelection(
       if (uniqueCount !== 1) {
         return {
           valid: false,
-          error: `${group.name}: wajib pilih 1 opsi.`,
+          error: isEn
+            ? `${group.name}: please select 1 option.`
+            : `${group.name}: wajib pilih 1 opsi.`,
         };
       }
       return { valid: true };
@@ -48,13 +55,17 @@ export function validateGroupSelection(
       if (uniqueCount < min) {
         return {
           valid: false,
-          error: `${group.name}: pilih minimal ${min} opsi.`,
+          error: isEn
+            ? `${group.name}: select at least ${min} option(s).`
+            : `${group.name}: pilih minimal ${min} opsi.`,
         };
       }
       if (max !== null && uniqueCount > max) {
         return {
           valid: false,
-          error: `${group.name}: pilih maksimal ${max} opsi.`,
+          error: isEn
+            ? `${group.name}: select at most ${max} option(s).`
+            : `${group.name}: pilih maksimal ${max} opsi.`,
         };
       }
       return { valid: true };
@@ -65,12 +76,13 @@ export function validateGroupSelection(
 export function validateAllVariantGroups(
   groups: PosVariantGroup[],
   selectionsByGroup: Record<string, string[]>,
+  language: AppLanguage = "ID",
 ): { isValid: boolean; errorsByGroup: Record<string, string> } {
   const errorsByGroup: Record<string, string> = {};
 
   for (const group of groups) {
     const selected = selectionsByGroup[group.id] ?? [];
-    const result = validateGroupSelection(group, selected);
+    const result = validateGroupSelection(group, selected, language);
     if (!result.valid && result.error) {
       errorsByGroup[group.id] = result.error;
     }
@@ -92,29 +104,33 @@ export function isGroupRequired(
 
 export function getRuleBadgeLabel(
   group: Pick<PosVariantGroup, "selectionRule" | "minSelect" | "maxSelect">,
+  language: AppLanguage = "ID",
 ): string {
+  const isEn = language === "EN";
   switch (group.selectionRule) {
     case "REQUIRED_SINGLE":
-      return "Wajib • Pilih 1";
+      return isEn ? "Required • Pick 1" : "Wajib • Pilih 1";
     case "OPTIONAL_SINGLE":
-      return "Opsional • Pilih 1";
+      return isEn ? "Optional • Pick 1" : "Opsional • Pilih 1";
     case "MULTIPLE":
-      return "Pilih Banyak";
+      return isEn ? "Pick Many" : "Pilih Banyak";
     case "CUSTOM": {
       const min = Math.max(0, group.minSelect);
       const max = group.maxSelect;
       if (min > 0 && max !== null) {
         return min === max
-          ? `Wajib • Pilih ${min}`
-          : `Min ${min} • Maks ${max}`;
+          ? isEn
+            ? `Required • Pick ${min}`
+            : `Wajib • Pilih ${min}`
+          : `Min ${min} • ${isEn ? "Max" : "Maks"} ${max}`;
       }
       if (min > 0) {
-        return `Wajib • Min ${min}`;
+        return isEn ? `Required • Min ${min}` : `Wajib • Min ${min}`;
       }
       if (max !== null) {
-        return `Opsional • Maks ${max}`;
+        return isEn ? `Optional • Max ${max}` : `Opsional • Maks ${max}`;
       }
-      return "Pilih Banyak";
+      return isEn ? "Pick Many" : "Pilih Banyak";
     }
   }
 }

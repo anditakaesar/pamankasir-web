@@ -8,9 +8,11 @@ import {
   isNavItemActive,
 } from "@/components/layout/nav-items";
 import { cn } from "@/lib/format";
+import { useI18n } from "@/lib/i18n/i18n-provider";
 
 export function BottomNav() {
   const pathname = usePathname();
+  const { t } = useI18n();
 
   if (!isBottomNavVisible(pathname)) {
     return null;
@@ -18,12 +20,12 @@ export function BottomNav() {
 
   return (
     <nav
-      aria-label="Navigasi utama"
+      aria-label={t("nav.mobileAria")}
       className="shrink-0 border-t border-border-subtle bg-surface pb-safe md:hidden"
     >
       <div className="flex h-16 items-center justify-around px-2">
         {NAV_ITEMS.map(
-          ({ key, mobileHref, label, matchPrefix, icon: Icon }) => {
+          ({ key, mobileHref, labelKey, matchPrefix, icon: Icon }) => {
             const isActive = isNavItemActive(pathname, matchPrefix);
 
             return (
@@ -51,7 +53,7 @@ export function BottomNav() {
                       : "font-medium text-ink-secondary group-hover:text-ink-primary",
                   )}
                 >
-                  {label}
+                  {t(labelKey)}
                 </span>
               </Link>
             );

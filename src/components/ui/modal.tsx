@@ -3,6 +3,7 @@
 import { X } from "lucide-react";
 import { useEffect, useId, type ReactNode } from "react";
 import { cn } from "@/lib/format";
+import { useI18n } from "@/lib/i18n/i18n-provider";
 
 export interface ModalProps {
   open: boolean;
@@ -31,6 +32,7 @@ export function Modal({
   bodyClassName,
   footerClassName,
 }: ModalProps) {
+  const { t } = useI18n();
   const titleId = useId();
   const descId = useId();
 
@@ -112,7 +114,7 @@ export function Modal({
           <button
             type="button"
             onClick={onClose}
-            aria-label="Tutup dialog"
+            aria-label={t("common.closeDialog")}
             className="inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-xl text-ink-secondary transition-colors hover:bg-surface-tonal hover:text-ink-primary focus-visible:outline-2 focus-visible:outline-primary"
           >
             <X className="size-5" aria-hidden="true" />

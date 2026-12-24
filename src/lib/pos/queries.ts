@@ -43,6 +43,8 @@ export async function getPosRegisterData(
         name: true,
         address: true,
         phone: true,
+        whatsappChannel: true,
+        whatsappTemplate: true,
       },
     }),
     prisma.category.findMany({
@@ -147,6 +149,8 @@ export async function getPosRegisterData(
       name: "Paman Kasir",
       address: "",
       phone: "",
+      whatsappChannel: "WA_WEB",
+      whatsappTemplate: "",
     },
     categories,
     menuItems,

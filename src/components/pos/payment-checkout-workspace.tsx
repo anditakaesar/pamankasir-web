@@ -15,12 +15,15 @@ import {
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useMemo, useRef, useState } from "react";
+import { MobileActionBar } from "@/components/layout/mobile-action-bar";
+import { MobileTopBar } from "@/components/layout/mobile-top-bar";
 import { useCart } from "@/components/pos/cart-provider";
 import { ReceiptPreviewModal } from "@/components/pos/receipt-preview-modal";
 import { TouchNumericKeypad } from "@/components/pos/touch-numeric-keypad";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
+import { Input } from "@/components/ui/input";
 import { useToast } from "@/components/ui/toast";
 import { cn, formatIdr, generateUuidV4 } from "@/lib/format";
 import { formatChargeRowLabel } from "@/lib/pos/pricing";
@@ -147,6 +150,16 @@ export function PaymentCheckoutWorkspace({
       baseTotal: breakdown.grandTotalIdr,
       rawDigits: String(amount),
       replaceOnNextDigit: true,
+    });
+  };
+
+  const handleMobileCashChange = (value: string) => {
+    const clean = value.replace(/\D/g, "").slice(0, MAX_CASH_DIGITS);
+    const normalized = clean ? clean.replace(/^0+(?=\d)/, "") : "";
+    setCashOverride({
+      baseTotal: breakdown.grandTotalIdr,
+      rawDigits: normalized,
+      replaceOnNextDigit: false,
     });
   };
 
@@ -303,6 +316,16 @@ export function PaymentCheckoutWorkspace({
   const customerLabel = state.customerName.trim() || "Pelanggan Umum";
   const orderTypeLabel = getOrderTypeLabel(state.orderType);
 
+  const mobileBreakdownParts = [
+    `Subtotal ${formatIdr(breakdown.subtotalIdr)}`,
+    ...(breakdown.discountIdr > 0
+      ? [`Diskon -${formatIdr(breakdown.discountIdr)}`]
+      : []),
+    ...breakdown.appliedCharges.map(
+      (chg) => `${chg.name} ${formatIdr(chg.amountIdr)}`,
+    ),
+  ];
+
   if (isEmptyCart) {
     return (
       <div className="flex h-full flex-col items-center justify-center bg-canvas px-6 py-12 text-center">
@@ -329,8 +352,15 @@ export function PaymentCheckoutWorkspace({
 
   return (
     <div className="flex h-full min-h-0 flex-col bg-canvas">
-      {/* Top Bar (72px) */}
-      <header className="flex min-h-[72px] shrink-0 items-center justify-between gap-4 border-b border-border-subtle bg-surface px-5 py-3">
+      {/* Mobile Top Bar (M06) */}
+      <MobileTopBar
+        title="Pembayaran"
+        backHref="/kasir"
+        backLabel="Kembali ke Kasir"
+      />
+
+      {/* Top Bar (72px, md+) */}
+      <header className="hidden min-h-[72px] shrink-0 items-center justify-between gap-4 border-b border-border-subtle bg-surface px-5 py-3 md:flex">
         <div className="flex min-w-0 items-center gap-3">
           <Link
             href="/kasir"
@@ -361,12 +391,12 @@ export function PaymentCheckoutWorkspace({
       </header>
 
       {/* Main 2-Column Checkout Body */}
-      <div className="min-h-0 flex-1 overflow-y-auto p-5">
-        <div className="mx-auto flex h-full max-w-[1160px] flex-col gap-5 lg:flex-row lg:overflow-hidden">
-          {/* Left Column: Order Summary (440px on lg+) */}
+      <div className="min-h-0 flex-1 overflow-y-auto p-4 md:p-5">
+        <div className="mx-auto flex max-w-[1160px] flex-col gap-4 md:h-full md:gap-5 lg:flex-row lg:overflow-hidden">
+          {/* Left Column: Order Summary (440px on lg+, hidden on mobile) */}
           <section
             aria-label="Ringkasan pesanan"
-            className="flex min-h-0 flex-col rounded-2xl border border-border-subtle bg-surface lg:w-[440px] lg:shrink-0"
+            className="hidden min-h-0 flex-col rounded-2xl border border-border-subtle bg-surface md:flex lg:w-[440px] lg:shrink-0"
           >
             <div className="flex shrink-0 items-center justify-between gap-2 border-b border-border-subtle px-5 py-4">
               <h2 className="text-base font-bold text-ink-primary">
@@ -469,10 +499,23 @@ export function PaymentCheckoutWorkspace({
           {/* Right Column: Payment Console */}
           <section
             aria-label="Konsol pembayaran"
-            className="flex min-h-0 flex-1 flex-col gap-4 rounded-2xl border border-border-subtle bg-surface p-5 lg:overflow-y-auto"
+            className="flex min-h-0 flex-1 flex-col gap-4 md:rounded-2xl md:border md:border-border-subtle md:bg-surface md:p-5 lg:overflow-y-auto"
           >
-            {/* Total & Live Change Banner */}
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-primary-container px-5 py-4">
+            {/* Mobile-only Teal Total Summary Card (M06) */}
+            <div className="flex flex-col gap-1.5 rounded-2xl bg-primary px-4 py-4 text-white shadow-xs md:hidden">
+              <p className="truncate text-xs font-medium text-white/85">
+                Total Tagihan • {customerLabel} ({orderTypeLabel})
+              </p>
+              <p className="text-3xl/tight font-bold tabular-nums">
+                {formatIdr(breakdown.grandTotalIdr)}
+              </p>
+              <p className="text-xs/relaxed text-white/85 tabular-nums">
+                {mobileBreakdownParts.join(" + ")}
+              </p>
+            </div>
+
+            {/* Desktop/Tablet Total & Live Change Banner */}
+            <div className="hidden flex-wrap items-center justify-between gap-3 rounded-2xl bg-primary-container px-5 py-4 md:flex">
               <div>
                 <p className="text-xs font-semibold tracking-wide text-on-primary-container/80 uppercase">
                   Total Tagihan
@@ -524,7 +567,7 @@ export function PaymentCheckoutWorkspace({
                       aria-pressed={selected}
                       onClick={() => setPaymentMethod(id)}
                       className={cn(
-                        "inline-flex min-h-[52px] cursor-pointer items-center justify-center gap-2 rounded-xl border px-3 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary",
+                        "inline-flex min-h-[52px] cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border px-2 py-2.5 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary md:flex-row md:gap-2 md:px-3 md:py-0 md:text-sm",
                         selected
                           ? "border-primary bg-active-pill text-on-primary-container"
                           : "border-border-subtle bg-surface text-ink-secondary hover:border-border-strong hover:text-ink-primary",
@@ -541,7 +584,8 @@ export function PaymentCheckoutWorkspace({
             {/* Cash Entry Console or Non-Cash Verification Card */}
             {paymentMethod === "CASH" ? (
               <div className="flex flex-1 flex-col gap-3">
-                <div className="flex flex-col gap-1.5">
+                {/* Desktop/Tablet Uang Diterima Readout */}
+                <div className="hidden flex-col gap-1.5 md:flex">
                   <span className="text-xs font-semibold tracking-wide text-ink-secondary uppercase">
                     Uang Diterima
                   </span>
@@ -579,8 +623,82 @@ export function PaymentCheckoutWorkspace({
                   })}
                 </div>
 
-                {/* Touch Numeric Keypad */}
-                <div className="mt-auto pt-1">
+                {/* Mobile Native Numeric Cash Input (M06) */}
+                <div className="flex flex-col gap-3 md:hidden">
+                  <div className="flex flex-col gap-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <label
+                        htmlFor="mobile-cash-input"
+                        className="text-xs font-semibold tracking-wide text-ink-secondary uppercase"
+                      >
+                        Uang Diterima
+                      </label>
+                      <span
+                        aria-live="polite"
+                        className="text-xs font-bold text-primary tabular-nums"
+                      >
+                        {formatIdr(cashReceivedIdr)}
+                      </span>
+                    </div>
+                    <Input
+                      id="mobile-cash-input"
+                      type="text"
+                      inputMode="numeric"
+                      pattern="[0-9]*"
+                      prefix="Rp"
+                      value={effectiveCashState.rawDigits}
+                      onChange={(e) => handleMobileCashChange(e.target.value)}
+                      placeholder="0"
+                      hint="Papan angka ponsel"
+                      trailingSlot={
+                        <span
+                          aria-hidden="true"
+                          className="rounded-md bg-surface-tonal px-2 py-0.5 font-mono text-xs font-semibold text-ink-muted"
+                        >
+                          123
+                        </span>
+                      }
+                      className="font-bold tabular-nums"
+                    />
+                  </div>
+
+                  {/* Mobile Live Change / Shortage Card */}
+                  <div
+                    className={cn(
+                      "flex items-center justify-between gap-3 rounded-2xl border px-4 py-3.5",
+                      isCashSufficient
+                        ? "border-success/25 bg-success-bg"
+                        : "border-danger/25 bg-danger-bg",
+                    )}
+                  >
+                    <div className="min-w-0">
+                      <p
+                        className={cn(
+                          "text-xs font-semibold",
+                          isCashSufficient ? "text-success" : "text-danger",
+                        )}
+                      >
+                        {isCashSufficient ? "Kembalian" : "Kekurangan"}
+                      </p>
+                      <p className="mt-0.5 text-xs text-ink-secondary tabular-nums">
+                        Tunai diterima {formatIdr(cashReceivedIdr)}
+                      </p>
+                    </div>
+                    <span
+                      className={cn(
+                        "shrink-0 text-lg font-bold tabular-nums",
+                        isCashSufficient ? "text-success" : "text-danger",
+                      )}
+                    >
+                      {isCashSufficient
+                        ? formatIdr(changeDiffIdr)
+                        : formatIdr(Math.abs(changeDiffIdr))}
+                    </span>
+                  </div>
+                </div>
+
+                {/* Desktop/Tablet Touch Numeric Keypad */}
+                <div className="mt-auto hidden pt-1 md:block">
                   <TouchNumericKeypad
                     onDigit={handleDigit}
                     onBackspace={handleBackspace}
@@ -617,12 +735,12 @@ export function PaymentCheckoutWorkspace({
               </div>
             )}
 
-            {/* Confirm CTA */}
+            {/* Desktop/Tablet Confirm CTA */}
             <Button
               size="lg"
               disabled={!canConfirm}
               onClick={handleConfirmPayment}
-              className="mt-1 min-h-[52px] w-full shrink-0 tabular-nums"
+              className="mt-1 hidden min-h-[52px] w-full shrink-0 tabular-nums md:inline-flex"
             >
               {isSubmitting ? (
                 <>
@@ -641,6 +759,41 @@ export function PaymentCheckoutWorkspace({
           </section>
         </div>
       </div>
+
+      {/* Mobile Sticky Action Bar (M06) */}
+      <MobileActionBar className="flex flex-col gap-2.5">
+        <Button
+          variant="outlined"
+          size="lg"
+          onClick={handleOpenPreview}
+          disabled={state.items.length === 0}
+          className="w-full"
+        >
+          <Printer className="size-4 shrink-0" aria-hidden="true" />
+          <span>Pratinjau Struk</span>
+        </Button>
+
+        <Button
+          size="lg"
+          disabled={!canConfirm}
+          onClick={handleConfirmPayment}
+          className="min-h-[52px] w-full tabular-nums"
+        >
+          {isSubmitting ? (
+            <>
+              <Loader2
+                className="size-4 shrink-0 animate-spin"
+                aria-hidden="true"
+              />
+              <span>Memproses Pembayaran...</span>
+            </>
+          ) : (
+            <span>
+              Konfirmasi Pembayaran • {formatIdr(breakdown.grandTotalIdr)}
+            </span>
+          )}
+        </Button>
+      </MobileActionBar>
 
       {/* Pre-payment Unsettled Receipt Preview */}
       {previewTimestamp && draftReceiptInput && !completedOrder ? (

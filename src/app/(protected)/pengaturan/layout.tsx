@@ -18,7 +18,9 @@ export default async function SettingsLayout({
   return (
     <div className="flex h-full flex-col lg:flex-row">
       <SettingsSidebar storeName={storeName} />
-      <div className="min-h-0 flex-1 overflow-y-auto p-6">{children}</div>
+      <div className="min-h-0 flex-1 overflow-y-auto p-0 md:p-6">
+        {children}
+      </div>
     </div>
   );
 }

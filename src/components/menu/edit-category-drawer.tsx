@@ -185,6 +185,7 @@ function EditCategoryDrawerContent({
             : "Kelompokkan menu agar mudah dicari di layar Kasir."
         }
         width="lg"
+        mobileVariant="sheet"
         headerActions={
           isEdit ? (
             <button
@@ -378,6 +379,7 @@ function EditCategoryDrawerContent({
       <Modal
         open={deleteModalOpen}
         onClose={isDeleting ? () => {} : () => setDeleteModalOpen(false)}
+        mobileSheet
         title={
           isDeleteBlocked ? "Kategori Tidak Bisa Dihapus" : "Hapus Kategori?"
         }

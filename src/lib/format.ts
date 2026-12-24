@@ -13,6 +13,34 @@ export function formatIdr(amount: number): string {
   return rounded < 0 ? `-Rp ${absFormatted}` : `Rp ${absFormatted}`;
 }
 
+export function formatIdrCompact(amount: number): string {
+  const rounded = Math.round(amount);
+  const sign = rounded < 0 ? "-" : "";
+  const abs = Math.abs(rounded);
+
+  if (abs < 1_000) {
+    return `${sign}Rp ${abs}`;
+  }
+
+  if (abs < 1_000_000) {
+    const thousands = Math.round((abs / 1_000) * 10) / 10;
+    if (thousands < 1_000) {
+      const formatted = thousands
+        .toFixed(1)
+        .replace(/\.0$/, "")
+        .replace(".", ",");
+      return `${sign}Rp ${formatted} rb`;
+    }
+  }
+
+  const millions = Math.round((abs / 1_000_000) * 100) / 100;
+  const formatted = millions
+    .toFixed(2)
+    .replace(/\.?0+$/, "")
+    .replace(".", ",");
+  return `${sign}Rp ${formatted} jt`;
+}
+
 export function getStoreInitials(name: string): string {
   const words = name
     .trim()

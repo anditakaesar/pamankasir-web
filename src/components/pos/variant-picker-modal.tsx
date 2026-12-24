@@ -169,9 +169,25 @@ export function VariantPickerModal({
         onClick={handleSubmit}
         className="flex-1 whitespace-nowrap"
       >
-        {mode === "edit"
-          ? `Perbarui Item • ${formatIdr(lineTotalIdr)}`
-          : `Tambah ke Pesanan • ${formatIdr(lineTotalIdr)}`}
+        {mode === "edit" ? (
+          <>
+            <span className="tabular-nums md:hidden">
+              Simpan • {formatIdr(lineTotalIdr)}
+            </span>
+            <span className="hidden tabular-nums md:inline">
+              Perbarui Item • {formatIdr(lineTotalIdr)}
+            </span>
+          </>
+        ) : (
+          <>
+            <span className="tabular-nums md:hidden">
+              Tambah • {formatIdr(lineTotalIdr)}
+            </span>
+            <span className="hidden tabular-nums md:inline">
+              Tambah ke Pesanan • {formatIdr(lineTotalIdr)}
+            </span>
+          </>
+        )}
       </Button>
     </div>
   );
@@ -180,6 +196,7 @@ export function VariantPickerModal({
     <Modal
       open={open}
       onClose={onClose}
+      mobileSheet
       headerContent={headerContent}
       footer={footer}
       className="max-w-[560px]"

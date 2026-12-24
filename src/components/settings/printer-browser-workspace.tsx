@@ -3,6 +3,8 @@
 import { Bluetooth, CheckCircle2, Info, Printer } from "lucide-react";
 import { useMemo, useState } from "react";
 import { createPortal } from "react-dom";
+import { MobileActionBar } from "@/components/layout/mobile-action-bar";
+import { MobileTopBar } from "@/components/layout/mobile-top-bar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/format";
@@ -66,144 +68,165 @@ export function PrinterBrowserWorkspace({
 
   return (
     <>
-      <section className="flex max-w-5xl flex-col gap-5">
-        <header>
-          <h2 className="text-2xl font-bold tracking-tight text-ink-primary">
-            Printer 58mm
-          </h2>
-          <p className="mt-1 text-sm text-ink-secondary">
-            Pengaturan cetak browser 58mm (32 kolom) dan cetak uji kalibrasi
-            struk.
-          </p>
-        </header>
+      <div className="flex h-full flex-col md:block md:h-auto">
+        <MobileTopBar
+          title="Printer 58mm"
+          backHref="/pengaturan"
+          backLabel="Kembali ke Pengaturan"
+        />
 
-        {/* Active Mode Card */}
-        <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border-2 border-primary bg-surface p-5">
-          <div className="flex min-w-0 flex-1 items-start gap-4">
-            <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-active-pill text-primary">
-              <Printer className="size-6" aria-hidden="true" />
-            </span>
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
-                <h3 className="text-base font-bold text-ink-primary">
-                  Cetak Browser (Thermal 58mm)
-                </h3>
-                <Badge variant="success">Aktif</Badge>
+        <section className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 py-4 md:max-w-5xl md:gap-5 md:overflow-visible md:p-0">
+          <header className="hidden md:block">
+            <h2 className="text-2xl font-bold tracking-tight text-ink-primary">
+              Printer 58mm
+            </h2>
+            <p className="mt-1 text-sm text-ink-secondary">
+              Pengaturan cetak browser 58mm (32 kolom) dan cetak uji kalibrasi
+              struk.
+            </p>
+          </header>
+
+          {/* Active Mode Card */}
+          <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border-2 border-primary bg-surface p-4 md:p-5">
+            <div className="flex min-w-0 flex-1 items-start gap-3.5 md:gap-4">
+              <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-active-pill text-primary">
+                <Printer className="size-6" aria-hidden="true" />
+              </span>
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h3 className="text-base font-bold text-ink-primary">
+                    Cetak Browser (Thermal 58mm)
+                  </h3>
+                  <Badge variant="success">Aktif</Badge>
+                </div>
+                <p className="mt-1 text-sm leading-relaxed text-ink-secondary">
+                  Format kertas 58mm • 32 kolom • Kompatibel di semua browser
+                  termasuk iPadOS Safari &amp; Android Chrome.
+                </p>
               </div>
-              <p className="mt-1 text-sm leading-relaxed text-ink-secondary">
-                Format kertas 58mm • 32 kolom • Kompatibel di semua browser
-                termasuk iPadOS Safari &amp; Android Chrome.
-              </p>
             </div>
+
+            <Button
+              variant="primary"
+              onClick={handleTestPrint}
+              className="hidden shrink-0 rounded-full px-6 md:inline-flex"
+            >
+              <Printer className="size-4" aria-hidden="true" />
+              Cetak Uji
+            </Button>
           </div>
 
+          {/* Setup Guide + Live Calibration Preview */}
+          <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-[minmax(0,1fr)_320px]">
+            <div className="flex flex-col gap-4">
+              <div className="rounded-2xl border border-border-subtle bg-surface p-5">
+                <h3 className="text-sm font-bold text-ink-primary">
+                  Panduan Dialog Cetak Browser
+                </h3>
+                <p className="mt-1 text-xs text-ink-secondary">
+                  Saat dialog cetak terbuka pada Chrome, Edge, atau Safari,
+                  pastikan pengaturan berikut agar lebar 32 kolom tercetak pas:
+                </p>
+
+                <ul className="mt-4 flex flex-col gap-2.5 text-sm text-ink-primary">
+                  <li className="flex items-start gap-2.5">
+                    <CheckCircle2
+                      className="mt-0.5 size-4 shrink-0 text-success"
+                      aria-hidden="true"
+                    />
+                    <span>
+                      <strong>Ukuran kertas:</strong> pilih <code>58mm</code> /{" "}
+                      <code>Roll 58</code> (sesuai driver printer thermal).
+                    </span>
+                  </li>
+                  <li className="flex items-start gap-2.5">
+                    <CheckCircle2
+                      className="mt-0.5 size-4 shrink-0 text-success"
+                      aria-hidden="true"
+                    />
+                    <span>
+                      <strong>Margin:</strong> atur ke{" "}
+                      <strong>Tidak ada / None</strong>.
+                    </span>
+                  </li>
+                  <li className="flex items-start gap-2.5">
+                    <CheckCircle2
+                      className="mt-0.5 size-4 shrink-0 text-success"
+                      aria-hidden="true"
+                    />
+                    <span>
+                      <strong>Header &amp; footer:</strong> nonaktifkan agar URL
+                      dan tanggal browser tidak ikut tercetak.
+                    </span>
+                  </li>
+                  <li className="flex items-start gap-2.5">
+                    <CheckCircle2
+                      className="mt-0.5 size-4 shrink-0 text-success"
+                      aria-hidden="true"
+                    />
+                    <span>
+                      <strong>Skala:</strong> gunakan <strong>100%</strong>{" "}
+                      (default) agar garis penggaris 32 karakter tidak
+                      terpotong.
+                    </span>
+                  </li>
+                </ul>
+              </div>
+
+              {/* Phase 2 Roadmap Notice */}
+              <div className="flex items-start gap-3.5 rounded-2xl border border-border-subtle bg-surface-subtle p-5">
+                <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-surface-tonal text-ink-secondary">
+                  <Bluetooth className="size-5" aria-hidden="true" />
+                </span>
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h3 className="text-sm font-semibold text-ink-primary">
+                      Web Bluetooth &amp; WebUSB ESC/POS
+                    </h3>
+                    <Badge variant="neutral">Phase 2 • Segera Hadir</Badge>
+                  </div>
+                  <p className="mt-1 text-xs leading-relaxed text-ink-secondary">
+                    Koneksi langsung ke printer thermal 58mm tanpa dialog cetak
+                    browser (khusus Chromium melalui HTTPS) dijadwalkan pada
+                    Milestone 8. Cetak browser 58mm tetap tersedia sebagai opsi
+                    utama yang universal.
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            {/* 58mm Test Strip Preview */}
+            <div className="rounded-2xl border border-border-subtle bg-surface p-5">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-[11px] font-bold tracking-wider text-ink-secondary uppercase">
+                  Pratinjau Struk Uji 58mm
+                </p>
+                <Info className="size-4 text-ink-muted" aria-hidden="true" />
+              </div>
+              <div className="mt-3 flex justify-center rounded-xl bg-slate-100 px-3 py-5">
+                <div
+                  aria-label="Pratinjau struk uji thermal 58mm"
+                  className="w-[248px] rounded-sm border border-border-subtle bg-white px-4 py-4 font-mono text-[10.5px] leading-[1.45] text-[#111827] shadow-xs"
+                >
+                  {renderLines(previewReceipt.lines, "preview")}
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <MobileActionBar>
           <Button
             variant="primary"
+            size="lg"
             onClick={handleTestPrint}
-            className="shrink-0 rounded-full px-6"
+            className="w-full rounded-full"
           >
             <Printer className="size-4" aria-hidden="true" />
             Cetak Uji
           </Button>
-        </div>
-
-        {/* Setup Guide + Live Calibration Preview */}
-        <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-[minmax(0,1fr)_320px]">
-          <div className="flex flex-col gap-4">
-            <div className="rounded-2xl border border-border-subtle bg-surface p-5">
-              <h3 className="text-sm font-bold text-ink-primary">
-                Panduan Dialog Cetak Browser
-              </h3>
-              <p className="mt-1 text-xs text-ink-secondary">
-                Saat dialog cetak terbuka pada Chrome, Edge, atau Safari,
-                pastikan pengaturan berikut agar lebar 32 kolom tercetak pas:
-              </p>
-
-              <ul className="mt-4 flex flex-col gap-2.5 text-sm text-ink-primary">
-                <li className="flex items-start gap-2.5">
-                  <CheckCircle2
-                    className="mt-0.5 size-4 shrink-0 text-success"
-                    aria-hidden="true"
-                  />
-                  <span>
-                    <strong>Ukuran kertas:</strong> pilih <code>58mm</code> /{" "}
-                    <code>Roll 58</code> (sesuai driver printer thermal).
-                  </span>
-                </li>
-                <li className="flex items-start gap-2.5">
-                  <CheckCircle2
-                    className="mt-0.5 size-4 shrink-0 text-success"
-                    aria-hidden="true"
-                  />
-                  <span>
-                    <strong>Margin:</strong> atur ke{" "}
-                    <strong>Tidak ada / None</strong>.
-                  </span>
-                </li>
-                <li className="flex items-start gap-2.5">
-                  <CheckCircle2
-                    className="mt-0.5 size-4 shrink-0 text-success"
-                    aria-hidden="true"
-                  />
-                  <span>
-                    <strong>Header &amp; footer:</strong> nonaktifkan agar URL
-                    dan tanggal browser tidak ikut tercetak.
-                  </span>
-                </li>
-                <li className="flex items-start gap-2.5">
-                  <CheckCircle2
-                    className="mt-0.5 size-4 shrink-0 text-success"
-                    aria-hidden="true"
-                  />
-                  <span>
-                    <strong>Skala:</strong> gunakan <strong>100%</strong>{" "}
-                    (default) agar garis penggaris 32 karakter tidak terpotong.
-                  </span>
-                </li>
-              </ul>
-            </div>
-
-            {/* Phase 2 Roadmap Notice */}
-            <div className="flex items-start gap-3.5 rounded-2xl border border-border-subtle bg-surface-subtle p-5">
-              <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-surface-tonal text-ink-secondary">
-                <Bluetooth className="size-5" aria-hidden="true" />
-              </span>
-              <div className="min-w-0">
-                <div className="flex flex-wrap items-center gap-2">
-                  <h3 className="text-sm font-semibold text-ink-primary">
-                    Web Bluetooth &amp; WebUSB ESC/POS
-                  </h3>
-                  <Badge variant="neutral">Phase 2 • Segera Hadir</Badge>
-                </div>
-                <p className="mt-1 text-xs leading-relaxed text-ink-secondary">
-                  Koneksi langsung ke printer thermal 58mm tanpa dialog cetak
-                  browser (khusus Chromium melalui HTTPS) dijadwalkan pada
-                  Milestone 8. Cetak browser 58mm tetap tersedia sebagai opsi
-                  utama yang universal.
-                </p>
-              </div>
-            </div>
-          </div>
-
-          {/* 58mm Test Strip Preview */}
-          <div className="rounded-2xl border border-border-subtle bg-surface p-5">
-            <div className="flex items-center justify-between gap-2">
-              <p className="text-[11px] font-bold tracking-wider text-ink-secondary uppercase">
-                Pratinjau Struk Uji 58mm
-              </p>
-              <Info className="size-4 text-ink-muted" aria-hidden="true" />
-            </div>
-            <div className="mt-3 flex justify-center rounded-xl bg-slate-100 px-3 py-5">
-              <div
-                aria-label="Pratinjau struk uji thermal 58mm"
-                className="w-[248px] rounded-sm border border-border-subtle bg-white px-4 py-4 font-mono text-[10.5px] leading-[1.45] text-[#111827] shadow-xs"
-              >
-                {renderLines(previewReceipt.lines, "preview")}
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
+        </MobileActionBar>
+      </div>
 
       {typeof document !== "undefined"
         ? createPortal(

@@ -31,7 +31,7 @@ export function ProductCard({
   return (
     <article
       className={cn(
-        "flex flex-col overflow-hidden rounded-2xl border bg-surface p-3 transition-colors",
+        "flex flex-col overflow-hidden rounded-2xl border bg-surface p-2.5 transition-colors md:p-3",
         isSelected
           ? "border-2 border-primary shadow-xs"
           : "border-border-subtle hover:border-border-strong",
@@ -44,7 +44,7 @@ export function ProductCard({
       >
         <div
           className={cn(
-            "relative flex h-24 w-full items-center justify-center overflow-hidden rounded-xl",
+            "relative flex aspect-[4/3] w-full items-center justify-center overflow-hidden rounded-xl md:aspect-auto md:h-24",
             tone.bgClass,
           )}
         >
@@ -81,25 +81,27 @@ export function ProductCard({
           </div>
         </div>
 
-        <h3 className="mt-3 line-clamp-2 min-h-[2.5rem] text-[15px]/tight font-semibold text-ink-primary">
+        <h3 className="mt-2.5 line-clamp-2 min-h-[2.25rem] text-sm/tight font-semibold text-ink-primary md:mt-3 md:min-h-[2.5rem] md:text-[15px]/tight">
           {item.name}
         </h3>
       </button>
 
-      <div className="mt-2 flex items-center justify-between gap-2">
-        <span className="text-[15px] font-bold text-primary tabular-nums">
+      <div className="mt-2 flex items-center justify-between gap-1 md:gap-2">
+        <span className="truncate text-[13px] font-bold text-primary tabular-nums md:text-[15px]">
           {formatIdr(item.priceIdr)}
         </span>
 
         {isSelected ? (
-          <div className="flex shrink-0 items-center gap-1.5">
+          <div className="flex shrink-0 items-center gap-1 md:gap-1.5">
             <button
               type="button"
               onClick={() => onDecrement(item)}
               aria-label={`Kurangi ${item.name}`}
-              className="inline-flex size-11 cursor-pointer items-center justify-center rounded-xl border border-border-subtle bg-surface-subtle text-ink-primary transition-colors hover:bg-surface-tonal focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+              className="group -m-1.5 inline-flex size-11 cursor-pointer items-center justify-center rounded-xl focus-visible:outline-none md:m-0"
             >
-              <Minus className="size-4" aria-hidden="true" />
+              <span className="inline-flex size-8 items-center justify-center rounded-lg border border-border-subtle bg-surface-subtle text-ink-primary transition-colors group-hover:bg-surface-tonal group-focus-visible:outline-2 group-focus-visible:outline-offset-2 group-focus-visible:outline-primary md:size-11 md:rounded-xl">
+                <Minus className="size-4" aria-hidden="true" />
+              </span>
             </button>
             <button
               type="button"
@@ -109,9 +111,11 @@ export function ProductCard({
                   ? `Pilih varian ${item.name}`
                   : `Tambah ${item.name}`
               }
-              className="inline-flex size-11 cursor-pointer items-center justify-center rounded-xl bg-active-pill text-on-primary-container transition-colors hover:bg-primary-container focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+              className="group -m-1.5 inline-flex size-11 cursor-pointer items-center justify-center rounded-xl focus-visible:outline-none md:m-0"
             >
-              <Plus className="size-4" aria-hidden="true" />
+              <span className="inline-flex size-8 items-center justify-center rounded-lg bg-active-pill text-on-primary-container transition-colors group-hover:bg-primary-container group-focus-visible:outline-2 group-focus-visible:outline-offset-2 group-focus-visible:outline-primary md:size-11 md:rounded-xl">
+                <Plus className="size-4" aria-hidden="true" />
+              </span>
             </button>
           </div>
         ) : (
@@ -121,9 +125,11 @@ export function ProductCard({
             aria-label={
               hasVariants ? `Pilih varian ${item.name}` : `Tambah ${item.name}`
             }
-            className="inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-xl bg-active-pill text-on-primary-container transition-colors hover:bg-primary-container focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+            className="group -m-1.5 inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-xl focus-visible:outline-none md:m-0"
           >
-            <Plus className="size-5" aria-hidden="true" />
+            <span className="inline-flex size-8 items-center justify-center rounded-lg bg-active-pill text-on-primary-container transition-colors group-hover:bg-primary-container group-focus-visible:outline-2 group-focus-visible:outline-offset-2 group-focus-visible:outline-primary md:size-11 md:rounded-xl">
+              <Plus className="size-4 md:size-5" aria-hidden="true" />
+            </span>
           </button>
         )}
       </div>

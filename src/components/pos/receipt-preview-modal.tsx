@@ -108,13 +108,15 @@ export function ReceiptPreviewModal({
         open={open}
         onClose={onClose}
         headerContent={headerContent}
-        className="max-w-[416px] [&>div:nth-child(2)]:p-0 [&>div:nth-child(3)]:flex-col [&>div:nth-child(3)]:items-stretch [&>div:nth-child(3)]:gap-2.5"
+        className="max-w-[416px]"
+        bodyClassName="p-0"
+        footerClassName="flex-col items-stretch gap-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:pb-3"
         footer={
           <>
             <Button
               variant="outlined"
               disabled
-              className="w-full justify-center text-ink-muted"
+              className="hidden w-full justify-center text-ink-muted md:inline-flex"
             >
               <MessageCircle className="size-4 shrink-0" aria-hidden="true" />
               <span>Bagikan via WhatsApp (Segera Hadir)</span>

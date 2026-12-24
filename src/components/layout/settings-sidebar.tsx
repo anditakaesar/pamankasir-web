@@ -41,7 +41,7 @@ export function SettingsSidebar({ storeName }: { storeName: string }) {
       {/* Tablet Portrait (< lg): horizontal scrollable tab strip */}
       <nav
         aria-label="Menu pengaturan"
-        className="flex shrink-0 flex-col gap-2 border-b border-border-subtle bg-surface px-4 py-3 lg:hidden"
+        className="hidden shrink-0 flex-col gap-2 border-b border-border-subtle bg-surface px-4 py-3 md:flex lg:hidden"
       >
         <div className="flex items-baseline justify-between gap-2">
           <h1 className="text-base font-bold text-ink-primary">Pengaturan</h1>

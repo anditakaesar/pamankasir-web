@@ -1,11 +1,12 @@
 "use client";
 
-import { ArrowRight, ShoppingBag } from "lucide-react";
+import { ArrowRight, ShoppingBag, Trash2 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useCart } from "@/components/pos/cart-provider";
 import { CatalogEmptyState } from "@/components/pos/catalog-empty-state";
 import { CatalogHeader } from "@/components/pos/catalog-header";
 import { CatalogToolbar } from "@/components/pos/catalog-toolbar";
+import { MobileCartSheet } from "@/components/pos/mobile-cart-sheet";
 import { OrderTicketPanel } from "@/components/pos/order-ticket-panel";
 import { ProductCard } from "@/components/pos/product-card";
 import { VariantPickerModal } from "@/components/pos/variant-picker-modal";
@@ -13,7 +14,8 @@ import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
 import { SlideOverDrawer } from "@/components/ui/slide-over-drawer";
 import { useToast } from "@/components/ui/toast";
-import { formatIdr } from "@/lib/format";
+import { cn, formatIdr } from "@/lib/format";
+import { useIsMobile } from "@/lib/hooks/use-media-query";
 import type {
   CartLine,
   PosMenuItem,
@@ -45,12 +47,19 @@ export function PosRegisterWorkspace({ data }: PosRegisterWorkspaceProps) {
     clearCart,
   } = useCart();
   const { showToast } = useToast();
+  const isMobile = useIsMobile();
 
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategoryId, setSelectedCategoryId] = useState("ALL");
   const [pickerTarget, setPickerTarget] = useState<PickerTarget | null>(null);
   const [clearModalOpen, setClearModalOpen] = useState(false);
+  const [cartSheetOpen, setCartSheetOpen] = useState(false);
   const [mobileTicketOpen, setMobileTicketOpen] = useState(false);
+
+  const cartSummaryText = useMemo(
+    () => state.items.map((line) => `${line.qty}× ${line.name}`).join(", "),
+    [state.items],
+  );
 
   const menuItemMap = useMemo(
     () => new Map(data.menuItems.map((item) => [item.id, item])),
@@ -131,6 +140,9 @@ export function PosRegisterWorkspace({ data }: PosRegisterWorkspaceProps) {
     decrementLine(line.lineKey);
     if (line.qty === 1) {
       showToast(`${line.name} dihapus dari pesanan.`, "info");
+      if (state.items.length === 1) {
+        setCartSheetOpen(false);
+      }
     }
   };
 
@@ -148,16 +160,22 @@ export function PosRegisterWorkspace({ data }: PosRegisterWorkspaceProps) {
   const handleConfirmClearCart = () => {
     clearCart();
     setClearModalOpen(false);
+    setCartSheetOpen(false);
     setMobileTicketOpen(false);
     showToast("Pesanan dikosongkan.", "info");
+  };
+
+  const handleProceedToDetail = () => {
+    setCartSheetOpen(false);
+    setMobileTicketOpen(true);
   };
 
   return (
     <div className="flex h-full min-h-0 bg-canvas">
       {/* Center Catalog Pane */}
       <section className="flex min-h-0 min-w-0 flex-1 flex-col">
-        <div className="flex shrink-0 flex-col gap-4 px-5 pt-5 pb-3">
-          <CatalogHeader storeName={data.store.name} />
+        <div className="flex shrink-0 flex-col gap-3 px-4 pt-4 pb-3 md:gap-4 md:px-5 md:pt-5">
+          <CatalogHeader storeName={data.store.name} totalQty={totalQty} />
           <CatalogToolbar
             searchQuery={searchQuery}
             onSearchChange={setSearchQuery}
@@ -168,7 +186,7 @@ export function PosRegisterWorkspace({ data }: PosRegisterWorkspaceProps) {
           />
         </div>
 
-        <div className="min-h-0 flex-1 overflow-y-auto px-5 pt-1 pb-24 lg:pb-6">
+        <div className="min-h-0 flex-1 overflow-y-auto px-4 pt-1 pb-4 md:px-5 md:pb-6">
           {data.menuItems.length === 0 ? (
             <CatalogEmptyState mode="empty-catalog" />
           ) : filteredItems.length === 0 ? (
@@ -180,7 +198,7 @@ export function PosRegisterWorkspace({ data }: PosRegisterWorkspaceProps) {
               }}
             />
           ) : (
-            <div className="grid grid-cols-2 gap-3.5 lg:grid-cols-3">
+            <div className="grid grid-cols-2 gap-3 md:gap-3.5 lg:grid-cols-3">
               {filteredItems.map((item) => (
                 <ProductCard
                   key={item.id}
@@ -193,6 +211,60 @@ export function PosRegisterWorkspace({ data }: PosRegisterWorkspaceProps) {
               ))}
             </div>
           )}
+        </div>
+
+        {/* In-flow Bottom Cart Bar (<lg) */}
+        <div
+          className={cn(
+            "shrink-0 border-t border-border-subtle bg-surface px-4 py-3 shadow-[0_-4px_12px_rgba(15,23,42,0.06)] lg:hidden",
+            totalQty === 0 && "hidden md:block",
+          )}
+        >
+          {/* Mobile (<md) Cart Bar */}
+          <div className="flex flex-col gap-1.5 md:hidden">
+            <div className="flex items-center justify-between gap-2">
+              <p className="min-w-0 truncate text-xs font-medium text-ink-secondary">
+                {cartSummaryText}
+              </p>
+              <button
+                type="button"
+                onClick={() => setClearModalOpen(true)}
+                className="-my-2 -mr-2 inline-flex min-h-11 shrink-0 cursor-pointer items-center rounded-lg px-2.5 text-xs font-semibold text-danger transition-colors hover:bg-danger-bg focus-visible:outline-2 focus-visible:outline-danger"
+              >
+                Hapus
+              </button>
+            </div>
+            <button
+              type="button"
+              onClick={() => setCartSheetOpen(true)}
+              className="flex min-h-12 w-full cursor-pointer items-center justify-between gap-3 rounded-xl bg-primary px-4 text-white transition-colors hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+            >
+              <span className="inline-flex items-center gap-2 text-sm font-semibold">
+                <ShoppingBag className="size-4 shrink-0" aria-hidden="true" />
+                <span className="tabular-nums">Keranjang ({totalQty})</span>
+              </span>
+              <span className="inline-flex items-center gap-1.5 text-sm font-bold tabular-nums">
+                {formatIdr(breakdown.grandTotalIdr)}
+                <ArrowRight className="size-4 shrink-0" aria-hidden="true" />
+              </span>
+            </button>
+          </div>
+
+          {/* Tablet Portrait (md–lg) Cart Bar */}
+          <button
+            type="button"
+            onClick={() => setMobileTicketOpen(true)}
+            className="hidden min-h-12 w-full cursor-pointer items-center justify-between gap-3 rounded-xl bg-primary px-4 text-white transition-colors hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary md:flex"
+          >
+            <span className="inline-flex items-center gap-2 text-sm font-semibold">
+              <ShoppingBag className="size-4 shrink-0" aria-hidden="true" />
+              <span className="tabular-nums">Detail Pesanan ({totalQty})</span>
+            </span>
+            <span className="inline-flex items-center gap-1.5 text-sm font-bold tabular-nums">
+              {formatIdr(breakdown.grandTotalIdr)}
+              <ArrowRight className="size-4 shrink-0" aria-hidden="true" />
+            </span>
+          </button>
         </div>
       </section>
 
@@ -208,35 +280,43 @@ export function PosRegisterWorkspace({ data }: PosRegisterWorkspaceProps) {
         />
       </aside>
 
-      {/* Floating Bottom Cart Bar (<lg Tablet Portrait Fallback) */}
-      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-border-subtle bg-surface/95 px-4 py-3 pl-[104px] shadow-lg backdrop-blur-xs lg:hidden">
-        <button
-          type="button"
-          onClick={() => setMobileTicketOpen(true)}
-          className="flex min-h-12 w-full cursor-pointer items-center justify-between gap-3 rounded-xl bg-primary px-4 text-white transition-colors hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-        >
-          <span className="inline-flex items-center gap-2 text-sm font-semibold">
-            <ShoppingBag className="size-4 shrink-0" aria-hidden="true" />
-            <span className="tabular-nums">Detail Pesanan ({totalQty})</span>
-          </span>
-          <span className="inline-flex items-center gap-1.5 text-sm font-bold tabular-nums">
-            {formatIdr(breakdown.grandTotalIdr)}
-            <ArrowRight className="size-4 shrink-0" aria-hidden="true" />
-          </span>
-        </button>
-      </div>
+      {/* Mobile Cart Sheet (M04) */}
+      <MobileCartSheet
+        open={isMobile && cartSheetOpen}
+        onClose={() => setCartSheetOpen(false)}
+        onEditLine={handleEditTicketLine}
+        onDecrementLine={handleDecrementTicketLine}
+        onRequestClearCart={() => setClearModalOpen(true)}
+        onProceedToDetail={handleProceedToDetail}
+      />
 
-      {/* Slide-Over Order Ticket Drawer (<lg) */}
+      {/* Slide-Over / Full-Screen Order Ticket Drawer (M05 on <md, Right Drawer on md–lg) */}
       <SlideOverDrawer
         open={mobileTicketOpen}
         onClose={() => setMobileTicketOpen(false)}
-        title="Pesanan"
-        description={`${totalQty} item dipilih`}
+        title={isMobile ? "Detail Pesanan" : "Pesanan"}
+        description={isMobile ? undefined : `${totalQty} item dipilih`}
+        mobileVariant="fullscreen"
+        headerActions={
+          isMobile ? (
+            <button
+              type="button"
+              disabled={totalQty === 0}
+              onClick={() => setClearModalOpen(true)}
+              aria-label="Kosongkan pesanan"
+              className="inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-xl text-danger transition-colors hover:bg-danger-bg focus-visible:outline-2 focus-visible:outline-danger disabled:pointer-events-none disabled:opacity-40"
+            >
+              <Trash2 className="size-5" aria-hidden="true" />
+            </button>
+          ) : undefined
+        }
         width="md"
-        className="[&>div:nth-child(2)]:overflow-hidden [&>div:nth-child(2)]:p-0"
+        bodyClassName="overflow-hidden p-0"
       >
         <OrderTicketPanel
           hideHeaderTitle
+          layout={isMobile ? "mobile-screen" : "panel"}
+          onAddMore={() => setMobileTicketOpen(false)}
           onEditLine={handleEditTicketLine}
           onDecrementLine={handleDecrementTicketLine}
           onRequestClearCart={() => setClearModalOpen(true)}
@@ -260,6 +340,7 @@ export function PosRegisterWorkspace({ data }: PosRegisterWorkspaceProps) {
       <Modal
         open={clearModalOpen}
         onClose={() => setClearModalOpen(false)}
+        mobileSheet
         title="Kosongkan pesanan?"
         description="Semua item, diskon, dan catatan pada tiket aktif akan dihapus."
         footer={

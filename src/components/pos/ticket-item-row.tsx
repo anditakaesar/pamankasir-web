@@ -28,7 +28,7 @@ export function TicketItemRow({
   metaParts.push(formatIdr(line.unitPriceIdr));
 
   return (
-    <div className="flex items-center gap-2.5 rounded-2xl border border-border-subtle bg-surface p-2.5 transition-colors hover:border-border-strong">
+    <div className="flex items-center gap-2.5 rounded-2xl border border-border-subtle bg-surface p-3 transition-colors hover:border-border-strong md:p-2.5">
       <button
         type="button"
         onClick={() => onEdit(line)}

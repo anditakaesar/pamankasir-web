@@ -1,16 +1,24 @@
 "use client";
 
-import { Calendar, Loader2, ReceiptText } from "lucide-react";
+import {
+  Calendar,
+  Check,
+  ChevronRight,
+  Loader2,
+  ReceiptText,
+} from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { OrderDetailPane } from "@/components/orders/order-detail-pane";
 import { ReceiptPreviewModal } from "@/components/pos/receipt-preview-modal";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
+import { Modal } from "@/components/ui/modal";
 import { SearchInput } from "@/components/ui/search-input";
 import { SlideOverDrawer } from "@/components/ui/slide-over-drawer";
 import { useToast } from "@/components/ui/toast";
-import { cn, formatIdr } from "@/lib/format";
+import { cn, formatIdr, formatIdrCompact } from "@/lib/format";
+import { useIsMobile } from "@/lib/hooks/use-media-query";
 import {
   getOrderTypeLabel,
   getPaymentMethodLabel,
@@ -62,8 +70,10 @@ export function OrdersHistoryWorkspace({
   initialData,
 }: OrdersHistoryWorkspaceProps) {
   const { showToast } = useToast();
+  const isMobile = useIsMobile();
 
   const [datePreset, setDatePreset] = useState<OrderDatePreset>("today");
+  const [dateSheetOpen, setDateSheetOpen] = useState(false);
   const [searchInput, setSearchInput] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [orderTypeFilter, setOrderTypeFilter] = useState<"ALL" | PosOrderType>(
@@ -196,6 +206,9 @@ export function OrdersHistoryWorkspace({
     [orders, selectedOrderId],
   );
 
+  const currentPresetLabel =
+    DATE_PRESETS.find((p) => p.value === datePreset)?.label ?? "Hari Ini";
+
   const hasActiveFilters =
     searchInput.trim() !== "" ||
     orderTypeFilter !== "ALL" ||
@@ -266,17 +279,39 @@ export function OrdersHistoryWorkspace({
     <div className="flex h-full min-h-0 bg-canvas">
       {/* Left Master Pane */}
       <section className="flex min-h-0 min-w-0 flex-1 flex-col">
-        <div className="flex shrink-0 flex-col gap-4 border-b border-border-subtle bg-canvas px-5 pt-5 pb-4">
+        <div className="flex shrink-0 flex-col gap-3 border-b border-border-subtle bg-canvas px-4 pt-4 pb-3.5 md:gap-4 md:px-5 md:pt-5 md:pb-4">
           {/* Header Row */}
-          <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center justify-between gap-3 md:flex-wrap">
             <div className="min-w-0">
-              <h1 className="text-2xl font-bold text-ink-primary">Pesanan</h1>
-              <p className="mt-0.5 text-sm text-ink-secondary tabular-nums">
-                {kpi.completedCount} transaksi selesai • {store.name}
+              <h1 className="text-xl font-bold text-ink-primary md:text-2xl">
+                Pesanan
+              </h1>
+              <p className="mt-0.5 truncate text-xs text-ink-secondary tabular-nums md:text-sm">
+                <span className="md:hidden">
+                  {kpi.completedCount} transaksi selesai • {currentPresetLabel}
+                </span>
+                <span className="hidden md:inline">
+                  {kpi.completedCount} transaksi selesai • {store.name}
+                </span>
               </p>
             </div>
 
-            <label className="relative inline-flex min-h-11 items-center gap-2 rounded-xl border border-border-subtle bg-surface px-3 text-sm font-medium text-ink-primary transition-colors focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20 hover:border-border-strong">
+            {/* Mobile Date Preset Trigger Pill */}
+            <button
+              type="button"
+              onClick={() => setDateSheetOpen(true)}
+              aria-label="Pilih rentang tanggal pesanan"
+              className="inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border border-border-subtle bg-surface px-3.5 text-xs font-semibold text-ink-primary transition-colors hover:border-border-strong focus-visible:outline-2 focus-visible:outline-primary md:hidden"
+            >
+              <Calendar
+                className="size-4 shrink-0 text-primary"
+                aria-hidden="true"
+              />
+              <span>{currentPresetLabel}</span>
+            </button>
+
+            {/* Desktop/Tablet Date Preset Select */}
+            <label className="relative hidden min-h-11 items-center gap-2 rounded-xl border border-border-subtle bg-surface px-3 text-sm font-medium text-ink-primary transition-colors focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/20 hover:border-border-strong md:inline-flex">
               <Calendar
                 className="size-4 shrink-0 text-ink-muted"
                 aria-hidden="true"
@@ -299,29 +334,39 @@ export function OrdersHistoryWorkspace({
           </div>
 
           {/* 3-Card Daily KPI Strip */}
-          <div className="grid grid-cols-3 gap-3">
-            <div className="rounded-2xl border border-border-subtle bg-surface px-4 py-3.5">
-              <p className="text-xs font-medium text-ink-secondary">
+          <div className="grid grid-cols-3 gap-2.5 md:gap-3">
+            <div className="rounded-2xl border border-border-subtle bg-surface p-3 md:px-4 md:py-3.5">
+              <p className="truncate text-[11px] font-medium text-ink-secondary md:text-xs">
                 Total Penjualan
               </p>
-              <p className="mt-1 truncate text-lg font-bold text-primary tabular-nums xl:text-xl">
-                {formatIdr(kpi.totalSalesIdr)}
+              <p className="mt-1 truncate text-base font-bold text-primary tabular-nums md:text-lg xl:text-xl">
+                <span className="md:hidden">
+                  {formatIdrCompact(kpi.totalSalesIdr)}
+                </span>
+                <span className="hidden md:inline">
+                  {formatIdr(kpi.totalSalesIdr)}
+                </span>
               </p>
             </div>
-            <div className="rounded-2xl border border-border-subtle bg-surface px-4 py-3.5">
-              <p className="text-xs font-medium text-ink-secondary">
+            <div className="rounded-2xl border border-border-subtle bg-surface p-3 md:px-4 md:py-3.5">
+              <p className="truncate text-[11px] font-medium text-ink-secondary md:text-xs">
                 Transaksi Selesai
               </p>
-              <p className="mt-1 truncate text-lg font-bold text-ink-primary tabular-nums xl:text-xl">
+              <p className="mt-1 truncate text-base font-bold text-ink-primary tabular-nums md:text-lg xl:text-xl">
                 {kpi.completedCount}
               </p>
             </div>
-            <div className="rounded-2xl border border-border-subtle bg-surface px-4 py-3.5">
-              <p className="text-xs font-medium text-ink-secondary">
+            <div className="rounded-2xl border border-border-subtle bg-surface p-3 md:px-4 md:py-3.5">
+              <p className="truncate text-[11px] font-medium text-ink-secondary md:text-xs">
                 Rata-rata Order
               </p>
-              <p className="mt-1 truncate text-lg font-bold text-ink-primary tabular-nums xl:text-xl">
-                {formatIdr(kpi.averageOrderIdr)}
+              <p className="mt-1 truncate text-base font-bold text-ink-primary tabular-nums md:text-lg xl:text-xl">
+                <span className="md:hidden">
+                  {formatIdrCompact(kpi.averageOrderIdr)}
+                </span>
+                <span className="hidden md:inline">
+                  {formatIdr(kpi.averageOrderIdr)}
+                </span>
               </p>
             </div>
           </div>
@@ -334,8 +379,68 @@ export function OrdersHistoryWorkspace({
             aria-label="Cari pesanan"
           />
 
-          {/* Two Combinable Filter Groups */}
-          <div className="flex flex-col gap-2">
+          {/* Mobile Single Combinable Filter Chip Row (M08) */}
+          <div
+            className="-mx-4 scrollbar-none flex flex-nowrap items-center gap-1.5 overflow-x-auto px-4 pb-0.5 md:hidden"
+            role="group"
+            aria-label="Filter pesanan"
+          >
+            <Chip
+              selected={
+                orderTypeFilter === "ALL" && paymentMethodFilter === "ALL"
+              }
+              showCheck={false}
+              onClick={() => {
+                setOrderTypeFilter("ALL");
+                setPaymentMethodFilter("ALL");
+              }}
+              className="shrink-0 px-3 text-xs font-semibold"
+            >
+              Semua
+            </Chip>
+
+            {ORDER_TYPE_FILTERS.filter((o) => o.value !== "ALL").map((opt) => (
+              <Chip
+                key={opt.value}
+                selected={orderTypeFilter === opt.value}
+                showCheck={false}
+                onClick={() =>
+                  setOrderTypeFilter((prev) =>
+                    prev === opt.value ? "ALL" : opt.value,
+                  )
+                }
+                className="shrink-0 px-3 text-xs font-semibold"
+              >
+                {opt.label}
+              </Chip>
+            ))}
+
+            <span
+              className="mx-0.5 h-5 w-px shrink-0 bg-border-strong"
+              aria-hidden="true"
+            />
+
+            {PAYMENT_METHOD_FILTERS.filter((o) => o.value !== "ALL").map(
+              (opt) => (
+                <Chip
+                  key={opt.value}
+                  selected={paymentMethodFilter === opt.value}
+                  showCheck={false}
+                  onClick={() =>
+                    setPaymentMethodFilter((prev) =>
+                      prev === opt.value ? "ALL" : opt.value,
+                    )
+                  }
+                  className="shrink-0 px-3 text-xs font-semibold"
+                >
+                  {opt.label}
+                </Chip>
+              ),
+            )}
+          </div>
+
+          {/* Desktop/Tablet Two Combinable Filter Groups */}
+          <div className="hidden flex-col gap-2 md:flex">
             <div
               className="flex flex-wrap items-center gap-1.5"
               role="group"
@@ -381,7 +486,7 @@ export function OrdersHistoryWorkspace({
         </div>
 
         {/* Scrollable Master Order List */}
-        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
+        <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3.5 md:px-5 md:py-4">
           {isLoading ? (
             <div className="flex items-center justify-center gap-2 py-12 text-sm text-ink-secondary">
               <Loader2 className="size-4 animate-spin" aria-hidden="true" />
@@ -427,39 +532,82 @@ export function OrdersHistoryWorkspace({
                     aria-pressed={isSelected}
                     onClick={() => handleSelectOrder(order)}
                     className={cn(
-                      "flex w-full cursor-pointer flex-col gap-2 rounded-2xl border p-4 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary",
+                      "flex w-full cursor-pointer flex-col gap-2 rounded-2xl border p-3.5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary md:p-4",
                       isSelected
-                        ? "border-2 border-primary bg-[#f0faf8]"
+                        ? "border-border-subtle bg-surface hover:border-border-strong md:border-2 md:border-primary md:bg-[#f0faf8]"
                         : "border-border-subtle bg-surface hover:border-border-strong hover:bg-surface-subtle",
                     )}
                   >
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="min-w-0">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="text-sm font-bold text-ink-primary tabular-nums">
-                            {order.orderNumber}
-                          </span>
-                          <Badge variant="success" className="tabular-nums">
-                            Lunas • {itemCount} item
-                          </Badge>
-                        </div>
-                        <p className="mt-1 truncate text-sm font-medium text-ink-primary">
-                          {customer}
-                        </p>
+                    {/* Mobile Card Layout (M08) */}
+                    <div className="flex w-full items-center gap-3 md:hidden">
+                      <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary-container text-primary">
+                        <ReceiptText className="size-5" aria-hidden="true" />
                       </div>
-                      <span className="shrink-0 text-base font-bold text-primary tabular-nums">
-                        {formatIdr(order.grandTotalIdr)}
-                      </span>
+
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-2">
+                          <span className="truncate text-sm font-bold text-ink-primary tabular-nums">
+                            {order.orderNumber} • {customer}
+                          </span>
+                        </div>
+                        <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-secondary">
+                          <span className="tabular-nums">
+                            {formatWibTime(order.createdAt)} •{" "}
+                            {getOrderTypeLabel(order.orderType)} •{" "}
+                            {getPaymentMethodLabel(order.paymentMethod)}
+                          </span>
+                        </div>
+                        <div className="mt-1.5 flex items-center gap-2">
+                          <Badge variant="success">
+                            {order.status === "PAID" ? "Lunas" : order.status}
+                          </Badge>
+                          <span className="text-xs text-ink-muted tabular-nums">
+                            {itemCount} item
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="flex shrink-0 items-center gap-1.5">
+                        <span className="text-sm font-bold text-primary tabular-nums">
+                          {formatIdr(order.grandTotalIdr)}
+                        </span>
+                        <ChevronRight
+                          className="size-4 text-ink-muted"
+                          aria-hidden="true"
+                        />
+                      </div>
                     </div>
 
-                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-ink-secondary">
-                      <span className="tabular-nums">
-                        {formatWibTime(order.createdAt)} WIB •{" "}
-                        {getOrderTypeLabel(order.orderType)}
-                      </span>
-                      <Badge variant="neutral">
-                        {getPaymentMethodLabel(order.paymentMethod)}
-                      </Badge>
+                    {/* Desktop/Tablet Card Layout */}
+                    <div className="hidden w-full flex-col gap-2 md:flex">
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="text-sm font-bold text-ink-primary tabular-nums">
+                              {order.orderNumber}
+                            </span>
+                            <Badge variant="success" className="tabular-nums">
+                              Lunas • {itemCount} item
+                            </Badge>
+                          </div>
+                          <p className="mt-1 truncate text-sm font-medium text-ink-primary">
+                            {customer}
+                          </p>
+                        </div>
+                        <span className="shrink-0 text-base font-bold text-primary tabular-nums">
+                          {formatIdr(order.grandTotalIdr)}
+                        </span>
+                      </div>
+
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-ink-secondary">
+                        <span className="tabular-nums">
+                          {formatWibTime(order.createdAt)} WIB •{" "}
+                          {getOrderTypeLabel(order.orderType)}
+                        </span>
+                        <Badge variant="neutral">
+                          {getPaymentMethodLabel(order.paymentMethod)}
+                        </Badge>
+                      </div>
                     </div>
                   </button>
                 );
@@ -503,16 +651,66 @@ export function OrdersHistoryWorkspace({
         />
       </aside>
 
-      {/* Slide-Over Detail Drawer (<lg Tablet Portrait) */}
+      {/* Mobile Date Preset Sheet (M08) */}
+      <Modal
+        open={dateSheetOpen}
+        onClose={() => setDateSheetOpen(false)}
+        mobileSheet
+        title="Pilih Rentang Tanggal"
+        className="md:hidden"
+        bodyClassName="px-4 py-3"
+      >
+        <div className="flex flex-col gap-2">
+          {DATE_PRESETS.map((preset) => {
+            const active = datePreset === preset.value;
+            return (
+              <button
+                key={preset.value}
+                type="button"
+                aria-pressed={active}
+                onClick={() => {
+                  setDatePreset(preset.value);
+                  setDateSheetOpen(false);
+                }}
+                className={cn(
+                  "flex min-h-12 w-full cursor-pointer items-center justify-between rounded-xl border px-4 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-primary",
+                  active
+                    ? "border-primary bg-active-pill text-on-primary-container"
+                    : "border-border-subtle bg-surface text-ink-primary hover:bg-surface-subtle",
+                )}
+              >
+                <span>{preset.label}</span>
+                {active ? (
+                  <Check className="size-4 shrink-0" aria-hidden="true" />
+                ) : null}
+              </button>
+            );
+          })}
+        </div>
+      </Modal>
+
+      {/* Slide-Over / Full-Screen Detail Drawer (M09 on <md, Right Drawer on md–lg) */}
       <SlideOverDrawer
         open={mobileDetailOpen && Boolean(selectedOrder)}
         onClose={() => setMobileDetailOpen(false)}
         title={selectedOrder?.orderNumber ?? "Detail Pesanan"}
+        mobileVariant="fullscreen"
+        headerActions={
+          isMobile && selectedOrder ? (
+            <Badge
+              variant={selectedOrder.status === "PAID" ? "success" : "danger"}
+              className="shrink-0"
+            >
+              {selectedOrder.status === "PAID" ? "Lunas" : selectedOrder.status}
+            </Badge>
+          ) : undefined
+        }
         width="md"
-        className="[&>div:nth-child(2)]:overflow-hidden [&>div:nth-child(2)]:p-0"
+        bodyClassName="overflow-hidden p-0"
       >
         <OrderDetailPane
           hideHeader
+          hideStatusBadge={isMobile}
           order={selectedOrder}
           onReprint={(ord) => setReprintOrder(ord)}
         />

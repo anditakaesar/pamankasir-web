@@ -1,44 +1,11 @@
 "use client";
 
-import {
-  LayoutGrid,
-  LogOut,
-  ReceiptText,
-  Settings,
-  Store,
-  UtensilsCrossed,
-} from "lucide-react";
+import { LogOut, Store } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { NAV_ITEMS, isNavItemActive } from "@/components/layout/nav-items";
 import { logoutAction } from "@/lib/actions/auth-actions";
 import { cn, getStoreInitials } from "@/lib/format";
-
-const NAV_ITEMS = [
-  {
-    href: "/kasir",
-    label: "Kasir",
-    matchPrefix: "/kasir",
-    icon: LayoutGrid,
-  },
-  {
-    href: "/pesanan",
-    label: "Pesanan",
-    matchPrefix: "/pesanan",
-    icon: ReceiptText,
-  },
-  {
-    href: "/menu",
-    label: "Menu",
-    matchPrefix: "/menu",
-    icon: UtensilsCrossed,
-  },
-  {
-    href: "/pengaturan/profil-toko",
-    label: "Pengaturan",
-    matchPrefix: "/pengaturan",
-    icon: Settings,
-  },
-];
 
 export function NavRail({ storeName }: { storeName: string }) {
   const pathname = usePathname();
@@ -47,7 +14,7 @@ export function NavRail({ storeName }: { storeName: string }) {
   return (
     <aside
       aria-label="Navigasi utama"
-      className="flex h-dvh w-[88px] shrink-0 flex-col items-center justify-between border-r border-border-subtle bg-surface px-2 py-4"
+      className="hidden h-dvh w-[88px] shrink-0 flex-col items-center justify-between border-r border-border-subtle bg-surface px-2 py-4 md:flex"
     >
       {/* Top Brand Mark */}
       <Link
@@ -66,14 +33,13 @@ export function NavRail({ storeName }: { storeName: string }) {
 
       {/* Center Nav Items */}
       <nav className="flex w-full flex-col items-center gap-2">
-        {NAV_ITEMS.map(({ href, label, matchPrefix, icon: Icon }) => {
-          const isActive =
-            pathname === matchPrefix || pathname.startsWith(`${matchPrefix}/`);
+        {NAV_ITEMS.map(({ key, railHref, label, matchPrefix, icon: Icon }) => {
+          const isActive = isNavItemActive(pathname, matchPrefix);
 
           return (
             <Link
-              key={href}
-              href={href}
+              key={key}
+              href={railHref}
               aria-current={isActive ? "page" : undefined}
               className="group flex min-h-11 w-full flex-col items-center gap-1 rounded-xl py-1 text-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
             >

@@ -81,23 +81,24 @@ export function VariantsWorkspace({ initialData }: VariantsWorkspaceProps) {
           <Button
             variant="primary"
             onClick={openCreateDrawer}
-            className="rounded-full px-5"
+            className="rounded-full px-4 md:px-5"
           >
             <Plus className="size-4" aria-hidden="true" />
-            Tambah Varian
+            <span className="md:hidden">Tambah</span>
+            <span className="hidden md:inline">Tambah Varian</span>
           </Button>
         }
       />
 
-      <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 md:px-6 md:py-5">
+        <div className="flex flex-col gap-2.5 md:flex-row md:flex-wrap md:items-center md:justify-between md:gap-3">
           <SearchInput
             value={search}
             onChange={setSearch}
             placeholder="Cari grup varian..."
-            className="w-full max-w-xs"
+            className="w-full md:max-w-xs"
           />
-          <p className="text-xs font-medium text-ink-secondary tabular-nums">
+          <p className="hidden text-xs font-medium text-ink-secondary tabular-nums md:block">
             Menampilkan {filteredGroups.length} dari {groups.length} grup varian
           </p>
         </div>
@@ -149,7 +150,7 @@ export function VariantsWorkspace({ initialData }: VariantsWorkspaceProps) {
                 <article
                   key={group.id}
                   className={cn(
-                    "flex items-start justify-between gap-4 rounded-2xl border bg-surface px-5 py-4 transition-colors",
+                    "flex items-start justify-between gap-3 rounded-2xl border bg-surface px-4 py-3.5 transition-colors md:gap-4 md:px-5 md:py-4",
                     isSelected
                       ? "border-2 border-primary"
                       : "border-border-subtle hover:border-border-strong",
@@ -184,7 +185,7 @@ export function VariantsWorkspace({ initialData }: VariantsWorkspaceProps) {
                     type="button"
                     onClick={() => openEditDrawer(group)}
                     aria-label={`Ubah grup varian ${group.name}`}
-                    className="inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-xl bg-surface-subtle text-ink-secondary transition-colors hover:bg-active-pill hover:text-on-primary-container focus-visible:outline-2 focus-visible:outline-primary"
+                    className="inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full bg-surface-subtle text-ink-secondary transition-colors hover:bg-active-pill hover:text-on-primary-container focus-visible:outline-2 focus-visible:outline-primary md:rounded-xl"
                   >
                     <Pencil className="size-4" aria-hidden="true" />
                   </button>

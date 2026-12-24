@@ -96,8 +96,19 @@ export default async function MasukPage({
         </p>
       </aside>
 
+      {/* Mobile Brand Hero (M01) */}
+      <header className="flex h-[186px] flex-col items-center justify-center gap-2 bg-primary px-6 pb-6 text-center text-white md:hidden">
+        <div className="flex size-12 items-center justify-center rounded-2xl bg-white/15">
+          <Store className="size-6 text-white" aria-hidden="true" />
+        </div>
+        <h1 className="text-xl font-bold tracking-tight">Paman Kasir</h1>
+        <p className="text-xs text-white/85">
+          Kasir POS modern untuk UMKM &amp; kedai kopi
+        </p>
+      </header>
+
       {/* Tablet Portrait Brand Banner (16. Masuk Portrait) */}
-      <header className="flex flex-col gap-5 bg-primary px-8 py-8 text-white lg:hidden">
+      <header className="hidden flex-col gap-5 bg-primary px-8 py-8 text-white md:flex lg:hidden">
         <div className="flex items-center gap-3">
           <div className="flex size-11 items-center justify-center rounded-2xl bg-white/15">
             <Store className="size-5 text-white" aria-hidden="true" />
@@ -132,18 +143,19 @@ export default async function MasukPage({
         </div>
       </header>
 
-      {/* Centered Login Card */}
-      <main className="flex flex-1 flex-col items-center justify-center p-6 sm:p-10">
+      {/* Centered / Overlapping Login Card */}
+      <main className="flex flex-1 flex-col items-center justify-start px-4 pb-8 md:justify-center md:p-10">
         <section
           aria-labelledby="masuk-heading"
-          className="flex w-full max-w-[480px] flex-col gap-6 rounded-3xl border border-border-subtle bg-surface p-8 shadow-sm lg:max-w-[448px]"
+          className="-mt-6 flex w-full max-w-[480px] flex-col gap-5 rounded-3xl border border-border-subtle bg-surface p-6 shadow-sm md:mt-0 md:gap-6 md:p-8 lg:max-w-[448px]"
         >
           <div className="flex flex-col gap-1.5">
             <h2
               id="masuk-heading"
-              className="text-2xl font-bold tracking-tight text-ink-primary"
+              className="text-xl font-bold tracking-tight text-ink-primary md:text-2xl"
             >
-              Selamat Datang
+              <span className="md:hidden">Masuk ke Kasir</span>
+              <span className="hidden md:inline">Selamat Datang</span>
             </h2>
             <p className="text-sm text-ink-secondary">
               Masuk untuk membuka kasir toko Anda.
@@ -153,7 +165,11 @@ export default async function MasukPage({
           <LoginForm callbackUrl={callbackUrl} />
         </section>
 
-        <p className="mt-6 text-center text-xs text-ink-muted lg:hidden">
+        <p className="mt-6 text-center text-xs text-ink-muted md:hidden">
+          Paman Kasir v1.6.0 • Mode Web &amp; Mobile
+        </p>
+
+        <p className="mt-6 hidden text-center text-xs text-ink-muted md:block lg:hidden">
           © 2026 Paman Kasir • v1.6.0 • Bahasa Indonesia
         </p>
       </main>

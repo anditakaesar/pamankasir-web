@@ -16,12 +16,14 @@ export interface OrderDetailPaneProps {
   order: OrderDetailDto | null;
   onReprint: (order: OrderDetailDto) => void;
   hideHeader?: boolean;
+  hideStatusBadge?: boolean;
 }
 
 export function OrderDetailPane({
   order,
   onReprint,
   hideHeader = false,
+  hideStatusBadge = false,
 }: OrderDetailPaneProps) {
   if (!order) {
     return (
@@ -46,7 +48,7 @@ export function OrderDetailPane({
   return (
     <div className="flex h-full flex-col bg-surface">
       {/* Header */}
-      <div className="flex shrink-0 flex-col gap-3 border-b border-border-subtle px-5 py-4">
+      <div className="flex shrink-0 flex-col gap-3 border-b border-border-subtle px-4 py-4 md:px-5">
         {!hideHeader ? (
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
@@ -57,21 +59,25 @@ export function OrderDetailPane({
                 {formatWibDisplayDateTime(order.createdAt)}
               </p>
             </div>
-            <Badge
-              variant={order.status === "PAID" ? "success" : "danger"}
-              className="shrink-0"
-            >
-              {order.status === "PAID" ? "Lunas" : order.status}
-            </Badge>
+            {!hideStatusBadge ? (
+              <Badge
+                variant={order.status === "PAID" ? "success" : "danger"}
+                className="shrink-0"
+              >
+                {order.status === "PAID" ? "Lunas" : order.status}
+              </Badge>
+            ) : null}
           </div>
         ) : (
           <div className="flex items-center justify-between gap-2">
             <p className="text-xs text-ink-secondary">
               {formatWibDisplayDateTime(order.createdAt)}
             </p>
-            <Badge variant={order.status === "PAID" ? "success" : "danger"}>
-              {order.status === "PAID" ? "Lunas" : order.status}
-            </Badge>
+            {!hideStatusBadge ? (
+              <Badge variant={order.status === "PAID" ? "success" : "danger"}>
+                {order.status === "PAID" ? "Lunas" : order.status}
+              </Badge>
+            ) : null}
           </div>
         )}
 
@@ -99,7 +105,7 @@ export function OrderDetailPane({
       </div>
 
       {/* Scrollable Items Breakdown */}
-      <div className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto px-5 py-4">
+      <div className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto px-4 py-4 md:px-5">
         <div className="flex items-center justify-between">
           <span className="text-xs font-semibold tracking-wide text-ink-secondary uppercase tabular-nums">
             Rincian Item ({totalQty})
@@ -149,7 +155,7 @@ export function OrderDetailPane({
       </div>
 
       {/* Bottom Receipt Totals & Reprint CTA */}
-      <div className="flex shrink-0 flex-col gap-3 border-t border-border-subtle bg-surface px-5 py-4">
+      <div className="flex shrink-0 flex-col gap-3 border-t border-border-subtle bg-surface px-4 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))] md:px-5 md:pb-4">
         <div className="flex flex-col gap-1.5 rounded-xl bg-canvas p-3.5 text-sm">
           <div className="flex items-center justify-between text-ink-secondary">
             <span>Subtotal ({totalQty} item)</span>
@@ -190,7 +196,10 @@ export function OrderDetailPane({
           <div className="my-1 border-t border-border-subtle" />
 
           <div className="flex items-center justify-between">
-            <span className="font-bold text-ink-primary">Total Dibayar</span>
+            <span className="font-bold text-ink-primary">
+              <span className="md:hidden">Total Tagihan</span>
+              <span className="hidden md:inline">Total Dibayar</span>
+            </span>
             <span className="text-base font-bold text-primary tabular-nums">
               {formatIdr(order.grandTotalIdr)}
             </span>

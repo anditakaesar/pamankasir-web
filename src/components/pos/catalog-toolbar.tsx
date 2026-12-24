@@ -32,7 +32,7 @@ export function CatalogToolbar({
 
       <div className="flex items-center justify-between gap-3">
         <div
-          className="flex min-w-0 flex-1 items-center gap-2 overflow-x-auto pb-0.5"
+          className="-mx-4 scrollbar-none flex min-w-0 flex-1 flex-nowrap items-center gap-2 overflow-x-auto px-4 pb-0.5 md:mx-0 md:px-0"
           role="group"
           aria-label="Filter kategori menu"
         >
@@ -54,7 +54,7 @@ export function CatalogToolbar({
           ))}
         </div>
 
-        <span className="shrink-0 text-sm font-medium text-ink-secondary tabular-nums">
+        <span className="hidden shrink-0 text-sm font-medium text-ink-secondary tabular-nums md:inline">
           {filteredCount} menu aktif
         </span>
       </div>

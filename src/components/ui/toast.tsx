@@ -65,7 +65,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       <div
         aria-live="polite"
         aria-atomic="false"
-        className="pointer-events-none fixed right-4 bottom-4 z-[60] flex w-full max-w-sm flex-col gap-2"
+        className="pointer-events-none fixed inset-x-4 bottom-[88px] z-[60] mx-auto flex max-w-sm flex-col gap-2 md:inset-x-auto md:right-4 md:bottom-4 md:mx-0 md:w-full"
       >
         {toasts.map((item) => {
           const style = variantStyles[item.variant];

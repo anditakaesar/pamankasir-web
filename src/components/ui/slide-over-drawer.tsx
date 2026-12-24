@@ -1,6 +1,6 @@
 "use client";
 
-import { X } from "lucide-react";
+import { ArrowLeft, X } from "lucide-react";
 import { useEffect, useId, type ReactNode } from "react";
 import { cn } from "@/lib/format";
 
@@ -11,14 +11,17 @@ export interface SlideOverDrawerProps {
   description?: string;
   headerActions?: ReactNode;
   width?: "md" | "lg";
+  mobileVariant?: "fullscreen" | "sheet";
   children: ReactNode;
   footer?: ReactNode;
   className?: string;
+  bodyClassName?: string;
+  footerClassName?: string;
 }
 
 const widthClasses = {
-  md: "sm:w-[420px]",
-  lg: "sm:w-[460px]",
+  md: "md:w-[420px]",
+  lg: "md:w-[460px]",
 };
 
 export function SlideOverDrawer({
@@ -28,9 +31,12 @@ export function SlideOverDrawer({
   description,
   headerActions,
   width = "lg",
+  mobileVariant = "fullscreen",
   children,
   footer,
   className,
+  bodyClassName,
+  footerClassName,
 }: SlideOverDrawerProps) {
   const titleId = useId();
   const descId = useId();
@@ -54,9 +60,16 @@ export function SlideOverDrawer({
 
   if (!open) return null;
 
+  const isSheet = mobileVariant === "sheet";
+
   return (
     <div
-      className="fixed inset-0 z-50 flex justify-end"
+      className={cn(
+        "fixed inset-0 z-50 flex",
+        isSheet
+          ? "items-end justify-center md:items-stretch md:justify-end"
+          : "justify-end",
+      )}
       role="dialog"
       aria-modal="true"
       aria-labelledby={titleId}
@@ -69,41 +82,92 @@ export function SlideOverDrawer({
       />
       <aside
         className={cn(
-          "relative z-10 flex h-full w-full flex-col border-l border-border-subtle bg-surface shadow-2xl",
+          "relative z-10 flex w-full flex-col overflow-hidden bg-surface",
+          isSheet
+            ? "max-h-[92dvh] rounded-t-3xl border-t border-border-subtle shadow-2xl md:h-full md:max-h-none md:rounded-none md:border-t-0 md:border-l"
+            : "h-dvh border-0 shadow-none md:h-full md:border-l md:border-border-subtle md:shadow-2xl",
           widthClasses[width],
           className,
         )}
       >
-        <div className="flex shrink-0 items-start justify-between gap-4 border-b border-border-subtle px-5 py-4">
-          <div className="min-w-0">
-            <h2 id={titleId} className="text-lg font-semibold text-ink-primary">
-              {title}
-            </h2>
-            {description ? (
-              <p id={descId} className="mt-0.5 text-sm text-ink-secondary">
-                {description}
-              </p>
-            ) : null}
+        {isSheet ? (
+          <div
+            className="flex shrink-0 justify-center pt-2.5 pb-1 md:hidden"
+            aria-hidden="true"
+          >
+            <div className="h-1 w-10 rounded-full bg-border-strong" />
           </div>
+        ) : null}
+
+        <div
+          className={cn(
+            "flex shrink-0 items-center justify-between gap-3 border-b border-border-subtle py-4 md:items-start md:gap-4 md:px-5 md:pt-4",
+            isSheet
+              ? "px-5"
+              : "pt-[max(1rem,env(safe-area-inset-top))] pr-4 pl-2 md:pl-5",
+          )}
+        >
+          <div className="flex min-w-0 flex-1 items-center gap-2 md:block">
+            {!isSheet ? (
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label="Kembali"
+                className="inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-xl text-ink-primary transition-colors hover:bg-surface-tonal focus-visible:outline-2 focus-visible:outline-primary md:hidden"
+              >
+                <ArrowLeft className="size-5" aria-hidden="true" />
+              </button>
+            ) : null}
+            <div className="min-w-0">
+              <h2
+                id={titleId}
+                className="truncate text-lg font-semibold text-ink-primary"
+              >
+                {title}
+              </h2>
+              {description ? (
+                <p
+                  id={descId}
+                  className="mt-0.5 truncate text-sm text-ink-secondary"
+                >
+                  {description}
+                </p>
+              ) : null}
+            </div>
+          </div>
+
           <div className="flex shrink-0 items-center gap-1.5">
             {headerActions}
             <button
               type="button"
               onClick={onClose}
               aria-label="Tutup panel"
-              className="inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-xl text-ink-secondary transition-colors hover:bg-surface-tonal hover:text-ink-primary focus-visible:outline-2 focus-visible:outline-primary"
+              className={cn(
+                "size-11 shrink-0 cursor-pointer items-center justify-center rounded-xl text-ink-secondary transition-colors hover:bg-surface-tonal hover:text-ink-primary focus-visible:outline-2 focus-visible:outline-primary",
+                isSheet ? "inline-flex" : "hidden md:inline-flex",
+              )}
             >
               <X className="size-5" aria-hidden="true" />
             </button>
           </div>
         </div>
 
-        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
+        <div
+          className={cn(
+            "min-h-0 flex-1 overflow-y-auto px-5 py-4",
+            bodyClassName,
+          )}
+        >
           {children}
         </div>
 
         {footer ? (
-          <div className="flex shrink-0 items-center justify-end gap-2 border-t border-border-subtle bg-surface-subtle px-5 py-3">
+          <div
+            className={cn(
+              "flex shrink-0 items-center justify-end gap-2 border-t border-border-subtle bg-surface-subtle px-5 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:pb-3",
+              footerClassName,
+            )}
+          >
             {footer}
           </div>
         ) : null}

@@ -206,6 +206,7 @@ function EditChargeDrawerContent({
             : "Tambahkan pajak, biaya layanan, kemasan, atau ongkir."
         }
         width="lg"
+        mobileVariant="fullscreen"
         headerActions={
           isEdit ? (
             <button
@@ -382,6 +383,7 @@ function EditChargeDrawerContent({
       <Modal
         open={deleteModalOpen}
         onClose={isDeleting ? () => {} : () => setDeleteModalOpen(false)}
+        mobileSheet
         title={isDeleteBlocked ? "Biaya Tidak Bisa Dihapus" : "Hapus Biaya?"}
         description={charge ? `Biaya "${charge.name}"` : undefined}
         footer={

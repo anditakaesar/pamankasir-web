@@ -257,6 +257,7 @@ function EditVariantDrawerContent({
             : "Buat pilihan tambahan seperti ukuran, level gula, atau topping."
         }
         width="lg"
+        mobileVariant="fullscreen"
         headerActions={
           isEdit ? (
             <button
@@ -390,7 +391,7 @@ function EditVariantDrawerContent({
                       disabled={isSaving}
                     />
                   </div>
-                  <div className="w-[126px] shrink-0">
+                  <div className="w-[96px] shrink-0 md:w-[120px]">
                     <Input
                       aria-label={`Tambahan harga opsi ${idx + 1}`}
                       prefix="+Rp"
@@ -408,6 +409,7 @@ function EditVariantDrawerContent({
                           priceDeltaIdr: formatIntegerInput(e.target.value),
                         })
                       }
+                      containerClassName="[&>div]:gap-1 [&>div]:px-2 md:[&>div]:gap-2 md:[&>div]:px-3"
                       className="font-semibold text-primary tabular-nums"
                       disabled={isSaving}
                     />
@@ -464,6 +466,7 @@ function EditVariantDrawerContent({
       <Modal
         open={deleteModalOpen}
         onClose={isDeleting ? () => {} : () => setDeleteModalOpen(false)}
+        mobileSheet
         title={
           isDeleteBlocked
             ? "Grup Varian Tidak Bisa Dihapus"

@@ -4,7 +4,8 @@ import {
   closestCenter,
   DndContext,
   KeyboardSensor,
-  PointerSensor,
+  MouseSensor,
+  TouchSensor,
   useSensor,
   useSensors,
   type DragEndEvent,
@@ -80,7 +81,7 @@ function SortableCategoryRow({
       ref={setNodeRef}
       style={style}
       className={cn(
-        "flex items-center gap-3 rounded-2xl border bg-surface px-4 py-3.5 transition-colors",
+        "flex items-center gap-2.5 rounded-2xl border bg-surface px-3 py-3 transition-colors md:gap-3 md:px-4 md:py-3.5",
         isSelected
           ? "border-2 border-primary"
           : "border-border-subtle hover:border-border-strong",
@@ -118,7 +119,12 @@ function SortableCategoryRow({
           {category.name}
         </p>
         <p className="mt-0.5 text-xs text-ink-secondary tabular-nums">
-          {category.menuItemCount} menu tertaut • Urutan #{category.sortOrder}
+          <span className="md:hidden">
+            {category.menuItemCount} menu • Urutan #{category.sortOrder}
+          </span>
+          <span className="hidden md:inline">
+            {category.menuItemCount} menu tertaut • Urutan #{category.sortOrder}
+          </span>
         </p>
       </div>
 
@@ -133,7 +139,7 @@ function SortableCategoryRow({
           onClick={() => onMoveUp(index)}
           disabled={reorderDisabled || index === 0}
           aria-label={`Naikkan urutan ${category.name}`}
-          className="inline-flex size-11 cursor-pointer items-center justify-center rounded-xl text-ink-secondary transition-colors hover:bg-surface-tonal hover:text-ink-primary focus-visible:outline-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-35"
+          className="hidden size-11 cursor-pointer items-center justify-center rounded-xl text-ink-secondary transition-colors hover:bg-surface-tonal hover:text-ink-primary focus-visible:outline-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-35 md:inline-flex"
         >
           <ArrowUp className="size-4" aria-hidden="true" />
         </button>
@@ -143,7 +149,7 @@ function SortableCategoryRow({
           onClick={() => onMoveDown(index)}
           disabled={reorderDisabled || index === total - 1}
           aria-label={`Turunkan urutan ${category.name}`}
-          className="inline-flex size-11 cursor-pointer items-center justify-center rounded-xl text-ink-secondary transition-colors hover:bg-surface-tonal hover:text-ink-primary focus-visible:outline-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-35"
+          className="hidden size-11 cursor-pointer items-center justify-center rounded-xl text-ink-secondary transition-colors hover:bg-surface-tonal hover:text-ink-primary focus-visible:outline-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-35 md:inline-flex"
         >
           <ArrowDown className="size-4" aria-hidden="true" />
         </button>
@@ -152,7 +158,7 @@ function SortableCategoryRow({
           type="button"
           onClick={() => onEdit(category)}
           aria-label={`Ubah kategori ${category.name}`}
-          className="inline-flex size-11 cursor-pointer items-center justify-center rounded-xl bg-surface-subtle text-ink-secondary transition-colors hover:bg-active-pill hover:text-on-primary-container focus-visible:outline-2 focus-visible:outline-primary"
+          className="inline-flex size-11 cursor-pointer items-center justify-center rounded-full bg-surface-subtle text-ink-secondary transition-colors hover:bg-active-pill hover:text-on-primary-container focus-visible:outline-2 focus-visible:outline-primary md:rounded-xl"
         >
           <Pencil className="size-4" aria-hidden="true" />
         </button>
@@ -182,8 +188,11 @@ export function CategoriesWorkspace({ initialData }: CategoriesWorkspaceProps) {
     useState<CategoryAdminDto | null>(null);
 
   const sensors = useSensors(
-    useSensor(PointerSensor, {
+    useSensor(MouseSensor, {
       activationConstraint: { distance: 6 },
+    }),
+    useSensor(TouchSensor, {
+      activationConstraint: { delay: 200, tolerance: 6 },
     }),
     useSensor(KeyboardSensor, {
       coordinateGetter: sortableKeyboardCoordinates,
@@ -302,26 +311,36 @@ export function CategoriesWorkspace({ initialData }: CategoriesWorkspaceProps) {
           <Button
             variant="primary"
             onClick={openCreateDrawer}
-            className="rounded-full px-5"
+            className="rounded-full px-4 md:px-5"
           >
             <Plus className="size-4" aria-hidden="true" />
-            Tambah Kategori
+            <span className="md:hidden">Tambah</span>
+            <span className="hidden md:inline">Tambah Kategori</span>
           </Button>
         }
       />
 
-      <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 md:px-6 md:py-5">
+        <div className="flex flex-col gap-2.5 md:flex-row md:flex-wrap md:items-center md:justify-between md:gap-3">
           <SearchInput
             value={search}
             onChange={setSearch}
             placeholder="Cari kategori..."
-            className="w-full max-w-xs"
+            className="w-full md:max-w-xs"
           />
           <p className="text-xs font-medium text-ink-secondary">
-            {isFiltering
-              ? "Hapus pencarian untuk mengubah urutan"
-              : "Seret atau gunakan tombol panah untuk mengatur urutan di Kasir"}
+            {isFiltering ? (
+              "Hapus pencarian untuk mengubah urutan"
+            ) : (
+              <>
+                <span className="md:hidden">
+                  Seret pegangan kiri untuk mengatur urutan tab di Kasir
+                </span>
+                <span className="hidden md:inline">
+                  Seret atau gunakan tombol panah untuk mengatur urutan di Kasir
+                </span>
+              </>
+            )}
           </p>
         </div>
 

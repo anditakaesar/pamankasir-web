@@ -24,7 +24,7 @@ export function SearchInput({
   return (
     <div
       className={cn(
-        "flex min-h-11 items-center gap-2 rounded-full bg-surface-tonal px-4 transition-colors focus-within:ring-2 focus-within:ring-primary/25",
+        "flex min-h-12 items-center gap-2 rounded-full bg-surface-tonal px-4 transition-colors focus-within:ring-2 focus-within:ring-primary/25 md:min-h-11",
         className,
       )}
     >
@@ -34,7 +34,7 @@ export function SearchInput({
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
-        className="min-h-11 w-full bg-transparent text-sm text-ink-primary placeholder:text-ink-muted focus:outline-none"
+        className="min-h-12 w-full bg-transparent text-base text-ink-primary placeholder:text-ink-muted focus:outline-none md:min-h-11 md:text-sm"
         {...props}
       />
       {value ? (

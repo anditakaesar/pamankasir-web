@@ -10,9 +10,12 @@ export interface ModalProps {
   title?: string;
   description?: string;
   headerContent?: ReactNode;
+  mobileSheet?: boolean;
   children: ReactNode;
   footer?: ReactNode;
   className?: string;
+  bodyClassName?: string;
+  footerClassName?: string;
 }
 
 export function Modal({
@@ -21,9 +24,12 @@ export function Modal({
   title,
   description,
   headerContent,
+  mobileSheet = false,
   children,
   footer,
   className,
+  bodyClassName,
+  footerClassName,
 }: ModalProps) {
   const titleId = useId();
   const descId = useId();
@@ -49,7 +55,12 @@ export function Modal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4"
+      className={cn(
+        "fixed inset-0 z-50 flex",
+        mobileSheet
+          ? "items-end justify-center p-0 md:items-center md:p-4"
+          : "items-center justify-center p-4",
+      )}
       role="dialog"
       aria-modal="true"
       aria-labelledby={title ? titleId : undefined}
@@ -62,11 +73,23 @@ export function Modal({
       />
       <div
         className={cn(
-          "relative z-10 flex max-h-[90dvh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-border-subtle bg-surface shadow-xl",
+          "relative z-10 flex w-full max-w-lg flex-col overflow-hidden border border-border-subtle bg-surface shadow-xl",
+          mobileSheet
+            ? "max-h-[92dvh] rounded-t-3xl border-b-0 md:max-h-[90dvh] md:rounded-2xl md:border-b"
+            : "max-h-[90dvh] rounded-2xl",
           className,
         )}
       >
-        <div className="flex items-start justify-between gap-4 border-b border-border-subtle px-5 py-4">
+        {mobileSheet ? (
+          <div
+            className="flex shrink-0 justify-center pt-2.5 pb-1 md:hidden"
+            aria-hidden="true"
+          >
+            <div className="h-1 w-10 rounded-full bg-border-strong" />
+          </div>
+        ) : null}
+
+        <div className="flex shrink-0 items-start justify-between gap-4 border-b border-border-subtle px-5 py-4">
           {headerContent ? (
             <div className="min-w-0 flex-1">{headerContent}</div>
           ) : (
@@ -96,12 +119,24 @@ export function Modal({
           </button>
         </div>
 
-        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
+        <div
+          className={cn(
+            "min-h-0 flex-1 overflow-y-auto px-5 py-4",
+            bodyClassName,
+          )}
+        >
           {children}
         </div>
 
         {footer ? (
-          <div className="flex items-center justify-end gap-2 border-t border-border-subtle bg-surface-subtle px-5 py-3">
+          <div
+            className={cn(
+              "flex shrink-0 items-center justify-end gap-2 border-t border-border-subtle bg-surface-subtle px-5 py-3",
+              mobileSheet &&
+                "pb-[max(0.75rem,env(safe-area-inset-bottom))] md:pb-3",
+              footerClassName,
+            )}
+          >
             {footer}
           </div>
         ) : null}

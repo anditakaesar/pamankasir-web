@@ -3,6 +3,8 @@
 import { Info, Loader2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
+import { MobileActionBar } from "@/components/layout/mobile-action-bar";
+import { MobileTopBar } from "@/components/layout/mobile-top-bar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/components/ui/toast";
@@ -148,171 +150,221 @@ export function StoreProfileWorkspace({
   };
 
   return (
-    <section className="flex max-w-6xl flex-col gap-6">
-      <header>
-        <h2 className="text-2xl font-bold tracking-tight text-ink-primary">
-          Profil Toko
-        </h2>
-        <p className="mt-1 text-sm text-ink-secondary">
-          Ditampilkan pada header layar Kasir, struk 58mm, dan pesan WhatsApp
-          pelanggan.
-        </p>
-      </header>
+    <div className="flex h-full flex-col md:block md:h-auto">
+      <MobileTopBar
+        title="Profil Toko"
+        backHref="/pengaturan"
+        backLabel="Kembali ke Pengaturan"
+      />
 
-      <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_344px]">
-        {/* Left Form Card */}
-        <div className="flex flex-col gap-6 rounded-2xl border border-border-subtle bg-surface p-6">
-          <div className="flex flex-col gap-5">
-            <Input
-              id="store-name"
-              label="Nama Toko"
-              placeholder="Contoh: Kopi & Co."
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              error={fieldErrors.name}
-              maxLength={100}
-              disabled={isSaving}
-            />
+      <section className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 py-4 md:max-w-6xl md:gap-6 md:overflow-visible md:p-0">
+        <header className="hidden md:block">
+          <h2 className="text-2xl font-bold tracking-tight text-ink-primary">
+            Profil Toko
+          </h2>
+          <p className="mt-1 text-sm text-ink-secondary">
+            Ditampilkan pada header layar Kasir, struk 58mm, dan pesan WhatsApp
+            pelanggan.
+          </p>
+        </header>
 
-            <div className="flex flex-col gap-1.5">
-              <label
-                htmlFor="store-address"
-                className="text-sm font-medium text-ink-primary"
-              >
-                Alamat Toko
-              </label>
-              <textarea
-                id="store-address"
-                rows={3}
-                placeholder="Contoh: Jl. Senopati No. 45, Jakarta Selatan"
-                value={address}
-                onChange={(e) => setAddress(e.target.value)}
-                aria-invalid={fieldErrors.address ? true : undefined}
-                aria-describedby={
-                  fieldErrors.address ? "store-address-error" : undefined
-                }
-                maxLength={300}
+        {/* Mobile Info Banner (M17) */}
+        <div className="flex items-start gap-2.5 rounded-xl border border-primary/15 bg-primary-container/40 px-3.5 py-3 text-xs font-medium text-on-primary-container md:hidden">
+          <Info
+            className="mt-0.5 size-4 shrink-0 text-primary"
+            aria-hidden="true"
+          />
+          <p className="leading-relaxed">
+            Ditampilkan di header Kasir &amp; struk pelanggan
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 items-start gap-4 md:gap-6 xl:grid-cols-[minmax(0,1fr)_344px]">
+          {/* Left Form Card */}
+          <div className="flex flex-col gap-6 rounded-2xl border border-border-subtle bg-surface p-4 md:p-6">
+            <div className="flex flex-col gap-5">
+              <Input
+                id="store-name"
+                label="Nama Toko"
+                placeholder="Contoh: Kopi & Co."
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                error={fieldErrors.name}
+                maxLength={100}
                 disabled={isSaving}
-                className={cn(
-                  "min-h-[96px] w-full resize-none rounded-xl border bg-surface px-3 py-2.5 text-sm text-ink-primary transition-colors placeholder:text-ink-muted focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none disabled:cursor-not-allowed disabled:bg-surface-tonal disabled:opacity-60",
-                  fieldErrors.address
-                    ? "border-danger focus:border-danger focus:ring-danger/20"
-                    : "border-border-strong",
-                )}
               />
-              {fieldErrors.address ? (
-                <p
-                  id="store-address-error"
-                  className="text-xs font-medium text-danger"
+
+              <div className="flex flex-col gap-1.5">
+                <label
+                  htmlFor="store-address"
+                  className="text-sm font-medium text-ink-primary"
                 >
-                  {fieldErrors.address}
+                  Alamat Toko
+                </label>
+                <textarea
+                  id="store-address"
+                  rows={3}
+                  placeholder="Contoh: Jl. Senopati No. 45, Jakarta Selatan"
+                  value={address}
+                  onChange={(e) => setAddress(e.target.value)}
+                  aria-invalid={fieldErrors.address ? true : undefined}
+                  aria-describedby={
+                    fieldErrors.address ? "store-address-error" : undefined
+                  }
+                  maxLength={300}
+                  disabled={isSaving}
+                  className={cn(
+                    "min-h-[96px] w-full resize-none rounded-xl border bg-surface px-3 py-2.5 text-base text-ink-primary transition-colors placeholder:text-ink-muted focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none disabled:cursor-not-allowed disabled:bg-surface-tonal disabled:opacity-60 md:text-sm",
+                    fieldErrors.address
+                      ? "border-danger focus:border-danger focus:ring-danger/20"
+                      : "border-border-strong",
+                  )}
+                />
+                {fieldErrors.address ? (
+                  <p
+                    id="store-address-error"
+                    className="text-xs font-medium text-danger"
+                  >
+                    {fieldErrors.address}
+                  </p>
+                ) : null}
+              </div>
+
+              <Input
+                id="store-phone"
+                label="No. Telepon / WhatsApp Toko"
+                type="tel"
+                placeholder="Contoh: +62 812-3456-7890"
+                value={phone}
+                onChange={(e) => setPhone(e.target.value)}
+                error={fieldErrors.phone}
+                maxLength={30}
+                disabled={isSaving}
+              />
+
+              <div className="hidden items-start gap-3 rounded-xl border border-primary/15 bg-primary-container/35 px-4 py-3 text-sm text-primary md:flex">
+                <Info className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+                <p className="leading-relaxed">
+                  Perubahan profil toko langsung diperbarui pada header Kasir,
+                  inisial navigasi, dan header struk thermal 58mm.
                 </p>
+              </div>
+
+              {formError ? (
+                <div
+                  role="alert"
+                  className="rounded-xl border border-danger/25 bg-danger-bg px-4 py-3 text-sm font-medium text-danger"
+                >
+                  {formError}
+                </div>
               ) : null}
             </div>
 
-            <Input
-              id="store-phone"
-              label="No. Telepon / WhatsApp Toko"
-              type="tel"
-              placeholder="Contoh: +62 812-3456-7890"
-              value={phone}
-              onChange={(e) => setPhone(e.target.value)}
-              error={fieldErrors.phone}
-              maxLength={30}
-              disabled={isSaving}
-            />
+            <div className="hidden items-center justify-end gap-2.5 border-t border-border-subtle pt-5 md:flex">
+              <Button
+                variant="outlined"
+                onClick={handleReset}
+                disabled={!isDirty || isSaving}
+                className="rounded-full px-6"
+              >
+                Batal
+              </Button>
+              <Button
+                variant="primary"
+                onClick={handleSave}
+                disabled={isSaving}
+                className="rounded-full px-7"
+              >
+                {isSaving ? (
+                  <>
+                    <Loader2
+                      className="size-4 animate-spin"
+                      aria-hidden="true"
+                    />
+                    Menyimpan...
+                  </>
+                ) : (
+                  "Simpan Toko"
+                )}
+              </Button>
+            </div>
+          </div>
 
-            <div className="flex items-start gap-3 rounded-xl border border-primary/15 bg-primary-container/35 px-4 py-3 text-sm text-primary">
-              <Info className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-              <p className="leading-relaxed">
-                Perubahan profil toko langsung diperbarui pada header Kasir,
-                inisial navigasi, dan header struk thermal 58mm.
+          {/* Right Live Preview Column */}
+          <div className="flex flex-col gap-5">
+            {/* Pratinjau Header Kasir (md+) */}
+            <div className="hidden rounded-2xl border border-border-subtle bg-surface p-5 md:block">
+              <p className="text-[11px] font-bold tracking-wider text-ink-secondary uppercase">
+                Pratinjau Header Kasir
               </p>
+              <div className="mt-3 flex items-center justify-between gap-3 rounded-xl border border-border-subtle bg-surface-subtle px-4 py-3">
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-bold text-ink-primary">
+                    {name.trim() || "Paman Kasir"}
+                  </p>
+                  <p className="text-xs font-medium text-primary">
+                    Kasir #01 • Menu Aktif
+                  </p>
+                </div>
+                <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-border-subtle bg-surface px-2.5 py-1 text-xs font-medium text-ink-primary">
+                  <span
+                    className="size-2 rounded-full bg-success"
+                    aria-hidden="true"
+                  />
+                  Aktif
+                </span>
+              </div>
             </div>
 
-            {formError ? (
-              <div
-                role="alert"
-                className="rounded-xl border border-danger/25 bg-danger-bg px-4 py-3 text-sm font-medium text-danger"
-              >
-                {formError}
-              </div>
-            ) : null}
-          </div>
-
-          <div className="flex items-center justify-end gap-2.5 border-t border-border-subtle pt-5">
-            <Button
-              variant="outlined"
-              onClick={handleReset}
-              disabled={!isDirty || isSaving}
-              className="rounded-full px-6"
-            >
-              Batal
-            </Button>
-            <Button
-              variant="primary"
-              onClick={handleSave}
-              disabled={isSaving}
-              className="rounded-full px-7"
-            >
-              {isSaving ? (
-                <>
-                  <Loader2 className="size-4 animate-spin" aria-hidden="true" />
-                  Menyimpan...
-                </>
-              ) : (
-                "Simpan Toko"
-              )}
-            </Button>
-          </div>
-        </div>
-
-        {/* Right Live Preview Column */}
-        <div className="flex flex-col gap-5">
-          {/* Pratinjau Header Kasir */}
-          <div className="rounded-2xl border border-border-subtle bg-surface p-5">
-            <p className="text-[11px] font-bold tracking-wider text-ink-secondary uppercase">
-              Pratinjau Header Kasir
-            </p>
-            <div className="mt-3 flex items-center justify-between gap-3 rounded-xl border border-border-subtle bg-surface-subtle px-4 py-3">
-              <div className="min-w-0">
-                <p className="truncate text-sm font-bold text-ink-primary">
-                  {name.trim() || "Paman Kasir"}
-                </p>
-                <p className="text-xs font-medium text-primary">
-                  Kasir #01 • Menu Aktif
-                </p>
-              </div>
-              <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-border-subtle bg-surface px-2.5 py-1 text-xs font-medium text-ink-primary">
-                <span
-                  className="size-2 rounded-full bg-success"
-                  aria-hidden="true"
-                />
-                Aktif
-              </span>
-            </div>
-          </div>
-
-          {/* Pratinjau Header Struk 58mm */}
-          <div className="rounded-2xl border border-border-subtle bg-surface p-5">
-            <p className="text-[11px] font-bold tracking-wider text-ink-secondary uppercase">
-              Pratinjau Header Struk 58mm
-            </p>
-            <div className="mt-3 flex justify-center rounded-xl bg-slate-100 px-3 py-5">
-              <div
-                aria-label="Pratinjau header struk thermal 58mm"
-                className="w-[248px] rounded-sm border border-border-subtle bg-white px-4 py-4 font-mono text-[10.5px] leading-[1.45] text-[#111827] shadow-xs"
-              >
-                {renderPreviewLines(receiptPreview.headerLines, "hdr")}
-                {renderPreviewLines(receiptPreview.statusLines, "sts")}
-                {renderPreviewLines(receiptPreview.metaLines, "meta")}
-                {renderPreviewLines(receiptPreview.itemLines, "itm")}
-                {renderPreviewLines(receiptPreview.footerLines, "ftr")}
+            {/* Pratinjau Header Struk 58mm */}
+            <div className="rounded-2xl border border-border-subtle bg-surface p-4 md:p-5">
+              <p className="text-[11px] font-bold tracking-wider text-ink-secondary uppercase">
+                Pratinjau Header Struk 58mm
+              </p>
+              <div className="mt-3 flex justify-center rounded-xl bg-slate-100 px-3 py-5">
+                <div
+                  aria-label="Pratinjau header struk thermal 58mm"
+                  className="w-[248px] rounded-sm border border-border-subtle bg-white px-4 py-4 font-mono text-[10.5px] leading-[1.45] text-[#111827] shadow-xs"
+                >
+                  {renderPreviewLines(receiptPreview.headerLines, "hdr")}
+                  {renderPreviewLines(receiptPreview.statusLines, "sts")}
+                  {renderPreviewLines(receiptPreview.metaLines, "meta")}
+                  {renderPreviewLines(receiptPreview.itemLines, "itm")}
+                  {renderPreviewLines(receiptPreview.footerLines, "ftr")}
+                </div>
               </div>
             </div>
           </div>
         </div>
-      </div>
-    </section>
+      </section>
+
+      <MobileActionBar className="flex items-center gap-2.5">
+        <Button
+          variant="outlined"
+          size="lg"
+          onClick={handleReset}
+          disabled={!isDirty || isSaving}
+          className="flex-1 rounded-full"
+        >
+          Batal
+        </Button>
+        <Button
+          variant="primary"
+          size="lg"
+          onClick={handleSave}
+          disabled={isSaving}
+          className="flex-1 rounded-full"
+        >
+          {isSaving ? (
+            <>
+              <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+              Menyimpan...
+            </>
+          ) : (
+            "Simpan Toko"
+          )}
+        </Button>
+      </MobileActionBar>
+    </div>
   );
 }

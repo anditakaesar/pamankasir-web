@@ -305,6 +305,7 @@ function EditMenuDrawerContent({
         title={isEdit ? "Ubah Menu" : "Tambah Menu"}
         description={drawerDescription}
         width="lg"
+        mobileVariant="fullscreen"
         headerActions={
           isEdit ? (
             <button
@@ -578,6 +579,7 @@ function EditMenuDrawerContent({
       <Modal
         open={deleteModalOpen}
         onClose={isDeleting ? () => {} : () => setDeleteModalOpen(false)}
+        mobileSheet
         title="Hapus Menu?"
         description={
           item

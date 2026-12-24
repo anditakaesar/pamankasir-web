@@ -1,0 +1,14 @@
+node_modules
+.next
+.git
+.gitignore
+.env
+.env.*
+uploads
+coverage
+docs
+*.figcraft
+*.md
+!README.md
+.vscode
+.agents

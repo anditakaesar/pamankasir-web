@@ -1,0 +1,153 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+
+permissions:
+  contents: write
+  packages: write
+
+jobs:
+  verify:
+    name: Verify (Test, Typecheck, Lint, Build)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.5"
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Generate Prisma client
+        run: bun run db:generate
+
+      - name: Run unit tests
+        run: bun test
+
+      - name: Typecheck
+        run: bun run typecheck
+
+      - name: Lint
+        run: bun run lint
+
+      - name: Production build
+        env:
+          NEXT_TELEMETRY_DISABLED: "1"
+        run: bun run build
+
+  publish-images:
+    name: Publish Container (${{ matrix.target }})
+    needs: verify
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - target: runner
+            image_suffix: ""
+          - target: migrate
+            image_suffix: "-migrate"
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set lowercase image name
+        id: image
+        run: |
+          REPO_LOWER=$(echo "${{ github.repository }}" | tr '[:upper:]' '[:lower:]')
+          echo "name=ghcr.io/${REPO_LOWER}${{ matrix.image_suffix }}" >> "$GITHUB_OUTPUT"
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Extract Docker metadata
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ steps.image.outputs.name }}
+          tags: |
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=raw,value=latest,enable=${{ !contains(github.ref_name, '-') }}
+
+      - name: Build and push image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          target: ${{ matrix.target }}
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha,scope=${{ matrix.target }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.target }}
+
+  github-release:
+    name: Create GitHub Release
+    needs: [verify, publish-images]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Package deploy bundle
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          BUNDLE="pamankasir-web-${TAG}-deploy.tar.gz"
+          tar -czf "${BUNDLE}" \
+            docker-compose.prod.yml \
+            Caddyfile \
+            .env.prod.example \
+            docs/deployment.md
+          sha256sum "${BUNDLE}" > "${BUNDLE}.sha256"
+          echo "BUNDLE=${BUNDLE}" >> "$GITHUB_ENV"
+
+      - name: Determine release metadata
+        id: rel
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          REPO_LOWER=$(echo "${{ github.repository }}" | tr '[:upper:]' '[:lower:]')
+          if [[ "${TAG}" == *"-"* ]]; then
+            echo "prerelease=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "prerelease=false" >> "$GITHUB_OUTPUT"
+          fi
+          printf '%s\n' \
+            "### Container Images (GHCR)" \
+            "- App: \`ghcr.io/${REPO_LOWER}:${TAG#v}\`" \
+            "- Migrate: \`ghcr.io/${REPO_LOWER}-migrate:${TAG#v}\`" \
+            "" \
+            "### Quick Deploy (VPS)" \
+            "\`\`\`bash" \
+            "tar -xzf ${BUNDLE}" \
+            "cp .env.prod.example .env.prod   # fill in real secrets & APP_DOMAIN" \
+            "IMAGE_TAG=${TAG#v} docker compose -f docker-compose.prod.yml --env-file .env.prod pull" \
+            "IMAGE_TAG=${TAG#v} docker compose -f docker-compose.prod.yml --env-file .env.prod up -d" \
+            "\`\`\`" > release-notes.md
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: Paman Kasir Web ${{ github.ref_name }}
+          prerelease: ${{ steps.rel.outputs.prerelease == 'true' }}
+          generate_release_notes: true
+          body_path: release-notes.md
+          files: |
+            ${{ env.BUNDLE }}
+            ${{ env.BUNDLE }}.sha256

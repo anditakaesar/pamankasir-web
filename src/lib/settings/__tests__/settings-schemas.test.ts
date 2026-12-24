@@ -1,0 +1,143 @@
+import { describe, expect, test } from "bun:test";
+import { RECEIPT_COLS } from "@/lib/pos/receipt-formatter";
+import {
+  formatChargeAdminSubtitle,
+  normalizeChargeRules,
+  updateStoreProfileSchema,
+  upsertChargeSchema,
+} from "@/lib/settings/schemas";
+import {
+  CALIBRATION_RULER_32,
+  formatTestPrintReceipt,
+} from "@/lib/settings/test-print";
+
+describe("updateStoreProfileSchema", () => {
+  test("accepts valid Kopi & Co. profile", () => {
+    const res = updateStoreProfileSchema.safeParse({
+      name: "Kopi & Co.",
+      address: "Jl. Senopati No. 45, Jakarta Selatan",
+      phone: "+62 812-3456-7890",
+    });
+    expect(res.success).toBe(true);
+  });
+
+  test("rejects short name, address, or phone", () => {
+    expect(
+      updateStoreProfileSchema.safeParse({
+        name: "A",
+        address: "Jl. Senopati No. 45",
+        phone: "0812345678",
+      }).success,
+    ).toBe(false);
+
+    expect(
+      updateStoreProfileSchema.safeParse({
+        name: "Kopi",
+        address: "Jl.",
+        phone: "0812345678",
+      }).success,
+    ).toBe(false);
+
+    expect(
+      updateStoreProfileSchema.safeParse({
+        name: "Kopi",
+        address: "Jl. Senopati No. 45",
+        phone: "12345",
+      }).success,
+    ).toBe(false);
+  });
+});
+
+describe("charge schemas & rules", () => {
+  test("validates PERCENTAGE bounds 0..100", () => {
+    expect(
+      upsertChargeSchema.safeParse({
+        name: "Pajak (PB1)",
+        pricingType: "PERCENTAGE",
+        value: 10,
+        autoApply: true,
+        isActive: true,
+      }).success,
+    ).toBe(true);
+
+    expect(
+      upsertChargeSchema.safeParse({
+        name: "Pajak",
+        pricingType: "PERCENTAGE",
+        value: 101,
+      }).success,
+    ).toBe(false);
+
+    expect(
+      upsertChargeSchema.safeParse({
+        name: "Pajak",
+        pricingType: "PERCENTAGE",
+        value: -1,
+      }).success,
+    ).toBe(false);
+  });
+
+  test("forces value = 0 and autoApply = false for OPEN pricing", () => {
+    expect(
+      normalizeChargeRules({
+        pricingType: "OPEN",
+        value: 15000,
+        autoApply: true,
+      }),
+    ).toEqual({ value: 0, autoApply: false });
+
+    expect(
+      normalizeChargeRules({
+        pricingType: "FIXED",
+        value: 2000,
+        autoApply: true,
+      }),
+    ).toEqual({ value: 2000, autoApply: true });
+  });
+
+  test("formats admin subtitles for all pricing types", () => {
+    expect(
+      formatChargeAdminSubtitle({
+        pricingType: "PERCENTAGE",
+        value: 10,
+        autoApply: true,
+      }),
+    ).toBe("Persentase • 10% dari subtotal • Otomatis");
+
+    expect(
+      formatChargeAdminSubtitle({
+        pricingType: "FIXED",
+        value: 2000,
+        autoApply: false,
+      }),
+    ).toBe("Nominal Tetap • Rp 2.000 • Opsional");
+
+    expect(
+      formatChargeAdminSubtitle({
+        pricingType: "OPEN",
+        value: 0,
+        autoApply: false,
+      }),
+    ).toBe("Nominal Bebas • Diisi per pesanan • Opsional");
+  });
+});
+
+describe("formatTestPrintReceipt", () => {
+  test("produces exact 32-column calibration ruler and bounded lines", () => {
+    const receipt = formatTestPrintReceipt({
+      storeName: "Kopi & Co.",
+      address: "Jl. Senopati No. 45, Jakarta Selatan",
+      phone: "+62 812-3456-7890",
+      printedAt: "2026-12-23T09:41:00+07:00",
+    });
+
+    expect(CALIBRATION_RULER_32.length).toBe(RECEIPT_COLS);
+    expect(receipt.plainText).toContain("KOPI & CO.");
+    expect(receipt.plainText).toContain("*** UJI CETAK 58MM ***");
+    expect(receipt.plainText).toContain(CALIBRATION_RULER_32);
+
+    for (const line of receipt.lines) {
+      expect(line.text.length).toBeLessThanOrEqual(RECEIPT_COLS);
+    }
+  });
+});

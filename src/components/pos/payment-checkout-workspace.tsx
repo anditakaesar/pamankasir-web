@@ -1,0 +1,665 @@
+"use client";
+
+import {
+  ArrowLeft,
+  Banknote,
+  CheckCircle2,
+  CreditCard,
+  Loader2,
+  NotebookPen,
+  Printer,
+  QrCode,
+  ShoppingBag,
+  User,
+} from "lucide-react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useCallback, useMemo, useRef, useState } from "react";
+import { useCart } from "@/components/pos/cart-provider";
+import { ReceiptPreviewModal } from "@/components/pos/receipt-preview-modal";
+import { TouchNumericKeypad } from "@/components/pos/touch-numeric-keypad";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Chip } from "@/components/ui/chip";
+import { useToast } from "@/components/ui/toast";
+import { cn, formatIdr } from "@/lib/format";
+import { formatChargeRowLabel } from "@/lib/pos/pricing";
+import { getQuickCashOptions } from "@/lib/pos/quick-cash";
+import {
+  getOrderTypeLabel,
+  type ReceiptFormatInput,
+} from "@/lib/pos/receipt-formatter";
+import type {
+  OrderDetailDto,
+  PosPaymentMethod,
+  PosStoreInfo,
+} from "@/lib/pos/types";
+
+const MAX_CASH_DIGITS = 10; // up to Rp 9.999.999.999
+
+const PAYMENT_METHODS: Array<{
+  id: PosPaymentMethod;
+  label: string;
+  icon: typeof Banknote;
+}> = [
+  { id: "CASH", label: "Tunai", icon: Banknote },
+  { id: "QRIS", label: "QRIS", icon: QrCode },
+  { id: "CARD", label: "Kartu", icon: CreditCard },
+];
+
+function parseCashDigits(digits: string): number {
+  const clean = digits.replace(/\D/g, "");
+  if (!clean) return 0;
+  return Number.parseInt(clean, 10) || 0;
+}
+
+export interface PaymentCheckoutWorkspaceProps {
+  store: PosStoreInfo;
+}
+
+export function PaymentCheckoutWorkspace({
+  store,
+}: PaymentCheckoutWorkspaceProps) {
+  const router = useRouter();
+  const { state, breakdown, totalQty, clearCart } = useCart();
+  const { showToast } = useToast();
+
+  const [paymentMethod, setPaymentMethod] = useState<PosPaymentMethod>("CASH");
+  // Tracks user cash edits anchored to the current grandTotalIdr so initial
+  // state always pre-fills cleanly with Uang Pas without effect loops.
+  const [cashOverride, setCashOverride] = useState<{
+    baseTotal: number;
+    rawDigits: string;
+    replaceOnNextDigit: boolean;
+  } | null>(null);
+
+  const [previewTimestamp, setPreviewTimestamp] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [completedOrder, setCompletedOrder] = useState<OrderDetailDto | null>(
+    null,
+  );
+
+  const idempotencyKeyRef = useRef<string | null>(null);
+  const submittingRef = useRef(false);
+
+  const effectiveCashState = useMemo(() => {
+    if (cashOverride && cashOverride.baseTotal === breakdown.grandTotalIdr) {
+      return cashOverride;
+    }
+    return {
+      baseTotal: breakdown.grandTotalIdr,
+      rawDigits: String(Math.max(0, breakdown.grandTotalIdr)),
+      replaceOnNextDigit: true,
+    };
+  }, [cashOverride, breakdown.grandTotalIdr]);
+
+  const cashReceivedIdr = parseCashDigits(effectiveCashState.rawDigits);
+  const changeDiffIdr = cashReceivedIdr - breakdown.grandTotalIdr;
+  const isCashSufficient = changeDiffIdr >= 0;
+
+  const quickCashOptions = useMemo(
+    () => getQuickCashOptions(breakdown.grandTotalIdr),
+    [breakdown.grandTotalIdr],
+  );
+
+  const handleDigit = useCallback(
+    (digit: string) => {
+      const current = effectiveCashState;
+      let nextDigits: string;
+
+      if (current.replaceOnNextDigit) {
+        nextDigits = digit === "000" ? "0" : digit;
+      } else {
+        const base = current.rawDigits === "0" ? "" : current.rawDigits;
+        const candidate = base + digit;
+        nextDigits = candidate.slice(0, MAX_CASH_DIGITS) || "0";
+      }
+
+      const normalized = nextDigits.replace(/^0+(?=\d)/, "") || "0";
+      setCashOverride({
+        baseTotal: breakdown.grandTotalIdr,
+        rawDigits: normalized,
+        replaceOnNextDigit: false,
+      });
+    },
+    [effectiveCashState, breakdown.grandTotalIdr],
+  );
+
+  const handleBackspace = useCallback(() => {
+    const trimmed = effectiveCashState.rawDigits.slice(0, -1);
+    setCashOverride({
+      baseTotal: breakdown.grandTotalIdr,
+      rawDigits: trimmed || "0",
+      replaceOnNextDigit: false,
+    });
+  }, [effectiveCashState, breakdown.grandTotalIdr]);
+
+  const handleClearCash = useCallback(() => {
+    setCashOverride({
+      baseTotal: breakdown.grandTotalIdr,
+      rawDigits: "0",
+      replaceOnNextDigit: true,
+    });
+  }, [breakdown.grandTotalIdr]);
+
+  const handleSelectQuickCash = (amount: number) => {
+    setCashOverride({
+      baseTotal: breakdown.grandTotalIdr,
+      rawDigits: String(amount),
+      replaceOnNextDigit: true,
+    });
+  };
+
+  const handleOpenPreview = () => {
+    setPreviewTimestamp(new Date().toISOString());
+  };
+
+  const handleCloseSuccessModal = useCallback(() => {
+    setCompletedOrder(null);
+    router.push("/kasir");
+  }, [router]);
+
+  const handleConfirmPayment = async () => {
+    if (submittingRef.current || state.items.length === 0) return;
+    if (paymentMethod === "CASH" && !isCashSufficient) return;
+
+    submittingRef.current = true;
+    setIsSubmitting(true);
+
+    if (!idempotencyKeyRef.current) {
+      idempotencyKeyRef.current = crypto.randomUUID();
+    }
+
+    const payload = {
+      idempotencyKey: idempotencyKeyRef.current,
+      orderType: state.orderType,
+      customerName: state.customerName.trim(),
+      note: state.orderNote.trim(),
+      discountIdr: breakdown.discountIdr,
+      paymentMethod,
+      cashReceivedIdr: paymentMethod === "CASH" ? cashReceivedIdr : null,
+      expectedGrandTotalIdr: breakdown.grandTotalIdr,
+      items: state.items.map((line) => ({
+        menuItemId: line.menuItemId,
+        selectedOptionIds: line.selectedOptions.map((opt) => opt.optionId),
+        itemNote: line.itemNote,
+        qty: line.qty,
+      })),
+      appliedChargeIds: state.appliedChargeIds,
+      openChargeAmounts: state.openChargeAmounts,
+    };
+
+    try {
+      const response = await fetch("/api/orders", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+
+      const body = (await response.json().catch(() => null)) as
+        | OrderDetailDto
+        | { error?: string; updatedGrandTotalIdr?: number }
+        | null;
+
+      if (!response.ok) {
+        // Known client/conflict failure -> rotate idempotency key for next attempt
+        idempotencyKeyRef.current = null;
+        const message =
+          body && "error" in body && typeof body.error === "string"
+            ? body.error
+            : "Gagal menyimpan pesanan. Silakan coba lagi.";
+        showToast(message, "error");
+        return;
+      }
+
+      idempotencyKeyRef.current = null;
+      const savedOrder = body as OrderDetailDto;
+      setPreviewTimestamp(null);
+      setCompletedOrder(savedOrder);
+      clearCart();
+    } catch {
+      // Keep idempotencyKeyRef so retrying after a network timeout stays safe
+      showToast(
+        "Koneksi terputus saat menyimpan pesanan. Periksa jaringan lalu coba lagi.",
+        "error",
+      );
+    } finally {
+      submittingRef.current = false;
+      setIsSubmitting(false);
+    }
+  };
+
+  const draftReceiptInput: ReceiptFormatInput | null = useMemo(() => {
+    if (!previewTimestamp) return null;
+    return {
+      store,
+      isSettled: false,
+      createdAt: previewTimestamp,
+      orderType: state.orderType,
+      customerName: state.customerName,
+      orderNote: state.orderNote,
+      items: state.items.map((line) => ({
+        qty: line.qty,
+        name: line.name,
+        variantSummary: line.variantSummary,
+        itemNote: line.itemNote,
+        lineTotalIdr: line.unitPriceIdr * line.qty,
+      })),
+      subtotalIdr: breakdown.subtotalIdr,
+      discountIdr: breakdown.discountIdr,
+      appliedCharges: breakdown.appliedCharges,
+      grandTotalIdr: breakdown.grandTotalIdr,
+      paymentMethod,
+    };
+  }, [
+    store,
+    previewTimestamp,
+    state.orderType,
+    state.customerName,
+    state.orderNote,
+    state.items,
+    breakdown,
+    paymentMethod,
+  ]);
+
+  const settledReceiptInput: ReceiptFormatInput | null = useMemo(() => {
+    if (!completedOrder) return null;
+    return {
+      store,
+      isSettled: true,
+      orderNumber: completedOrder.orderNumber,
+      createdAt: completedOrder.createdAt,
+      orderType: completedOrder.orderType,
+      customerName: completedOrder.customerName,
+      orderNote: completedOrder.note,
+      items: completedOrder.items.map((item) => ({
+        qty: item.qty,
+        name: item.itemName,
+        variantSummary: item.variantSummary,
+        itemNote: item.itemNote,
+        lineTotalIdr: item.lineTotalIdr,
+      })),
+      subtotalIdr: completedOrder.subtotalIdr,
+      discountIdr: completedOrder.discountIdr,
+      appliedCharges: completedOrder.charges.map((chg) => ({
+        name: chg.chargeName,
+        pricingType: chg.pricingType,
+        rateOrValue: chg.rateOrValue,
+        amountIdr: chg.amountIdr,
+      })),
+      grandTotalIdr: completedOrder.grandTotalIdr,
+      paymentMethod: completedOrder.paymentMethod,
+      cashReceivedIdr: completedOrder.cashReceivedIdr,
+      changeDueIdr: completedOrder.changeDueIdr,
+    };
+  }, [completedOrder, store]);
+
+  const isEmptyCart = state.items.length === 0 && !completedOrder;
+  const canConfirm =
+    state.items.length > 0 &&
+    !isSubmitting &&
+    (paymentMethod !== "CASH" || isCashSufficient);
+
+  const customerLabel = state.customerName.trim() || "Pelanggan Umum";
+  const orderTypeLabel = getOrderTypeLabel(state.orderType);
+
+  if (isEmptyCart) {
+    return (
+      <div className="flex h-full flex-col items-center justify-center bg-canvas px-6 py-12 text-center">
+        <div className="flex size-16 items-center justify-center rounded-2xl bg-surface-tonal text-ink-muted">
+          <ShoppingBag className="size-8" aria-hidden="true" />
+        </div>
+        <h1 className="mt-5 text-xl font-bold text-ink-primary">
+          Tidak ada pesanan aktif
+        </h1>
+        <p className="mt-2 max-w-sm text-sm text-ink-secondary">
+          Pilih menu terlebih dahulu di halaman Kasir sebelum melanjutkan ke
+          pembayaran.
+        </p>
+        <Link
+          href="/kasir"
+          className="mt-6 inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary px-5 text-sm font-semibold text-white transition-colors hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+        >
+          <ArrowLeft className="size-4" aria-hidden="true" />
+          Kembali ke Kasir
+        </Link>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex h-full min-h-0 flex-col bg-canvas">
+      {/* Top Bar (72px) */}
+      <header className="flex min-h-[72px] shrink-0 items-center justify-between gap-4 border-b border-border-subtle bg-surface px-5 py-3">
+        <div className="flex min-w-0 items-center gap-3">
+          <Link
+            href="/kasir"
+            aria-label="Kembali ke Kasir"
+            className="inline-flex size-11 shrink-0 items-center justify-center rounded-xl border border-border-subtle bg-surface text-ink-primary transition-colors hover:bg-surface-tonal focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+          >
+            <ArrowLeft className="size-5" aria-hidden="true" />
+          </Link>
+          <div className="min-w-0">
+            <h1 className="truncate text-xl font-bold text-ink-primary">
+              Pembayaran
+            </h1>
+            <p className="truncate text-xs text-ink-secondary">
+              Pesanan Baru • {customerLabel} • {orderTypeLabel}
+            </p>
+          </div>
+        </div>
+
+        <Button
+          variant="outlined"
+          onClick={handleOpenPreview}
+          disabled={state.items.length === 0}
+          className="shrink-0"
+        >
+          <Printer className="size-4 shrink-0" aria-hidden="true" />
+          <span>Pratinjau Struk</span>
+        </Button>
+      </header>
+
+      {/* Main 2-Column Checkout Body */}
+      <div className="min-h-0 flex-1 overflow-y-auto p-5">
+        <div className="mx-auto flex h-full max-w-[1160px] flex-col gap-5 lg:flex-row lg:overflow-hidden">
+          {/* Left Column: Order Summary (440px on lg+) */}
+          <section
+            aria-label="Ringkasan pesanan"
+            className="flex min-h-0 flex-col rounded-2xl border border-border-subtle bg-surface lg:w-[440px] lg:shrink-0"
+          >
+            <div className="flex shrink-0 items-center justify-between gap-2 border-b border-border-subtle px-5 py-4">
+              <h2 className="text-base font-bold text-ink-primary">
+                Ringkasan Pesanan
+              </h2>
+              <Badge variant="primary" className="tabular-nums">
+                {totalQty} item
+              </Badge>
+            </div>
+
+            <div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1 border-b border-border-subtle bg-surface-subtle px-5 py-3 text-xs text-ink-secondary">
+              <span className="inline-flex items-center gap-1.5 font-medium text-ink-primary">
+                <User className="size-3.5 text-ink-muted" aria-hidden="true" />
+                {customerLabel}
+              </span>
+              <Badge variant="neutral">{orderTypeLabel}</Badge>
+            </div>
+
+            <div className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto px-5 py-4">
+              {state.items.map((line) => (
+                <div
+                  key={line.lineKey}
+                  className="flex items-start justify-between gap-3 rounded-xl border border-border-subtle bg-surface-subtle p-3"
+                >
+                  <div className="flex min-w-0 items-start gap-2.5">
+                    <span className="inline-flex h-7 min-w-7 shrink-0 items-center justify-center rounded-lg bg-active-pill px-1.5 text-xs font-bold text-on-primary-container tabular-nums">
+                      {line.qty}×
+                    </span>
+                    <div className="min-w-0">
+                      <p className="text-sm font-semibold text-ink-primary">
+                        {line.name}
+                      </p>
+                      {line.variantSummary ? (
+                        <p className="mt-0.5 text-xs text-ink-secondary">
+                          {line.variantSummary}
+                        </p>
+                      ) : null}
+                      {line.itemNote ? (
+                        <p className="mt-0.5 text-xs text-ink-muted italic">
+                          Catatan: {line.itemNote}
+                        </p>
+                      ) : null}
+                    </div>
+                  </div>
+                  <span className="shrink-0 text-sm font-semibold text-ink-primary tabular-nums">
+                    {formatIdr(line.unitPriceIdr * line.qty)}
+                  </span>
+                </div>
+              ))}
+
+              {state.orderNote.trim() ? (
+                <div className="flex items-start gap-2 rounded-xl border border-dashed border-border-strong bg-canvas px-3 py-2.5 text-xs text-ink-secondary">
+                  <NotebookPen
+                    className="mt-0.5 size-3.5 shrink-0 text-ink-muted"
+                    aria-hidden="true"
+                  />
+                  <span>{state.orderNote.trim()}</span>
+                </div>
+              ) : null}
+            </div>
+
+            <div className="flex shrink-0 flex-col gap-2 border-t border-border-subtle bg-canvas px-5 py-4 text-sm">
+              <div className="flex items-center justify-between text-ink-secondary">
+                <span>Subtotal ({totalQty} item)</span>
+                <span className="font-medium text-ink-primary tabular-nums">
+                  {formatIdr(breakdown.subtotalIdr)}
+                </span>
+              </div>
+              {breakdown.discountIdr > 0 ? (
+                <div className="flex items-center justify-between text-ink-secondary">
+                  <span>Diskon</span>
+                  <span className="font-medium text-danger tabular-nums">
+                    -{formatIdr(breakdown.discountIdr)}
+                  </span>
+                </div>
+              ) : null}
+              {breakdown.appliedCharges.map((chg) => (
+                <div
+                  key={chg.chargeId}
+                  className="flex items-center justify-between text-ink-secondary"
+                >
+                  <span>{formatChargeRowLabel(chg)}</span>
+                  <span className="font-medium text-ink-primary tabular-nums">
+                    {formatIdr(chg.amountIdr)}
+                  </span>
+                </div>
+              ))}
+              <div className="my-1 border-t border-border-subtle" />
+              <div className="flex items-center justify-between">
+                <span className="font-bold text-ink-primary">
+                  Total Tagihan
+                </span>
+                <span className="text-lg font-bold text-primary tabular-nums">
+                  {formatIdr(breakdown.grandTotalIdr)}
+                </span>
+              </div>
+            </div>
+          </section>
+
+          {/* Right Column: Payment Console */}
+          <section
+            aria-label="Konsol pembayaran"
+            className="flex min-h-0 flex-1 flex-col gap-4 rounded-2xl border border-border-subtle bg-surface p-5 lg:overflow-y-auto"
+          >
+            {/* Total & Live Change Banner */}
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-primary-container px-5 py-4">
+              <div>
+                <p className="text-xs font-semibold tracking-wide text-on-primary-container/80 uppercase">
+                  Total Tagihan
+                </p>
+                <p className="mt-0.5 text-[28px]/tight font-bold text-on-primary-container tabular-nums">
+                  {formatIdr(breakdown.grandTotalIdr)}
+                </p>
+              </div>
+
+              {paymentMethod === "CASH" ? (
+                <div className="flex flex-col items-start rounded-xl bg-surface px-4 py-2 shadow-xs sm:items-end">
+                  <span className="text-[11px] font-medium text-ink-secondary">
+                    {isCashSufficient ? "Kembalian" : "Kekurangan"}
+                  </span>
+                  <span
+                    className={cn(
+                      "text-lg font-bold tabular-nums",
+                      isCashSufficient ? "text-success" : "text-danger",
+                    )}
+                  >
+                    {isCashSufficient
+                      ? formatIdr(changeDiffIdr)
+                      : `Kurang ${formatIdr(Math.abs(changeDiffIdr))}`}
+                  </span>
+                </div>
+              ) : (
+                <div className="flex items-center gap-2 rounded-xl bg-surface px-4 py-2.5 text-sm font-semibold text-primary shadow-xs">
+                  <CheckCircle2
+                    className="size-4 shrink-0"
+                    aria-hidden="true"
+                  />
+                  <span>Nominal Pas</span>
+                </div>
+              )}
+            </div>
+
+            {/* Payment Method Selector */}
+            <div className="flex flex-col gap-2">
+              <span className="text-xs font-semibold tracking-wide text-ink-secondary uppercase">
+                Metode Pembayaran
+              </span>
+              <div className="grid grid-cols-3 gap-2.5">
+                {PAYMENT_METHODS.map(({ id, label, icon: Icon }) => {
+                  const selected = paymentMethod === id;
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      aria-pressed={selected}
+                      onClick={() => setPaymentMethod(id)}
+                      className={cn(
+                        "inline-flex min-h-[52px] cursor-pointer items-center justify-center gap-2 rounded-xl border px-3 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary",
+                        selected
+                          ? "border-primary bg-active-pill text-on-primary-container"
+                          : "border-border-subtle bg-surface text-ink-secondary hover:border-border-strong hover:text-ink-primary",
+                      )}
+                    >
+                      <Icon className="size-4 shrink-0" aria-hidden="true" />
+                      <span>{label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Cash Entry Console or Non-Cash Verification Card */}
+            {paymentMethod === "CASH" ? (
+              <div className="flex flex-1 flex-col gap-3">
+                <div className="flex flex-col gap-1.5">
+                  <span className="text-xs font-semibold tracking-wide text-ink-secondary uppercase">
+                    Uang Diterima
+                  </span>
+                  <div className="flex min-h-[52px] items-center justify-between rounded-xl border-2 border-primary bg-surface px-4">
+                    <span className="text-sm font-semibold text-ink-muted">
+                      Rp
+                    </span>
+                    <span
+                      aria-live="polite"
+                      className="text-2xl font-bold text-ink-primary tabular-nums"
+                    >
+                      {formatIdr(cashReceivedIdr).replace(/^Rp\s*/, "")}
+                    </span>
+                  </div>
+                </div>
+
+                {/* Quick Cash Chips */}
+                <div
+                  className="flex flex-wrap gap-2"
+                  aria-label="Nominal cepat"
+                >
+                  {quickCashOptions.map((opt) => {
+                    const isSelected = cashReceivedIdr === opt.amount;
+                    return (
+                      <Chip
+                        key={`${opt.label}-${opt.amount}`}
+                        selected={isSelected}
+                        showCheck={false}
+                        onClick={() => handleSelectQuickCash(opt.amount)}
+                        className="px-3.5 text-xs font-semibold tabular-nums"
+                      >
+                        {opt.label}
+                      </Chip>
+                    );
+                  })}
+                </div>
+
+                {/* Touch Numeric Keypad */}
+                <div className="mt-auto pt-1">
+                  <TouchNumericKeypad
+                    onDigit={handleDigit}
+                    onBackspace={handleBackspace}
+                    onClear={handleClearCash}
+                    disabled={isSubmitting}
+                    keyboardEnabled={
+                      !previewTimestamp && !completedOrder && !isSubmitting
+                    }
+                  />
+                </div>
+              </div>
+            ) : (
+              <div className="flex flex-1 flex-col items-center justify-center rounded-2xl border border-dashed border-border-strong bg-surface-subtle px-6 py-10 text-center">
+                <div className="flex size-14 items-center justify-center rounded-2xl bg-active-pill text-primary">
+                  {paymentMethod === "QRIS" ? (
+                    <QrCode className="size-7" aria-hidden="true" />
+                  ) : (
+                    <CreditCard className="size-7" aria-hidden="true" />
+                  )}
+                </div>
+                <h3 className="mt-4 text-base font-bold text-ink-primary">
+                  Pembayaran {paymentMethod === "QRIS" ? "QRIS" : "Kartu"}
+                </h3>
+                <p className="mt-1 text-2xl font-bold text-primary tabular-nums">
+                  {formatIdr(breakdown.grandTotalIdr)}
+                </p>
+                <p className="mt-2 max-w-sm text-sm text-ink-secondary">
+                  Pastikan pembayaran{" "}
+                  {paymentMethod === "QRIS"
+                    ? "QRIS telah terkonfirmasi masuk"
+                    : "pada mesin EDC telah berhasil"}{" "}
+                  sebelum menekan tombol konfirmasi.
+                </p>
+              </div>
+            )}
+
+            {/* Confirm CTA */}
+            <Button
+              size="lg"
+              disabled={!canConfirm}
+              onClick={handleConfirmPayment}
+              className="mt-1 min-h-[52px] w-full shrink-0 tabular-nums"
+            >
+              {isSubmitting ? (
+                <>
+                  <Loader2
+                    className="size-4 shrink-0 animate-spin"
+                    aria-hidden="true"
+                  />
+                  <span>Memproses Pembayaran...</span>
+                </>
+              ) : (
+                <span>
+                  Konfirmasi Pembayaran • {formatIdr(breakdown.grandTotalIdr)}
+                </span>
+              )}
+            </Button>
+          </section>
+        </div>
+      </div>
+
+      {/* Pre-payment Unsettled Receipt Preview */}
+      {previewTimestamp && draftReceiptInput && !completedOrder ? (
+        <ReceiptPreviewModal
+          open
+          onClose={() => setPreviewTimestamp(null)}
+          receiptInput={draftReceiptInput}
+        />
+      ) : null}
+
+      {/* Post-payment Settled Receipt Success Modal */}
+      {completedOrder && settledReceiptInput ? (
+        <ReceiptPreviewModal
+          open
+          successBanner
+          onClose={handleCloseSuccessModal}
+          receiptInput={settledReceiptInput}
+        />
+      ) : null}
+    </div>
+  );
+}

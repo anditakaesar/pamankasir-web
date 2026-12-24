@@ -120,3 +120,60 @@ export interface PriceBreakdown {
   chargesTotalIdr: number;
   grandTotalIdr: number;
 }
+
+export type PosPaymentMethod = "CASH" | "QRIS" | "CARD";
+
+export type PosOrderStatus = "OPEN" | "PAID" | "VOID";
+
+export type OrderDatePreset = "today" | "yesterday" | "last7days";
+
+export interface OrderItemDto {
+  id: string;
+  menuItemId: string | null;
+  itemName: string;
+  unitPriceIdr: number;
+  variantSummary: string;
+  itemNote: string;
+  qty: number;
+  lineTotalIdr: number;
+}
+
+export interface OrderChargeDto {
+  id: string;
+  chargeId: string | null;
+  chargeName: string;
+  pricingType: PosChargePricingType;
+  rateOrValue: number;
+  amountIdr: number;
+}
+
+export interface OrderDetailDto {
+  id: string;
+  orderNumber: string;
+  orderType: PosOrderType;
+  customerName: string;
+  note: string;
+  subtotalIdr: number;
+  discountIdr: number;
+  chargesTotalIdr: number;
+  grandTotalIdr: number;
+  paymentMethod: PosPaymentMethod;
+  cashReceivedIdr: number | null;
+  changeDueIdr: number | null;
+  status: PosOrderStatus;
+  createdAt: string;
+  items: OrderItemDto[];
+  charges: OrderChargeDto[];
+}
+
+export interface OrdersKpiDto {
+  totalSalesIdr: number;
+  completedCount: number;
+  averageOrderIdr: number;
+}
+
+export interface OrdersListResponse {
+  kpi: OrdersKpiDto;
+  orders: OrderDetailDto[];
+  nextCursor: string | null;
+}

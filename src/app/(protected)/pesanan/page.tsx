@@ -1,11 +1,37 @@
-import { RouteStub } from "@/components/layout/route-stub";
+import { OrdersHistoryWorkspace } from "@/components/orders/orders-history-workspace";
+import { requireSession } from "@/lib/auth-guard";
+import { prisma } from "@/lib/db";
+import { getOrdersListAndKpis } from "@/lib/pos/order-queries";
 
-export default function PesananPage() {
+export default async function PesananPage() {
+  const session = await requireSession();
+  const [store, initialData] = await Promise.all([
+    prisma.store.findUnique({
+      where: { id: session.storeId },
+      select: {
+        id: true,
+        name: true,
+        address: true,
+        phone: true,
+      },
+    }),
+    getOrdersListAndKpis({
+      storeId: session.storeId,
+      datePreset: "today",
+    }),
+  ]);
+
   return (
-    <RouteStub
-      title="Pesanan"
-      description="Ringkasan KPI harian (WIB), riwayat transaksi, dan cetak ulang struk 58mm."
-      milestone="M3 — Checkout, Print & Orders"
+    <OrdersHistoryWorkspace
+      store={
+        store ?? {
+          id: session.storeId,
+          name: "Paman Kasir",
+          address: "",
+          phone: "",
+        }
+      }
+      initialData={initialData}
     />
   );
 }

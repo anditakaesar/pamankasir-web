@@ -1,0 +1,232 @@
+"use client";
+
+import { NotebookPen, Printer, ReceiptText } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { formatIdr } from "@/lib/format";
+import { formatChargeRowLabel } from "@/lib/pos/pricing";
+import {
+  getOrderTypeLabel,
+  getPaymentMethodLabel,
+} from "@/lib/pos/receipt-formatter";
+import type { OrderDetailDto } from "@/lib/pos/types";
+import { formatWibDisplayDateTime } from "@/lib/pos/wib-date";
+
+export interface OrderDetailPaneProps {
+  order: OrderDetailDto | null;
+  onReprint: (order: OrderDetailDto) => void;
+  hideHeader?: boolean;
+}
+
+export function OrderDetailPane({
+  order,
+  onReprint,
+  hideHeader = false,
+}: OrderDetailPaneProps) {
+  if (!order) {
+    return (
+      <div className="flex h-full flex-col items-center justify-center bg-surface px-8 py-12 text-center">
+        <div className="flex size-14 items-center justify-center rounded-2xl bg-surface-tonal text-ink-muted">
+          <ReceiptText className="size-7" aria-hidden="true" />
+        </div>
+        <h2 className="mt-4 text-base font-bold text-ink-primary">
+          Pilih transaksi untuk melihat rincian
+        </h2>
+        <p className="mt-1.5 max-w-xs text-sm text-ink-secondary">
+          Ketuk salah satu pesanan di daftar sebelah kiri untuk melihat detail
+          struk dan cetak ulang.
+        </p>
+      </div>
+    );
+  }
+
+  const totalQty = order.items.reduce((sum, item) => sum + item.qty, 0);
+  const customerLabel = order.customerName.trim() || "Pelanggan Umum";
+
+  return (
+    <div className="flex h-full flex-col bg-surface">
+      {/* Header */}
+      <div className="flex shrink-0 flex-col gap-3 border-b border-border-subtle px-5 py-4">
+        {!hideHeader ? (
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <h2 className="text-xl font-bold text-ink-primary tabular-nums">
+                {order.orderNumber}
+              </h2>
+              <p className="mt-0.5 text-xs text-ink-secondary">
+                {formatWibDisplayDateTime(order.createdAt)}
+              </p>
+            </div>
+            <Badge
+              variant={order.status === "PAID" ? "success" : "danger"}
+              className="shrink-0"
+            >
+              {order.status === "PAID" ? "Lunas" : order.status}
+            </Badge>
+          </div>
+        ) : (
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-xs text-ink-secondary">
+              {formatWibDisplayDateTime(order.createdAt)}
+            </p>
+            <Badge variant={order.status === "PAID" ? "success" : "danger"}>
+              {order.status === "PAID" ? "Lunas" : order.status}
+            </Badge>
+          </div>
+        )}
+
+        {/* 3-col Metadata Bar */}
+        <div className="grid grid-cols-3 gap-2 rounded-xl bg-surface-subtle p-3 text-xs">
+          <div className="min-w-0">
+            <p className="text-ink-muted">Pelanggan</p>
+            <p className="mt-0.5 truncate font-semibold text-ink-primary">
+              {customerLabel}
+            </p>
+          </div>
+          <div className="min-w-0">
+            <p className="text-ink-muted">Tipe Pesanan</p>
+            <p className="mt-0.5 truncate font-semibold text-ink-primary">
+              {getOrderTypeLabel(order.orderType)}
+            </p>
+          </div>
+          <div className="min-w-0">
+            <p className="text-ink-muted">Pembayaran</p>
+            <p className="mt-0.5 truncate font-semibold text-ink-primary">
+              {getPaymentMethodLabel(order.paymentMethod)}
+            </p>
+          </div>
+        </div>
+      </div>
+
+      {/* Scrollable Items Breakdown */}
+      <div className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto px-5 py-4">
+        <div className="flex items-center justify-between">
+          <span className="text-xs font-semibold tracking-wide text-ink-secondary uppercase tabular-nums">
+            Rincian Item ({totalQty})
+          </span>
+        </div>
+
+        {order.items.map((item) => (
+          <div
+            key={item.id}
+            className="flex items-start justify-between gap-3 rounded-xl border border-border-subtle bg-surface-subtle p-3"
+          >
+            <div className="flex min-w-0 items-start gap-2.5">
+              <span className="inline-flex h-7 min-w-7 shrink-0 items-center justify-center rounded-lg bg-active-pill px-1.5 text-xs font-bold text-on-primary-container tabular-nums">
+                {item.qty}×
+              </span>
+              <div className="min-w-0">
+                <p className="text-sm font-semibold text-ink-primary">
+                  {item.itemName}
+                </p>
+                {item.variantSummary ? (
+                  <p className="mt-0.5 text-xs text-ink-secondary">
+                    {item.variantSummary}
+                  </p>
+                ) : null}
+                {item.itemNote ? (
+                  <p className="mt-0.5 text-xs text-ink-muted italic">
+                    Catatan: {item.itemNote}
+                  </p>
+                ) : null}
+              </div>
+            </div>
+            <span className="shrink-0 text-sm font-semibold text-ink-primary tabular-nums">
+              {formatIdr(item.lineTotalIdr)}
+            </span>
+          </div>
+        ))}
+
+        {order.note.trim() ? (
+          <div className="flex items-start gap-2 rounded-xl border border-dashed border-border-strong bg-canvas px-3 py-2.5 text-xs text-ink-secondary">
+            <NotebookPen
+              className="mt-0.5 size-3.5 shrink-0 text-ink-muted"
+              aria-hidden="true"
+            />
+            <span>{order.note.trim()}</span>
+          </div>
+        ) : null}
+      </div>
+
+      {/* Bottom Receipt Totals & Reprint CTA */}
+      <div className="flex shrink-0 flex-col gap-3 border-t border-border-subtle bg-surface px-5 py-4">
+        <div className="flex flex-col gap-1.5 rounded-xl bg-canvas p-3.5 text-sm">
+          <div className="flex items-center justify-between text-ink-secondary">
+            <span>Subtotal ({totalQty} item)</span>
+            <span className="font-medium text-ink-primary tabular-nums">
+              {formatIdr(order.subtotalIdr)}
+            </span>
+          </div>
+
+          {order.discountIdr > 0 ? (
+            <div className="flex items-center justify-between text-ink-secondary">
+              <span>Diskon</span>
+              <span className="font-medium text-danger tabular-nums">
+                -{formatIdr(order.discountIdr)}
+              </span>
+            </div>
+          ) : null}
+
+          {order.charges.map((chg) => (
+            <div
+              key={chg.id}
+              className="flex items-center justify-between text-ink-secondary"
+            >
+              <span>
+                {formatChargeRowLabel({
+                  chargeId: chg.chargeId ?? chg.id,
+                  name: chg.chargeName,
+                  pricingType: chg.pricingType,
+                  rateOrValue: chg.rateOrValue,
+                  amountIdr: chg.amountIdr,
+                })}
+              </span>
+              <span className="font-medium text-ink-primary tabular-nums">
+                {formatIdr(chg.amountIdr)}
+              </span>
+            </div>
+          ))}
+
+          <div className="my-1 border-t border-border-subtle" />
+
+          <div className="flex items-center justify-between">
+            <span className="font-bold text-ink-primary">Total Dibayar</span>
+            <span className="text-base font-bold text-primary tabular-nums">
+              {formatIdr(order.grandTotalIdr)}
+            </span>
+          </div>
+
+          {order.paymentMethod === "CASH" &&
+          typeof order.cashReceivedIdr === "number" ? (
+            <div className="mt-1 flex flex-col gap-1 border-t border-dashed border-border-strong pt-2 text-xs text-ink-secondary">
+              <div className="flex items-center justify-between">
+                <span>Tunai Diterima</span>
+                <span className="font-medium text-ink-primary tabular-nums">
+                  {formatIdr(order.cashReceivedIdr)}
+                </span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span>Kembalian</span>
+                <span className="font-semibold text-success tabular-nums">
+                  {formatIdr(
+                    typeof order.changeDueIdr === "number"
+                      ? order.changeDueIdr
+                      : Math.max(
+                          0,
+                          order.cashReceivedIdr - order.grandTotalIdr,
+                        ),
+                  )}
+                </span>
+              </div>
+            </div>
+          ) : null}
+        </div>
+
+        <Button size="lg" onClick={() => onReprint(order)} className="w-full">
+          <Printer className="size-4 shrink-0" aria-hidden="true" />
+          <span>Cetak Ulang Struk</span>
+        </Button>
+      </div>
+    </div>
+  );
+}

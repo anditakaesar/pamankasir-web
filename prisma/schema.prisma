@@ -249,6 +249,7 @@ model Order {
   changeDueIdr    Int?
   status          OrderStatus   @default(PAID)
   createdById     String?
+  idempotencyKey  String?
   createdAt       DateTime      @default(now())
   store           Store         @relation(fields: [storeId], references: [id], onDelete: Cascade)
   createdBy       User?         @relation(fields: [createdById], references: [id], onDelete: SetNull)
@@ -256,6 +257,7 @@ model Order {
   charges         OrderCharge[]
 
   @@unique([storeId, orderNumber])
+  @@unique([storeId, idempotencyKey])
   @@index([storeId, createdAt])
 }
 

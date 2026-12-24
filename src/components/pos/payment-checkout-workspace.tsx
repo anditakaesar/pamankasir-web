@@ -22,7 +22,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
 import { useToast } from "@/components/ui/toast";
-import { cn, formatIdr } from "@/lib/format";
+import { cn, formatIdr, generateUuidV4 } from "@/lib/format";
 import { formatChargeRowLabel } from "@/lib/pos/pricing";
 import { getQuickCashOptions } from "@/lib/pos/quick-cash";
 import {
@@ -167,7 +167,7 @@ export function PaymentCheckoutWorkspace({
     setIsSubmitting(true);
 
     if (!idempotencyKeyRef.current) {
-      idempotencyKeyRef.current = crypto.randomUUID();
+      idempotencyKeyRef.current = generateUuidV4();
     }
 
     const payload = {

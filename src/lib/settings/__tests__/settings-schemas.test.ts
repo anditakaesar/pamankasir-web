@@ -5,6 +5,7 @@ import {
   MAX_WHATSAPP_TEMPLATE_LEN,
   normalizeChargeRules,
   updateStoreLanguageSchema,
+  updateStorePrintModeSchema,
   updateStoreProfileSchema,
   updateStoreWhatsappSchema,
   upsertChargeSchema,
@@ -188,6 +189,25 @@ describe("updateStoreLanguageSchema", () => {
     ).toBe(true);
     expect(
       updateStoreLanguageSchema.safeParse({ language: "JP" }).success,
+    ).toBe(false);
+  });
+});
+
+describe("updateStorePrintModeSchema", () => {
+  test("accepts valid print modes and rejects invalid ones", () => {
+    expect(
+      updateStorePrintModeSchema.safeParse({ printMode: "BROWSER_58MM" })
+        .success,
+    ).toBe(true);
+    expect(
+      updateStorePrintModeSchema.safeParse({ printMode: "WEB_BLUETOOTH" })
+        .success,
+    ).toBe(true);
+    expect(
+      updateStorePrintModeSchema.safeParse({ printMode: "WEB_USB" }).success,
+    ).toBe(true);
+    expect(
+      updateStorePrintModeSchema.safeParse({ printMode: "AIRPRINT" }).success,
     ).toBe(false);
   });
 });

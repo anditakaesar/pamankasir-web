@@ -10,6 +10,20 @@ export const whatsappChannelSchema = z.enum(["WA_WEB", "CLIPBOARD"]);
 
 export const appLanguageSchema = z.enum(["ID", "EN"]);
 
+export const printModeSchema = z.enum([
+  "BROWSER_58MM",
+  "WEB_BLUETOOTH",
+  "WEB_USB",
+]);
+
+export const updateStorePrintModeSchema = z.object({
+  printMode: printModeSchema,
+});
+
+export type UpdateStorePrintModeInput = z.infer<
+  typeof updateStorePrintModeSchema
+>;
+
 export const updateStoreLanguageSchema = z.object({
   language: appLanguageSchema,
 });

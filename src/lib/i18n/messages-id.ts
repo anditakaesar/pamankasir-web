@@ -276,6 +276,8 @@ export const messagesId = {
   "settings.activeSessionWithEmail": "{email} • Sesi aktif",
   "settings.chargesSubtitle": "{count} aturan dikonfigurasi",
   "settings.printerSubtitle": "Cetak Browser aktif",
+  "settings.printerSubtitleBluetooth": "Web Bluetooth (ESC/POS)",
+  "settings.printerSubtitleUsb": "WebUSB (ESC/POS)",
   "settings.whatsappSubtitleWeb": "WhatsApp Web (wa.me)",
   "settings.whatsappSubtitleClipboard": "Salin ke Clipboard",
   "settings.languageSubtitleId": "Bahasa Indonesia",
@@ -318,8 +320,85 @@ export const messagesId = {
   // Printer (/pengaturan/printer)
   "printer.title": "Printer Thermal (58mm)",
   "printer.subtitle":
-    "Uji cetak struk 58mm menggunakan dialog cetak browser standar.",
+    "Hubungkan printer 58mm melalui Web Bluetooth / USB atau gunakan cetak browser.",
   "printer.testPrint": "Uji Cetak 58mm",
+  "printer.testPrintShort": "Cetak Uji",
+  "printer.printing": "Mengirim...",
+  "printer.refresh": "Muat Ulang",
+  "printer.refreshShort": "Segarkan",
+  "printer.connectCta": "Hubungkan Printer",
+  "printer.connectNewMobile": "Hubungkan Printer Baru",
+  "printer.connectBluetooth": "Web Bluetooth (BLE)",
+  "printer.connectBluetoothDesc":
+    "Untuk printer thermal 58mm BLE (RPP02N, MPT-II)",
+  "printer.connectUsb": "WebUSB (Kabel)",
+  "printer.connectUsbDesc": "Untuk printer thermal USB kelas 0x07",
+  "printer.optionUnsupported": "Tidak didukung di browser ini",
+  "printer.disconnect": "Putuskan",
+  "printer.statusConnected": "Terhubung",
+  "printer.statusConnecting": "Menyambung...",
+  "printer.statusBrowserMode": "Mode Browser",
+  "printer.selectedTitle": "Terpilih: {name}",
+  "printer.selectedMeta": "{transport} • {address} • Kertas 58mm (32 kolom)",
+  "printer.defaultSavedHint":
+    "Disimpan sebagai printer utama untuk cetak struk otomatis.",
+  "printer.browserFallbackActiveTitle": "Cetak Browser (Thermal 58mm)",
+  "printer.browserFallbackActiveMeta":
+    "Belum ada printer BLE/USB terhubung. Cetak struk otomatis memakai dialog cetak browser 58mm.",
+  "printer.savedDevicesTitle": "Perangkat Printer Tersimpan ({count})",
+  "printer.savedDevicesSubtitle": "Web Bluetooth & WebUSB",
+  "printer.emptyDevicesTitle": "Belum ada printer tersimpan",
+  "printer.emptyDevicesDesc":
+    "Hubungkan printer BLE atau USB pada browser Chromium (HTTPS), atau lanjutkan memakai Cetak Browser 58mm.",
+  "printer.primaryPrinterBadge": "Printer Utama",
+  "printer.activeShortBadge": "Aktif",
+  "printer.selectDevice": "Pilih",
+  "printer.removeDeviceAria": "Hapus printer tersimpan {name}",
+  "printer.fallbackTitle": "Fallback Cetak Browser (58mm)",
+  "printer.fallbackDesc":
+    "Gunakan dialog cetak browser dengan tata letak kertas 58mm otomatis jika Web Bluetooth / USB tidak tersedia.",
+  "printer.mobileBrowserTitle": "Cetak Browser 58mm",
+  "printer.mobileBrowserDesc":
+    "Gunakan dialog cetak browser 58mm jika Web Bluetooth atau USB tidak tersedia",
+  "printer.colsPill": "32 kolom",
+  "printer.unsupportedBrowserNotice":
+    "Browser ini (mis. Safari/iPadOS) belum mendukung Web Bluetooth atau WebUSB. Cetak Browser 58mm tetap aktif tanpa kendala.",
+  "printer.insecureContextNotice":
+    "Web Bluetooth dan WebUSB memerlukan koneksi HTTPS atau localhost. Gunakan Cetak Browser 58mm pada koneksi HTTP ini.",
+  "printer.guideToggleTitle": "Panduan Dialog Cetak Browser & Pratinjau 58mm",
+  "printer.guideToggleSubtitle":
+    "Checklist pengaturan Chrome/Edge/Safari serta penggaris kalibrasi 32 karakter.",
+  "printer.guideIntro":
+    "Saat dialog cetak terbuka pada Chrome, Edge, atau Safari, pastikan pengaturan berikut agar lebar 32 kolom tercetak pas:",
+  "printer.guidePaperSize":
+    "Ukuran kertas: pilih 58mm / Roll 58 (sesuai driver printer thermal).",
+  "printer.guideMargin": "Margin: atur ke Tidak ada / None.",
+  "printer.guideHeaders":
+    "Header & footer: nonaktifkan agar URL dan tanggal browser tidak ikut tercetak.",
+  "printer.guideScale":
+    "Skala: gunakan 100% (default) agar garis penggaris 32 karakter tidak terpotong.",
+  "printer.previewStripTitle": "Pratinjau Struk Uji 58mm",
+  "printer.previewStripAria": "Pratinjau struk uji thermal 58mm",
+  "printer.bluetoothUnsupported": "Browser ini tidak mendukung Web Bluetooth.",
+  "printer.usbUnsupported": "Browser ini tidak mendukung WebUSB.",
+  "printer.connectFailed": "Gagal menghubungkan printer thermal.",
+  "printer.connectedToast": "Terhubung ke {name}.",
+  "printer.disconnectedToast": "Koneksi ke {name} diputus.",
+  "printer.deviceRemovedToast": "Printer dihapus dari daftar tersimpan.",
+  "printer.refreshNoDeviceToast": "Belum ada printer tersimpan yang tersedia.",
+  "printer.sentToast": "Struk dikirim ke {name}.",
+  "printer.printFailed": "Gagal mengirim data ke printer thermal.",
+  "printer.fallbackAfterError":
+    "Printer langsung gagal merespons. Membuka dialog cetak browser 58mm.",
+  "printer.noPrinterNoFallback":
+    "Belum ada printer terhubung dan fallback browser dinonaktifkan.",
+  "printer.issueCoverOpen":
+    "Tutup printer terbuka. Tutup kembali lalu coba cetak.",
+  "printer.issuePaperOut":
+    "Kertas printer habis. Isi ulang gulungan 58mm lalu coba cetak.",
+  "printer.issueOffline": "Printer sedang offline atau sibuk.",
+  "printer.issueGeneric":
+    "Printer melaporkan gangguan. Periksa kondisi perangkat.",
 
   // WhatsApp Settings (/pengaturan/whatsapp)
   "whatsapp.title": "Template WhatsApp",

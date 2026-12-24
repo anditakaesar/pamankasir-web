@@ -9,6 +9,8 @@ export type WhatsappChannel = "WA_WEB" | "CLIPBOARD";
 
 export type AppLanguage = "ID" | "EN";
 
+export type PrintMode = "BROWSER_58MM" | "WEB_BLUETOOTH" | "WEB_USB";
+
 export interface PosStoreInfo {
   id: string;
   name: string;

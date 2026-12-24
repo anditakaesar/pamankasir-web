@@ -17,6 +17,7 @@ export interface TestPrintInput {
   phone?: string;
   printedAt: Date | string;
   language?: AppLanguage;
+  modeLabel?: string;
 }
 
 export interface TestPrintReceipt {
@@ -73,7 +74,10 @@ export function formatTestPrintReceipt(
       tone: "normal",
     },
     {
-      text: twoColLine("Mode", isEn ? "Browser Print" : "Cetak Browser"),
+      text: twoColLine(
+        "Mode",
+        input.modeLabel ?? (isEn ? "Browser Print" : "Cetak Browser"),
+      ),
       tone: "normal",
     },
     { text: dividerDash, tone: "normal" },

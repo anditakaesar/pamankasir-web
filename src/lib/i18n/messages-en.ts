@@ -280,6 +280,8 @@ export const messagesEn: Record<TranslationKey, string> = {
   "settings.activeSessionWithEmail": "{email} • Active session",
   "settings.chargesSubtitle": "{count} rules configured",
   "settings.printerSubtitle": "Browser Print active",
+  "settings.printerSubtitleBluetooth": "Web Bluetooth (ESC/POS)",
+  "settings.printerSubtitleUsb": "WebUSB (ESC/POS)",
   "settings.whatsappSubtitleWeb": "WhatsApp Web (wa.me)",
   "settings.whatsappSubtitleClipboard": "Copy to Clipboard",
   "settings.languageSubtitleId": "Bahasa Indonesia",
@@ -321,8 +323,84 @@ export const messagesEn: Record<TranslationKey, string> = {
   // Printer (/pengaturan/printer)
   "printer.title": "Thermal Printer (58mm)",
   "printer.subtitle":
-    "Test 58mm receipt printing using the standard browser print dialog.",
+    "Connect a 58mm printer via Web Bluetooth / USB or use browser printing.",
   "printer.testPrint": "Test Print 58mm",
+  "printer.testPrintShort": "Test Print",
+  "printer.printing": "Sending...",
+  "printer.refresh": "Refresh",
+  "printer.refreshShort": "Refresh",
+  "printer.connectCta": "Connect Printer",
+  "printer.connectNewMobile": "Connect New Printer",
+  "printer.connectBluetooth": "Web Bluetooth (BLE)",
+  "printer.connectBluetoothDesc":
+    "For 58mm BLE thermal printers (RPP02N, MPT-II)",
+  "printer.connectUsb": "WebUSB (Cable)",
+  "printer.connectUsbDesc": "For USB thermal printers (class 0x07)",
+  "printer.optionUnsupported": "Not supported in this browser",
+  "printer.disconnect": "Disconnect",
+  "printer.statusConnected": "Connected",
+  "printer.statusConnecting": "Connecting...",
+  "printer.statusBrowserMode": "Browser Mode",
+  "printer.selectedTitle": "Selected: {name}",
+  "printer.selectedMeta": "{transport} • {address} • 58mm paper (32 cols)",
+  "printer.defaultSavedHint":
+    "Saved as the primary printer for automatic receipt printing.",
+  "printer.browserFallbackActiveTitle": "Browser Print (58mm Thermal)",
+  "printer.browserFallbackActiveMeta":
+    "No BLE/USB printer connected. Receipts print automatically via the 58mm browser dialog.",
+  "printer.savedDevicesTitle": "Saved Printer Devices ({count})",
+  "printer.savedDevicesSubtitle": "Web Bluetooth & WebUSB",
+  "printer.emptyDevicesTitle": "No saved printers yet",
+  "printer.emptyDevicesDesc":
+    "Pair a BLE or USB printer on Chromium (HTTPS), or keep using 58mm Browser Print.",
+  "printer.primaryPrinterBadge": "Primary Printer",
+  "printer.activeShortBadge": "Active",
+  "printer.selectDevice": "Select",
+  "printer.removeDeviceAria": "Remove saved printer {name}",
+  "printer.fallbackTitle": "Browser Print Fallback (58mm)",
+  "printer.fallbackDesc":
+    "Automatically open the 58mm browser print dialog when Web Bluetooth / USB is unavailable.",
+  "printer.mobileBrowserTitle": "58mm Browser Print",
+  "printer.mobileBrowserDesc":
+    "Use the 58mm browser print dialog when Web Bluetooth or USB is unavailable",
+  "printer.colsPill": "32 cols",
+  "printer.unsupportedBrowserNotice":
+    "This browser (e.g., Safari/iPadOS) does not support Web Bluetooth or WebUSB. 58mm Browser Print stays active with no issues.",
+  "printer.insecureContextNotice":
+    "Web Bluetooth and WebUSB require HTTPS or localhost. Use 58mm Browser Print over this HTTP connection.",
+  "printer.guideToggleTitle": "Browser Print Guide & 58mm Preview",
+  "printer.guideToggleSubtitle":
+    "Setup checklist for Chrome/Edge/Safari plus a 32-character calibration ruler.",
+  "printer.guideIntro":
+    "When the print dialog opens in Chrome, Edge, or Safari, check these settings so 32 columns fit cleanly:",
+  "printer.guidePaperSize":
+    "Paper size: select 58mm / Roll 58 (matching your thermal printer driver).",
+  "printer.guideMargin": "Margins: set to None.",
+  "printer.guideHeaders":
+    "Headers & footers: turn off so URLs and dates do not print.",
+  "printer.guideScale":
+    "Scale: keep at 100% (default) so the 32-character ruler is not clipped.",
+  "printer.previewStripTitle": "58mm Test Strip Preview",
+  "printer.previewStripAria": "58mm thermal test receipt preview",
+  "printer.bluetoothUnsupported":
+    "This browser does not support Web Bluetooth.",
+  "printer.usbUnsupported": "This browser does not support WebUSB.",
+  "printer.connectFailed": "Failed to connect thermal printer.",
+  "printer.connectedToast": "Connected to {name}.",
+  "printer.disconnectedToast": "Disconnected from {name}.",
+  "printer.deviceRemovedToast": "Printer removed from saved list.",
+  "printer.refreshNoDeviceToast": "No saved printer is currently reachable.",
+  "printer.sentToast": "Receipt sent to {name}.",
+  "printer.printFailed": "Failed to send data to thermal printer.",
+  "printer.fallbackAfterError":
+    "Direct printer did not respond. Opening 58mm browser print dialog.",
+  "printer.noPrinterNoFallback":
+    "No printer connected and browser fallback is disabled.",
+  "printer.issueCoverOpen": "Printer cover is open. Close it and try again.",
+  "printer.issuePaperOut":
+    "Printer is out of paper. Reload a 58mm roll and try again.",
+  "printer.issueOffline": "Printer is offline or busy.",
+  "printer.issueGeneric": "Printer reported an error. Check the device.",
 
   // WhatsApp Settings (/pengaturan/whatsapp)
   "whatsapp.title": "WhatsApp Template",

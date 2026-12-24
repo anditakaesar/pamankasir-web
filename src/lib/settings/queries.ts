@@ -2,6 +2,7 @@ import { prisma } from "@/lib/db";
 import type {
   AdditionalChargeAdminDto,
   ChargesAdminData,
+  StorePrinterDto,
   StoreProfileDto,
   StoreWhatsappDto,
 } from "./types";
@@ -55,6 +56,31 @@ export async function getStoreProfile(
       name: "Paman Kasir",
       address: "",
       phone: "",
+    }
+  );
+}
+
+export async function getStorePrinterSettings(
+  storeId: string,
+): Promise<StorePrinterDto> {
+  const store = await prisma.store.findUnique({
+    where: { id: storeId },
+    select: {
+      id: true,
+      name: true,
+      address: true,
+      phone: true,
+      printMode: true,
+    },
+  });
+
+  return (
+    store ?? {
+      id: storeId,
+      name: "Paman Kasir",
+      address: "",
+      phone: "",
+      printMode: "BROWSER_58MM",
     }
   );
 }

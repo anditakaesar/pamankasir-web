@@ -1,8 +1,9 @@
 "use client";
 
-import { CheckCircle2, MessageCircle, Printer } from "lucide-react";
-import { useMemo } from "react";
+import { CheckCircle2, Loader2, MessageCircle, Printer } from "lucide-react";
+import { useMemo, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
+import { useThermalPrinter } from "@/components/printer/printer-provider";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
 import { useToast } from "@/components/ui/toast";
@@ -52,6 +53,10 @@ function renderReceiptLines(
   ));
 }
 
+function subscribeNoop() {
+  return () => {};
+}
+
 export function ReceiptPreviewModal({
   open,
   onClose,
@@ -61,6 +66,12 @@ export function ReceiptPreviewModal({
 }: ReceiptPreviewModalProps) {
   const { showToast } = useToast();
   const { t, language } = useI18n();
+  const { printReceipt, isPrinting } = useThermalPrinter();
+  const isMounted = useSyncExternalStore(
+    subscribeNoop,
+    () => true,
+    () => false,
+  );
   const receipt = useMemo(
     () => formatThermalReceipt({ ...receiptInput, language }),
     [receiptInput, language],
@@ -74,8 +85,10 @@ export function ReceiptPreviewModal({
   const resolvedCloseLabel =
     closeLabel ?? (successBanner ? t("receipt.newOrder") : t("common.close"));
 
-  const handlePrint = () => {
-    window.print();
+  const handlePrint = async () => {
+    await printReceipt(receipt, () => {
+      window.print();
+    });
   };
 
   const handleShareWhatsApp = async () => {
@@ -176,11 +189,21 @@ export function ReceiptPreviewModal({
               </Button>
               <Button
                 variant="primary"
-                onClick={handlePrint}
+                onClick={() => void handlePrint()}
+                disabled={isPrinting}
                 className="w-full"
               >
-                <Printer className="size-4 shrink-0" aria-hidden="true" />
-                <span>{t("receipt.print")}</span>
+                {isPrinting ? (
+                  <Loader2
+                    className="size-4 shrink-0 animate-spin"
+                    aria-hidden="true"
+                  />
+                ) : (
+                  <Printer className="size-4 shrink-0" aria-hidden="true" />
+                )}
+                <span>
+                  {isPrinting ? t("printer.printing") : t("receipt.print")}
+                </span>
               </Button>
             </div>
           </>
@@ -201,7 +224,7 @@ export function ReceiptPreviewModal({
         </div>
       </Modal>
 
-      {open && typeof document !== "undefined"
+      {open && isMounted
         ? createPortal(
             <div data-print-receipt aria-hidden="true">
               {renderReceiptLines(receipt.headerLines, "p-hdr", true)}

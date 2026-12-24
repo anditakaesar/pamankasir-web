@@ -1,10 +1,18 @@
-import type { PosChargePricingType, WhatsappChannel } from "@/lib/pos/types";
+import type {
+  PosChargePricingType,
+  PrintMode,
+  WhatsappChannel,
+} from "@/lib/pos/types";
 
 export interface StoreProfileDto {
   id: string;
   name: string;
   address: string;
   phone: string;
+}
+
+export interface StorePrinterDto extends StoreProfileDto {
+  printMode: PrintMode;
 }
 
 export interface StoreWhatsappDto {

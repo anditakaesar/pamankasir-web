@@ -14,6 +14,7 @@ export default async function PengaturanIndexPage() {
         address: true,
         whatsappChannel: true,
         language: true,
+        printMode: true,
       },
     }),
     prisma.additionalCharge.count({
@@ -30,6 +31,7 @@ export default async function PengaturanIndexPage() {
         activeChargesCount={activeChargesCount}
         whatsappChannel={store?.whatsappChannel ?? "WA_WEB"}
         language={store?.language ?? "ID"}
+        printMode={store?.printMode ?? "BROWSER_58MM"}
         email={session.email}
       />
     </>

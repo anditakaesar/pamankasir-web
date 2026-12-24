@@ -13,7 +13,7 @@ import Link from "next/link";
 import { logoutAction } from "@/lib/actions/auth-actions";
 import { getStoreInitials } from "@/lib/format";
 import { useI18n } from "@/lib/i18n/i18n-provider";
-import type { AppLanguage, WhatsappChannel } from "@/lib/pos/types";
+import type { AppLanguage, PrintMode, WhatsappChannel } from "@/lib/pos/types";
 import { APP_VERSION_LABEL } from "@/lib/version";
 
 export interface SettingsHubProps {
@@ -22,6 +22,7 @@ export interface SettingsHubProps {
   activeChargesCount: number;
   whatsappChannel: WhatsappChannel;
   language: AppLanguage;
+  printMode: PrintMode;
   email: string;
 }
 
@@ -31,6 +32,7 @@ export function SettingsHub({
   activeChargesCount,
   whatsappChannel,
   language,
+  printMode,
   email,
 }: SettingsHubProps) {
   const { t } = useI18n();
@@ -57,7 +59,12 @@ export function SettingsHub({
     {
       href: "/pengaturan/printer",
       title: t("nav.settingsPrinterFull"),
-      subtitle: t("settings.printerSubtitle"),
+      subtitle:
+        printMode === "WEB_BLUETOOTH"
+          ? t("settings.printerSubtitleBluetooth")
+          : printMode === "WEB_USB"
+            ? t("settings.printerSubtitleUsb")
+            : t("settings.printerSubtitle"),
       icon: Printer,
       iconClass: "bg-surface-tonal text-ink-secondary",
     },

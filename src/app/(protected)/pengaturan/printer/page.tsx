@@ -1,10 +1,10 @@
-import { PrinterBrowserWorkspace } from "@/components/settings/printer-browser-workspace";
+import { PrinterSettingsWorkspace } from "@/components/settings/printer-settings-workspace";
 import { requireSession } from "@/lib/auth-guard";
-import { getStoreProfile } from "@/lib/settings/queries";
+import { getStorePrinterSettings } from "@/lib/settings/queries";
 
 export default async function PrinterPage() {
   const session = await requireSession();
-  const profile = await getStoreProfile(session.storeId);
+  const profile = await getStorePrinterSettings(session.storeId);
 
-  return <PrinterBrowserWorkspace store={profile} />;
+  return <PrinterSettingsWorkspace store={profile} />;
 }

@@ -4,6 +4,7 @@ import { ChevronRight, LogOut, Percent, Printer, Store } from "lucide-react";
 import Link from "next/link";
 import { logoutAction } from "@/lib/actions/auth-actions";
 import { getStoreInitials } from "@/lib/format";
+import { APP_VERSION_LABEL } from "@/lib/version";
 
 export interface SettingsHubProps {
   storeName: string;
@@ -100,7 +101,7 @@ export function SettingsHub({
           </div>
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm font-semibold text-ink-primary">
-              {storeName} • Paman Kasir v1.6.0
+              {storeName} • Paman Kasir {APP_VERSION_LABEL}
             </p>
             <p className="mt-0.5 truncate text-xs text-ink-secondary">
               {email ? `${email} • Sesi aktif` : "Sesi aktif"}

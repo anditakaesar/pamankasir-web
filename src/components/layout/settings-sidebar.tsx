@@ -4,6 +4,7 @@ import { FileText, MessageCircle, Percent, Printer, Store } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/format";
+import { APP_VERSION_LABEL } from "@/lib/version";
 
 const SETTINGS_ITEMS = [
   {
@@ -45,7 +46,9 @@ export function SettingsSidebar({ storeName }: { storeName: string }) {
       >
         <div className="flex items-baseline justify-between gap-2">
           <h1 className="text-base font-bold text-ink-primary">Pengaturan</h1>
-          <span className="text-xs text-ink-muted">{storeName} • v1.6.0</span>
+          <span className="text-xs text-ink-muted">
+            {storeName} • {APP_VERSION_LABEL}
+          </span>
         </div>
         <div className="flex gap-2 overflow-x-auto pb-0.5">
           {SETTINGS_ITEMS.map(({ href, label, icon: Icon }) => {
@@ -107,7 +110,9 @@ export function SettingsSidebar({ storeName }: { storeName: string }) {
         </div>
 
         <div className="border-t border-border-subtle px-2 pt-3 text-xs text-ink-muted">
-          <p className="font-semibold text-ink-secondary">Paman Kasir v1.6.0</p>
+          <p className="font-semibold text-ink-secondary">
+            Paman Kasir {APP_VERSION_LABEL}
+          </p>
           <p className="mt-0.5 truncate">{storeName} • Lisensi AGPLv3</p>
         </div>
       </aside>

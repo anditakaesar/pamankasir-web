@@ -2,6 +2,7 @@ import { Printer, Receipt, Store, TabletSmartphone } from "lucide-react";
 import { redirect } from "next/navigation";
 import { LoginForm } from "@/components/auth/login-form";
 import { auth } from "@/lib/auth";
+import { APP_VERSION_LABEL } from "@/lib/version";
 
 const HERO_FEATURES = [
   {
@@ -92,7 +93,8 @@ export default async function MasukPage({
         </div>
 
         <p className="text-xs text-white/75">
-          © 2026 Paman Kasir &nbsp;|&nbsp; Bahasa Indonesia • v1.6.0
+          © 2026 Paman Kasir &nbsp;|&nbsp; Bahasa Indonesia •{" "}
+          {APP_VERSION_LABEL}
         </p>
       </aside>
 
@@ -166,11 +168,11 @@ export default async function MasukPage({
         </section>
 
         <p className="mt-6 text-center text-xs text-ink-muted md:hidden">
-          Paman Kasir v1.6.0 • Mode Web &amp; Mobile
+          Paman Kasir {APP_VERSION_LABEL} • Mode Web &amp; Mobile
         </p>
 
         <p className="mt-6 hidden text-center text-xs text-ink-muted md:block lg:hidden">
-          © 2026 Paman Kasir • v1.6.0 • Bahasa Indonesia
+          © 2026 Paman Kasir • {APP_VERSION_LABEL} • Bahasa Indonesia
         </p>
       </main>
     </div>

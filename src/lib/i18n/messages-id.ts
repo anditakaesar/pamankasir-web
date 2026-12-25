@@ -15,6 +15,7 @@ export const messagesId = {
   "nav.settingsPrinter": "Printer 58mm",
   "nav.settingsPrinterFull": "Printer Thermal (58mm)",
   "nav.settingsWhatsapp": "Template WhatsApp",
+  "nav.settingsAppearance": "Tampilan & Tema",
   "nav.settingsLanguageLegal": "Bahasa & Legal",
   "nav.settingsMembers": "Pengguna",
   "nav.settingsRoles": "Peran & Akses",
@@ -466,6 +467,31 @@ export const messagesId = {
   "languageLegal.agplDesc":
     "Teks lengkap GNU Affero General Public License v3.0.",
   "languageLegal.openNewTab": "Buka di tab baru",
+
+  // Appearance (/pengaturan/tampilan)
+  "appearance.title": "Tampilan & Tema",
+  "appearance.subtitle":
+    "Pilih tema warna untuk seluruh perangkat kasir di toko ini. Klik kartu untuk melihat pratinjau langsung sebelum menyimpan.",
+  "appearance.lightSectionTitle": "Tema Terang",
+  "appearance.lightSectionDesc":
+    "Palet cerah dan hangat yang optimal untuk pencahayaan toko di siang hari.",
+  "appearance.darkSectionTitle": "Tema Gelap",
+  "appearance.darkSectionDesc":
+    "Permukaan gelap yang nyaman di mata untuk kafe malam atau pencahayaan redup.",
+  "appearance.themeGroupAria": "Pilih tema warna toko",
+  "appearance.badgeSaved": "Aktif",
+  "appearance.badgePreview": "Pratinjau",
+  "appearance.modeLight": "Terang",
+  "appearance.modeDark": "Gelap",
+  "appearance.unsavedTitle": "Pratinjau tema: {themeName}",
+  "appearance.unsavedDesc":
+    "Perubahan belum disimpan ke toko. Klik Simpan Tema agar diterapkan ke semua perangkat kasir.",
+  "appearance.reset": "Batal",
+  "appearance.save": "Simpan Tema",
+  "appearance.saveSuccess": "Tema toko diubah ke {themeName}.",
+  "appearance.saveError": "Gagal menyimpan pilihan tema.",
+  "appearance.receiptNote":
+    "Catatan: Pratinjau struk thermal 58mm tetap menggunakan kertas putih & teks hitam agar akurat dengan hasil cetak fisik.",
 
   // RBAC Modules & Permissions
   "rbac.moduleKasir": "Kasir",

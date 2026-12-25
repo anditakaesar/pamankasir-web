@@ -10,11 +10,26 @@ export const whatsappChannelSchema = z.enum(["WA_WEB", "CLIPBOARD"]);
 
 export const appLanguageSchema = z.enum(["ID", "EN"]);
 
+export const appThemeSchema = z.enum([
+  "TEAL",
+  "ESPRESSO",
+  "MATCHA",
+  "TERRACOTTA",
+  "MIDNIGHT",
+  "OBSIDIAN",
+]);
+
 export const printModeSchema = z.enum([
   "BROWSER_58MM",
   "WEB_BLUETOOTH",
   "WEB_USB",
 ]);
+
+export const updateStoreThemeSchema = z.object({
+  theme: appThemeSchema,
+});
+
+export type UpdateStoreThemeInput = z.infer<typeof updateStoreThemeSchema>;
 
 export const updateStorePrintModeSchema = z.object({
   printMode: printModeSchema,

@@ -184,7 +184,8 @@ async function main() {
     },
   });
 
-  // 2. Store (omit lastOrderSeq on update so existing order sequences never rewind)
+  // 2. Store (omit lastOrderSeq on update so existing order sequences never rewind;
+  // step 7 reconciles it upward against existing #ORD-NNN rows after sample orders seed)
   await prisma.store.upsert({
     where: { id: STORE_ID },
     update: {
@@ -956,6 +957,24 @@ async function main() {
       });
     }
   }
+
+  // Ensure lastOrderSeq never lags behind existing #ORD-NNN orders (and never rewinds).
+  await prisma.$executeRaw`
+    UPDATE "Store"
+    SET "lastOrderSeq" = GREATEST(
+      "lastOrderSeq",
+      COALESCE(
+        (
+          SELECT MAX(CAST(substring("orderNumber" FROM '^#ORD-([0-9]{1,9})$') AS INTEGER))
+          FROM "Order"
+          WHERE "storeId" = ${STORE_ID}
+            AND "orderNumber" ~ '^#ORD-[0-9]{1,9}$'
+        ),
+        0
+      )
+    )
+    WHERE "id" = ${STORE_ID}
+  `;
 
   console.log(
     `Seed complete: SuperAdmin (${superAdminCreds.email}), Kopi & Co. Owner (${ownerCreds.email})${cashierCreds ? `, Cashier (${cashierCreds.email})` : ""}, ${PERMISSIONS.length} permissions, 3 categories, 10 menu items, 3 variant groups, 4 charges, 5 sample orders.`,

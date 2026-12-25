@@ -220,7 +220,7 @@ export function WhatsappTemplateWorkspace({
                       className={cn(
                         "flex min-h-[88px] cursor-pointer flex-col gap-2 rounded-2xl border p-4 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-60",
                         selected
-                          ? "border-2 border-primary bg-[#f0faf8]"
+                          ? "border-2 border-primary bg-primary-tint"
                           : "border-border-subtle bg-surface hover:border-border-strong hover:bg-surface-subtle",
                       )}
                     >

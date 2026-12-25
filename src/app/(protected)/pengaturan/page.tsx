@@ -17,6 +17,7 @@ export default async function PengaturanIndexPage() {
         address: true,
         whatsappChannel: true,
         language: true,
+        theme: true,
         printMode: true,
       },
     }),
@@ -34,6 +35,7 @@ export default async function PengaturanIndexPage() {
         activeChargesCount={activeChargesCount}
         whatsappChannel={store?.whatsappChannel ?? "WA_WEB"}
         language={store?.language ?? "ID"}
+        theme={store?.theme ?? "TEAL"}
         printMode={store?.printMode ?? "BROWSER_58MM"}
         email={session.email}
         permissions={permissions}

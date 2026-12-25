@@ -7,6 +7,7 @@ import {
   updateStoreLanguageSchema,
   updateStorePrintModeSchema,
   updateStoreProfileSchema,
+  updateStoreThemeSchema,
   updateStoreWhatsappSchema,
   upsertChargeSchema,
 } from "@/lib/settings/schemas";
@@ -209,5 +210,27 @@ describe("updateStorePrintModeSchema", () => {
     expect(
       updateStorePrintModeSchema.safeParse({ printMode: "AIRPRINT" }).success,
     ).toBe(false);
+  });
+});
+
+describe("updateStoreThemeSchema", () => {
+  test("accepts all 6 predefined themes and rejects unknown themes", () => {
+    for (const theme of [
+      "TEAL",
+      "ESPRESSO",
+      "MATCHA",
+      "TERRACOTTA",
+      "MIDNIGHT",
+      "OBSIDIAN",
+    ]) {
+      expect(updateStoreThemeSchema.safeParse({ theme }).success).toBe(true);
+    }
+
+    expect(updateStoreThemeSchema.safeParse({ theme: "NEON" }).success).toBe(
+      false,
+    );
+    expect(updateStoreThemeSchema.safeParse({ theme: "teal" }).success).toBe(
+      false,
+    );
   });
 });

@@ -9,6 +9,13 @@ import {
   LANGUAGE_COOKIE_NAME,
   parseAppLanguage,
 } from "@/lib/i18n/types";
+import { ThemeProvider } from "@/lib/theme/theme-provider";
+import {
+  getThemeDataAttribute,
+  getThemeDefinition,
+  parseAppTheme,
+  THEME_COOKIE_NAME,
+} from "@/lib/theme/themes";
 
 const inter = Inter({
   subsets: ["latin"],
@@ -22,12 +29,18 @@ const jetbrainsMono = JetBrains_Mono({
   display: "swap",
 });
 
-export const viewport: Viewport = {
-  width: "device-width",
-  initialScale: 1,
-  viewportFit: "cover",
-  themeColor: "#006a60",
-};
+export async function generateViewport(): Promise<Viewport> {
+  const cookieStore = await cookies();
+  const initialTheme = parseAppTheme(
+    cookieStore.get(THEME_COOKIE_NAME)?.value,
+  );
+  return {
+    width: "device-width",
+    initialScale: 1,
+    viewportFit: "cover",
+    themeColor: getThemeDefinition(initialTheme).themeColor,
+  };
+}
 
 export const metadata: Metadata = {
   title: "Paman Kasir Web",
@@ -44,16 +57,22 @@ export default async function RootLayout({
   const initialLanguage = parseAppLanguage(
     cookieStore.get(LANGUAGE_COOKIE_NAME)?.value,
   );
+  const initialTheme = parseAppTheme(
+    cookieStore.get(THEME_COOKIE_NAME)?.value,
+  );
 
   return (
     <html
       lang={getHtmlLang(initialLanguage)}
+      data-theme={getThemeDataAttribute(initialTheme)}
       className={`${inter.variable} ${jetbrainsMono.variable}`}
     >
       <body className="min-h-dvh bg-canvas font-sans text-ink-primary antialiased">
-        <I18nProvider initialLanguage={initialLanguage}>
-          <ToastProvider>{children}</ToastProvider>
-        </I18nProvider>
+        <ThemeProvider initialTheme={initialTheme}>
+          <I18nProvider initialLanguage={initialLanguage}>
+            <ToastProvider>{children}</ToastProvider>
+          </I18nProvider>
+        </ThemeProvider>
       </body>
     </html>
   );

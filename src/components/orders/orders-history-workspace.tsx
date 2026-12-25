@@ -580,7 +580,7 @@ export function OrdersHistoryWorkspace({
                     className={cn(
                       "flex w-full cursor-pointer flex-col gap-2 rounded-2xl border p-3.5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary md:p-4",
                       isSelected
-                        ? "border-border-subtle bg-surface hover:border-border-strong md:border-2 md:border-primary md:bg-[#f0faf8]"
+                        ? "border-border-subtle bg-surface hover:border-border-strong md:border-2 md:border-primary md:bg-primary-tint"
                         : "border-border-subtle bg-surface hover:border-border-strong hover:bg-surface-subtle",
                     )}
                   >

@@ -320,7 +320,7 @@ export function StoreProfileWorkspace({
               <p className="text-[11px] font-bold tracking-wider text-ink-secondary uppercase">
                 {t("storeProfile.previewReceipt")}
               </p>
-              <div className="mt-3 flex justify-center rounded-xl bg-slate-100 px-3 py-5">
+              <div className="mt-3 flex justify-center rounded-xl bg-surface-tonal px-3 py-5">
                 <div
                   aria-label={t("storeProfile.previewReceipt")}
                   className="w-[248px] rounded-sm border border-border-subtle bg-white px-4 py-4 font-mono text-[10.5px] leading-[1.45] text-[#111827] shadow-xs"

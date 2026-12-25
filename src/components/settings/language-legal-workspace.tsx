@@ -157,7 +157,7 @@ export function LanguageLegalWorkspace({
                     className={cn(
                       "flex min-h-14 cursor-pointer items-center justify-between gap-3 rounded-xl border px-4 py-3 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-70",
                       selected
-                        ? "border-2 border-primary bg-[#f0faf8]"
+                        ? "border-2 border-primary bg-primary-tint"
                         : "border-border-subtle bg-surface hover:border-border-strong hover:bg-surface-subtle",
                     )}
                   >
@@ -232,7 +232,7 @@ export function LanguageLegalWorkspace({
                 href={href}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="group flex min-h-16 items-start gap-3.5 rounded-xl border border-border-subtle bg-surface-subtle p-4 transition-colors hover:border-primary/40 hover:bg-[#f0faf8] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                className="group flex min-h-16 items-start gap-3.5 rounded-xl border border-border-subtle bg-surface-subtle p-4 transition-colors hover:border-primary/40 hover:bg-primary-tint focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
               >
                 <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-surface text-primary shadow-xs">
                   <Icon className="size-5" aria-hidden="true" />

@@ -5,6 +5,7 @@ import {
   FileText,
   LogOut,
   MessageCircle,
+  Palette,
   Percent,
   Printer,
   ShieldCheck,
@@ -15,8 +16,14 @@ import Link from "next/link";
 import { logoutAction } from "@/lib/actions/auth-actions";
 import { getStoreInitials } from "@/lib/format";
 import { useI18n } from "@/lib/i18n/i18n-provider";
-import type { AppLanguage, PrintMode, WhatsappChannel } from "@/lib/pos/types";
+import type {
+  AppLanguage,
+  AppTheme,
+  PrintMode,
+  WhatsappChannel,
+} from "@/lib/pos/types";
 import type { PermissionCode } from "@/lib/rbac/permissions";
+import { getThemeLabel } from "@/lib/theme/themes";
 import { APP_VERSION_LABEL } from "@/lib/version";
 
 export interface SettingsHubProps {
@@ -25,6 +32,7 @@ export interface SettingsHubProps {
   activeChargesCount: number;
   whatsappChannel: WhatsappChannel;
   language: AppLanguage;
+  theme: AppTheme;
   printMode: PrintMode;
   email: string;
   permissions: PermissionCode[];
@@ -36,6 +44,7 @@ export function SettingsHub({
   activeChargesCount,
   whatsappChannel,
   language,
+  theme,
   printMode,
   email,
   permissions,
@@ -85,7 +94,7 @@ export function SettingsHub({
           ? t("settings.whatsappSubtitleClipboard")
           : t("settings.whatsappSubtitleWeb"),
       icon: MessageCircle,
-      iconClass: "bg-[#dcfce7] text-[#15803d]",
+      iconClass: "bg-success-bg text-success",
       requiredPermission: "settings:store" as PermissionCode,
     },
     {
@@ -109,6 +118,14 @@ export function SettingsHub({
       icon: ShieldCheck,
       iconClass: "bg-surface-tonal text-ink-secondary",
       requiredPermission: "roles:manage" as PermissionCode,
+    },
+    {
+      href: "/pengaturan/tampilan",
+      title: t("nav.settingsAppearance"),
+      subtitle: getThemeLabel(theme, language),
+      icon: Palette,
+      iconClass: "bg-active-pill text-primary",
+      requiredPermission: "settings:store" as PermissionCode,
     },
     {
       href: "/pengaturan/bahasa-legal",

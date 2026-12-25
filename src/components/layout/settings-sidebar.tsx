@@ -3,6 +3,7 @@
 import {
   FileText,
   MessageCircle,
+  Palette,
   Percent,
   Printer,
   ShieldCheck,
@@ -58,6 +59,12 @@ const SETTINGS_ITEMS: Array<{
     labelKey: "nav.settingsRoles",
     icon: ShieldCheck,
     requiredPermission: "roles:manage",
+  },
+  {
+    href: "/pengaturan/tampilan",
+    labelKey: "nav.settingsAppearance",
+    icon: Palette,
+    requiredPermission: "settings:store",
   },
   {
     href: "/pengaturan/bahasa-legal",

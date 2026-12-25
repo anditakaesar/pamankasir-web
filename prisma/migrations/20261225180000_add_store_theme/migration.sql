@@ -1,0 +1,5 @@
+-- CreateEnum
+CREATE TYPE "AppTheme" AS ENUM ('TEAL', 'ESPRESSO', 'MATCHA', 'TERRACOTTA', 'MIDNIGHT', 'OBSIDIAN');
+
+-- AlterTable
+ALTER TABLE "Store" ADD COLUMN "theme" "AppTheme" NOT NULL DEFAULT 'TEAL';

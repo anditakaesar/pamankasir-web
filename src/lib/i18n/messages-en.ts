@@ -17,6 +17,7 @@ export const messagesEn: Record<TranslationKey, string> = {
   "nav.settingsPrinter": "58mm Printer",
   "nav.settingsPrinterFull": "Thermal Printer (58mm)",
   "nav.settingsWhatsapp": "WhatsApp Template",
+  "nav.settingsAppearance": "Appearance & Theme",
   "nav.settingsLanguageLegal": "Language & Legal",
   "nav.settingsMembers": "Users",
   "nav.settingsRoles": "Roles & Access",
@@ -467,6 +468,31 @@ export const messagesEn: Record<TranslationKey, string> = {
   "languageLegal.tabAgpl": "License (GNU AGPLv3)",
   "languageLegal.agplDesc": "Full GNU Affero General Public License v3.0 text.",
   "languageLegal.openNewTab": "Open in new tab",
+
+  // Appearance (/pengaturan/tampilan)
+  "appearance.title": "Appearance & Theme",
+  "appearance.subtitle":
+    "Choose a color scheme for all cashier devices in this store. Click any theme card for a live preview before saving.",
+  "appearance.lightSectionTitle": "Light Themes",
+  "appearance.lightSectionDesc":
+    "Bright, high-clarity palettes tuned for daytime counters and sunlit shops.",
+  "appearance.darkSectionTitle": "Dark Themes",
+  "appearance.darkSectionDesc":
+    "Low-glare dark surfaces comfortable for evening venues and dim counters.",
+  "appearance.themeGroupAria": "Select store color theme",
+  "appearance.badgeSaved": "Active",
+  "appearance.badgePreview": "Preview",
+  "appearance.modeLight": "Light",
+  "appearance.modeDark": "Dark",
+  "appearance.unsavedTitle": "Previewing theme: {themeName}",
+  "appearance.unsavedDesc":
+    "Changes are not saved yet. Click Save Theme to apply this palette across all store devices.",
+  "appearance.reset": "Reset",
+  "appearance.save": "Save Theme",
+  "appearance.saveSuccess": "Store theme updated to {themeName}.",
+  "appearance.saveError": "Failed to save theme preference.",
+  "appearance.receiptNote":
+    "Note: 58mm thermal receipt previews always remain white paper with dark ink to match real printed receipts.",
 
   // RBAC Modules & Permissions
   "rbac.moduleKasir": "Register",

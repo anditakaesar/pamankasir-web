@@ -55,6 +55,15 @@ enum AppLanguage {
   EN
 }
 
+enum AppTheme {
+  TEAL
+  ESPRESSO
+  MATCHA
+  TERRACOTTA
+  MIDNIGHT
+  OBSIDIAN
+}
+
 enum PricingMode {
   UNIT
   WEIGHT
@@ -77,6 +86,7 @@ model Store {
   whatsappChannel  WhatsappChannel    @default(WA_WEB)
   whatsappTemplate String             @default("")
   language         AppLanguage        @default(ID)
+  theme            AppTheme           @default(TEAL)
   printMode        PrintMode          @default(BROWSER_58MM)
   isActive         Boolean            @default(true)
   createdAt        DateTime           @default(now())

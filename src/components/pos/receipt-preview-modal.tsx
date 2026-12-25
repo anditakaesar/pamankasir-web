@@ -210,7 +210,7 @@ export function ReceiptPreviewModal({
           </>
         }
       >
-        <div className="flex justify-center bg-slate-100 px-4 py-6">
+        <div className="flex justify-center bg-surface-tonal px-4 py-6">
           <div
             aria-label={t("receipt.previewAria")}
             className="w-[248px] rounded-sm border border-border-subtle bg-white px-4 py-5 font-mono text-[11px] leading-[1.45] text-[#111827] shadow-sm"

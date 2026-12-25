@@ -34,7 +34,7 @@ export function ProductListRow({
       className={cn(
         "flex min-h-[72px] items-center gap-2.5 rounded-2xl border px-2.5 py-2.5 transition-colors sm:gap-3 sm:px-3",
         isSelected
-          ? "border-2 border-primary bg-[#f0faf8] shadow-xs"
+          ? "border-2 border-primary bg-primary-tint shadow-xs"
           : "border-border-subtle bg-surface hover:border-border-strong",
       )}
     >

@@ -298,7 +298,7 @@ export function PrinterSettingsWorkspace({
                 className={cn(
                   "flex items-center gap-3 rounded-xl border p-3 transition-colors",
                   isDeviceActive
-                    ? "border-primary bg-[#f0faf8]"
+                    ? "border-primary bg-primary-tint"
                     : "border-border-subtle bg-surface",
                 )}
               >
@@ -427,7 +427,7 @@ export function PrinterSettingsWorkspace({
             </ul>
           </div>
 
-          <div className="rounded-xl border border-border-subtle bg-slate-100 p-4">
+          <div className="rounded-xl border border-border-subtle bg-surface-tonal p-4">
             <p className="mb-2.5 text-[11px] font-bold tracking-wider text-ink-secondary uppercase">
               {t("printer.previewStripTitle")}
             </p>
@@ -548,7 +548,7 @@ export function PrinterSettingsWorkspace({
             className={cn(
               "flex flex-wrap items-center justify-between gap-4 rounded-2xl border-2 p-4 md:p-5",
               isConnected
-                ? "border-success/50 bg-[#dcfce7]/55 md:border-primary md:bg-[#f0faf8]"
+                ? "border-success/50 bg-[#dcfce7]/55 md:border-primary md:bg-primary-tint"
                 : lastError
                   ? "border-danger/40 bg-danger-bg/40"
                   : "border-border-subtle bg-surface",

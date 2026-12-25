@@ -79,8 +79,6 @@ export const messagesEn: Record<TranslationKey, string> = {
   "auth.rememberMe": "Remember me on this device",
   "auth.submit": "Sign in",
   "auth.submitting": "Signing in...",
-  "auth.showPassword": "Show password",
-  "auth.hidePassword": "Hide password",
   "auth.errorInvalid": "Invalid email or password.",
   "auth.rateLimited":
     "Too many failed sign-in attempts. Please try again in a few minutes.",

@@ -77,8 +77,6 @@ export const messagesId = {
   "auth.rememberMe": "Ingat saya di perangkat ini",
   "auth.submit": "Masuk",
   "auth.submitting": "Memproses...",
-  "auth.showPassword": "Tampilkan kata sandi",
-  "auth.hidePassword": "Sembunyikan kata sandi",
   "auth.errorInvalid": "Email atau kata sandi tidak valid.",
   "auth.rateLimited":
     "Terlalu banyak percobaan masuk yang gagal. Silakan coba lagi dalam beberapa menit.",

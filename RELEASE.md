@@ -1,8 +1,30 @@
 # Release Notes — Paman Kasir Web
 
-Current app version: **`v2.0.0`** (sourced from `package.json`).
+Current app version: **`v2.0.2`** (sourced from `package.json`).
 
 Releases are triggered manually when a `v*.*.*` tag is pushed to GitHub (see `.github/workflows/release.yml`), which runs verification checks, builds and pushes GHCR container images (`runner` and `migrate`), packages the VPS deploy bundle, and creates a GitHub Release.
+
+---
+
+## `v2.0.2` (2026-12-25)
+
+Bug-fix release addressing drawer/modal input focus loss, duplicate login password reveal icons on Firefox-based browsers, and release tag/version verification.
+
+### Fixed
+
+- **Overlay input focus loss (`/admin/stores` and all drawers/modals):** Stabilized `onClose` via ref inside `SlideOverDrawer` and `Modal` so the overlay/focus `useEffect` only depends on `[open]` instead of tearing down and stealing focus on every keystroke when parents pass inline `onClose` callbacks.
+- **Duplicate password reveal icons on Login (`/masuk`):** Removed the custom show/hide password toggle button (`auth.showPassword` / `auth.hidePassword`) from `LoginForm` so browsers with native inline reveal controls (including Firefox-based browsers with `layout.forms.reveal-password-button.enabled`) do not render two eye icons.
+- **Version mismatch & release guard:** Bumped `package.json` from `2.0.0` to `2.0.2` (fixing the stale `v2.0.0` UI label shipped in `v2.0.1`) and added a `Verify tag matches package.json version` check to the `verify` job in `.github/workflows/release.yml`.
+
+---
+
+## `v2.0.1` (2026-12-25)
+
+Container runtime hotfix for Prisma OpenSSL detection in production Docker builds.
+
+### Fixed
+
+- **Dockerfile `runner` stage OpenSSL detection:** Installed `openssl` (`libssl3`) in the `node:22-bookworm-slim` runner image so Prisma Client resolves the bundled `debian-openssl-3.0.x` query engine instead of falling back to `debian-openssl-1.1.x`. _(Note: `package.json` remained `2.0.0` in tag `v2.0.1`; fixed in `v2.0.2`.)_
 
 ---
 

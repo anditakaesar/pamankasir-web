@@ -53,6 +53,11 @@ export function SlideOverDrawer({
   const titleId = useId();
   const descId = useId();
   const panelRef = useRef<HTMLElement>(null);
+  const onCloseRef = useRef(onClose);
+
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
 
   useEffect(() => {
     if (!open) return;
@@ -69,7 +74,7 @@ export function SlideOverDrawer({
       if (!isTopOverlay(overlayId)) return;
       if (e.key === "Escape") {
         e.stopPropagation();
-        onClose();
+        onCloseRef.current();
       } else if (e.key === "Tab") {
         trapFocusInContainer(e, panelRef.current);
       }
@@ -83,7 +88,7 @@ export function SlideOverDrawer({
         previouslyFocused.focus();
       }
     };
-  }, [open, onClose]);
+  }, [open]);
 
   if (!open) return null;
 

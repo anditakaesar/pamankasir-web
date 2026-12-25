@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { requireApiSession } from "@/lib/auth-guard";
+import { requireApiPermission } from "@/lib/auth-guard";
 import {
   getStorageProvider,
   isValidUploadFilename,
@@ -10,13 +10,11 @@ export async function GET(
   _request: NextRequest,
   context: { params: Promise<{ storeId: string; filename: string }> },
 ) {
-  const session = await requireApiSession();
-  if (!session) {
-    return NextResponse.json(
-      { error: "Sesi tidak valid. Silakan masuk kembali." },
-      { status: 401 },
-    );
+  const guard = await requireApiPermission(["menu:read", "pos:access"]);
+  if (guard.errorResponse) {
+    return guard.errorResponse;
   }
+  const { session } = guard;
 
   const { storeId, filename } = await context.params;
 

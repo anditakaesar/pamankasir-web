@@ -1,18 +1,16 @@
 import { revalidatePath } from "next/cache";
 import { NextResponse, type NextRequest } from "next/server";
-import { requireApiSession } from "@/lib/auth-guard";
+import { requireApiPermission } from "@/lib/auth-guard";
 import { prisma } from "@/lib/db";
 import { LANGUAGE_COOKIE_NAME } from "@/lib/i18n/types";
 import { updateStoreLanguageSchema } from "@/lib/settings/schemas";
 
 export async function PATCH(request: NextRequest) {
-  const session = await requireApiSession();
-  if (!session) {
-    return NextResponse.json(
-      { error: "Sesi tidak valid. Silakan masuk kembali." },
-      { status: 401 },
-    );
+  const guard = await requireApiPermission("settings:store");
+  if (guard.errorResponse) {
+    return guard.errorResponse;
   }
+  const { session } = guard;
 
   let body: unknown;
   try {

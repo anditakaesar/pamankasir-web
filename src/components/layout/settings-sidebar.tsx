@@ -1,48 +1,85 @@
 "use client";
 
-import { FileText, MessageCircle, Percent, Printer, Store } from "lucide-react";
+import {
+  FileText,
+  MessageCircle,
+  Percent,
+  Printer,
+  ShieldCheck,
+  Store,
+  Users,
+} from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/format";
 import { useI18n } from "@/lib/i18n/i18n-provider";
 import type { TranslationKey } from "@/lib/i18n/messages-id";
+import type { PermissionCode } from "@/lib/rbac/permissions";
 import { APP_VERSION_LABEL } from "@/lib/version";
 
 const SETTINGS_ITEMS: Array<{
   href: string;
   labelKey: TranslationKey;
   icon: typeof Store;
+  requiredPermission: PermissionCode;
 }> = [
   {
     href: "/pengaturan/profil-toko",
     labelKey: "nav.settingsStoreProfile",
     icon: Store,
+    requiredPermission: "settings:store",
   },
   {
     href: "/pengaturan/biaya-tambahan",
     labelKey: "nav.settingsCharges",
     icon: Percent,
+    requiredPermission: "settings:charges",
   },
   {
     href: "/pengaturan/printer",
     labelKey: "nav.settingsPrinter",
     icon: Printer,
+    requiredPermission: "settings:printer",
   },
   {
     href: "/pengaturan/whatsapp",
     labelKey: "nav.settingsWhatsapp",
     icon: MessageCircle,
+    requiredPermission: "settings:store",
+  },
+  {
+    href: "/pengaturan/pengguna",
+    labelKey: "nav.settingsMembers",
+    icon: Users,
+    requiredPermission: "members:manage",
+  },
+  {
+    href: "/pengaturan/peran",
+    labelKey: "nav.settingsRoles",
+    icon: ShieldCheck,
+    requiredPermission: "roles:manage",
   },
   {
     href: "/pengaturan/bahasa-legal",
     labelKey: "nav.settingsLanguageLegal",
     icon: FileText,
+    requiredPermission: "settings:store",
   },
 ];
 
-export function SettingsSidebar({ storeName }: { storeName: string }) {
+export function SettingsSidebar({
+  storeName,
+  permissions,
+}: {
+  storeName: string;
+  permissions: PermissionCode[];
+}) {
   const pathname = usePathname();
   const { t } = useI18n();
+  const permSet = new Set(permissions);
+  const visibleItems = SETTINGS_ITEMS.filter((item) =>
+    permSet.has(item.requiredPermission),
+  );
 
   return (
     <>
@@ -60,7 +97,7 @@ export function SettingsSidebar({ storeName }: { storeName: string }) {
           </span>
         </div>
         <div className="scrollbar-none flex gap-2 overflow-x-auto pb-0.5">
-          {SETTINGS_ITEMS.map(({ href, labelKey, icon: Icon }) => {
+          {visibleItems.map(({ href, labelKey, icon: Icon }) => {
             const isActive =
               pathname === href || pathname.startsWith(`${href}/`);
             return (
@@ -99,7 +136,7 @@ export function SettingsSidebar({ storeName }: { storeName: string }) {
           </div>
 
           <nav className="flex flex-col gap-1">
-            {SETTINGS_ITEMS.map(({ href, labelKey, icon: Icon }) => {
+            {visibleItems.map(({ href, labelKey, icon: Icon }) => {
               const isActive =
                 pathname === href || pathname.startsWith(`${href}/`);
               return (

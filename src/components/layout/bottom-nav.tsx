@@ -3,18 +3,20 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  NAV_ITEMS,
+  getVisibleNavItems,
   isBottomNavVisible,
   isNavItemActive,
 } from "@/components/layout/nav-items";
 import { cn } from "@/lib/format";
 import { useI18n } from "@/lib/i18n/i18n-provider";
+import type { PermissionCode } from "@/lib/rbac/permissions";
 
-export function BottomNav() {
+export function BottomNav({ permissions }: { permissions: PermissionCode[] }) {
   const pathname = usePathname();
   const { t } = useI18n();
+  const visibleItems = getVisibleNavItems(permissions);
 
-  if (!isBottomNavVisible(pathname)) {
+  if (!isBottomNavVisible(pathname) || visibleItems.length === 0) {
     return null;
   }
 
@@ -24,7 +26,7 @@ export function BottomNav() {
       className="shrink-0 border-t border-border-subtle bg-surface pb-safe md:hidden"
     >
       <div className="flex h-16 items-center justify-around px-2">
-        {NAV_ITEMS.map(
+        {visibleItems.map(
           ({ key, mobileHref, labelKey, matchPrefix, icon: Icon }) => {
             const isActive = isNavItemActive(pathname, matchPrefix);
 

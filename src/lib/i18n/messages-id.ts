@@ -16,6 +16,8 @@ export const messagesId = {
   "nav.settingsPrinterFull": "Printer Thermal (58mm)",
   "nav.settingsWhatsapp": "Template WhatsApp",
   "nav.settingsLanguageLegal": "Bahasa & Legal",
+  "nav.settingsMembers": "Pengguna",
+  "nav.settingsRoles": "Peran & Akses",
   "nav.licenseFooter": "{storeName} • Lisensi AGPLv3",
 
   // Common
@@ -80,6 +82,13 @@ export const messagesId = {
   "auth.errorInvalid": "Email atau kata sandi tidak valid.",
   "auth.demoTitle": "Akun Demo",
   "auth.footerNote": "Akses lokal & cloud • Struk Thermal 58mm",
+  "auth.accessDeniedTitle": "Akses Ditolak",
+  "auth.accessDeniedDesc":
+    "Akun Anda tidak memiliki izin untuk membuka halaman ini. Hubungi Pemilik Toko jika Anda memerlukan akses.",
+  "auth.backToAllowedPage": "Kembali ke Halaman yang Diizinkan",
+  "auth.noAccessTitle": "Belum Ada Hak Akses",
+  "auth.noAccessDesc":
+    "Akun Anda aktif, tetapi belum memiliki izin halaman mana pun di toko ini. Silakan hubungi Pemilik Toko untuk mengatur peran Anda.",
 
   // POS Register (/kasir)
   "pos.headerSubtitle": "Kasir #01 • Menu Aktif",
@@ -455,6 +464,111 @@ export const messagesId = {
   "languageLegal.agplDesc":
     "Teks lengkap GNU Affero General Public License v3.0.",
   "languageLegal.openNewTab": "Buka di tab baru",
+
+  // RBAC Modules & Permissions
+  "rbac.moduleKasir": "Kasir",
+  "rbac.modulePesanan": "Pesanan",
+  "rbac.moduleMenu": "Menu",
+  "rbac.modulePengaturan": "Pengaturan",
+  "rbac.moduleTimPeran": "Tim & Peran",
+  "rbac.permPosAccess": "Akses kasir & buat pesanan",
+  "rbac.permOrdersRead": "Lihat riwayat pesanan",
+  "rbac.permMenuRead": "Lihat katalog menu, kategori & varian",
+  "rbac.permMenuToggleStatus": "Ubah status aktif / habis menu",
+  "rbac.permMenuManage": "Kelola menu, kategori, varian & foto",
+  "rbac.permSettingsPrinter": "Pengaturan printer thermal",
+  "rbac.permSettingsCharges": "Kelola biaya tambahan & pajak",
+  "rbac.permSettingsStore": "Pengaturan profil toko, WhatsApp & bahasa",
+  "rbac.permMembersManage": "Kelola pengguna toko",
+  "rbac.permRolesManage": "Kelola peran & hak akses",
+  "rbac.systemRole": "Sistem",
+  "rbac.customRole": "Kustom",
+  "rbac.lockedOwnerPerm": "Wajib untuk peran Owner",
+  "rbac.permissionsCount": "{count} izin",
+  "rbac.membersCount": "{count} pengguna",
+  "rbac.rolesCount": "{count} peran",
+  "rbac.suspended": "Ditangguhkan",
+
+  // Super Admin Console (/admin)
+  "admin.title": "Konsol Admin Platform",
+  "admin.badge": "Super Admin",
+  "admin.navStores": "Toko",
+  "admin.navUsers": "Pengguna",
+  "admin.navRoles": "Peran & Izin",
+  "admin.storesTitle": "Manajemen Toko",
+  "admin.storesSubtitle":
+    "Buat toko baru beserta akun Owner awal, atau tangguhkan toko.",
+  "admin.createStore": "Buat Toko",
+  "admin.editStore": "Ubah Toko",
+  "admin.storeName": "Nama Toko",
+  "admin.storeAddress": "Alamat Toko",
+  "admin.storePhone": "Telepon Toko",
+  "admin.storeStatus": "Status Toko",
+  "admin.initialOwnerSection": "Akun Owner Awal",
+  "admin.ownerName": "Nama Owner",
+  "admin.ownerEmail": "Email Owner",
+  "admin.ownerPassword": "Kata Sandi Owner",
+  "admin.storeActiveCount": "{count} Owner aktif",
+  "admin.storeSaved": "Data toko berhasil disimpan.",
+  "admin.storeCreated": "Toko baru dan akun Owner berhasil dibuat.",
+  "admin.storeSuspended":
+    "Toko ditangguhkan. Semua akses pengguna toko dihentikan.",
+  "admin.storeReactivated": "Toko diaktifkan kembali.",
+  "admin.emptyStores": "Belum ada toko terdaftar.",
+  "admin.usersTitle": "Pengguna Toko",
+  "admin.usersSubtitle":
+    "Kelola akun pengguna lintas toko, peran, kata sandi, dan status aktif.",
+  "admin.allStores": "Semua Toko",
+  "admin.createUser": "Tambah Pengguna",
+  "admin.editUser": "Ubah Pengguna",
+  "admin.selectStore": "Pilih Toko",
+  "admin.userStoreImmutable": "Toko tidak dapat diubah setelah akun dibuat.",
+  "admin.userSaved": "Data pengguna berhasil diperbarui.",
+  "admin.userCreated": "Pengguna baru berhasil ditambahkan.",
+  "admin.emptyUsers": "Tidak ada pengguna yang cocok.",
+  "admin.rolesTitle": "Peran & Izin Toko",
+  "admin.rolesSubtitle":
+    "Atur peran sistem maupun kustom serta matriks hak akses per toko.",
+  "admin.createRole": "Buat Peran",
+  "admin.editRole": "Ubah Peran",
+  "admin.roleDeleted": "Peran berhasil dihapus.",
+  "admin.roleSaved": "Peran berhasil disimpan.",
+  "admin.emptyRoles": "Belum ada peran untuk filter ini.",
+
+  // Store Team & Roles Settings (/pengaturan/pengguna & /pengaturan/peran)
+  "members.title": "Pengguna Toko",
+  "members.subtitle":
+    "Tambah akun staf, atur peran, reset kata sandi, atau nonaktifkan akses.",
+  "members.add": "Tambah Pengguna",
+  "members.edit": "Ubah Pengguna",
+  "members.name": "Nama Lengkap",
+  "members.email": "Email",
+  "members.password": "Kata Sandi",
+  "members.passwordHint": "Minimal 8 karakter.",
+  "members.passwordEditHint": "Kosongkan jika tidak ingin mengubah kata sandi.",
+  "members.roles": "Peran yang Diberikan",
+  "members.statusActive": "Akun Aktif",
+  "members.saved": "Data pengguna berhasil disimpan.",
+  "members.created": "Pengguna baru berhasil ditambahkan.",
+  "members.ownerLockedHint":
+    "Hanya Owner yang dapat mengubah akun Owner atau menetapkan peran Owner.",
+  "members.empty": "Belum ada pengguna terdaftar di toko ini.",
+  "roles.title": "Peran & Hak Akses",
+  "roles.subtitle":
+    "Konfigurasi peran bawaan dan peran kustom untuk tim toko Anda.",
+  "roles.add": "Buat Peran",
+  "roles.edit": "Ubah Peran",
+  "roles.name": "Nama Peran",
+  "roles.permissions": "Hak Akses per Modul",
+  "roles.deleteConfirm":
+    'Hapus peran kustom "{name}"? Pengguna yang memegang peran ini akan kehilangan izin dari peran tersebut.',
+  "roles.saved": "Peran berhasil disimpan.",
+  "roles.created": "Peran baru berhasil dibuat.",
+  "roles.deleted": "Peran berhasil dihapus.",
+  "roles.cannotDeleteSystem": "Peran bawaan sistem tidak dapat dihapus.",
+  "roles.ownerRoleLockedHint": "Hanya Owner yang dapat mengubah peran Owner.",
+  "roles.unheldPermHint": "Izin yang tidak Anda miliki dinonaktifkan.",
+  "roles.empty": "Belum ada peran.",
 } as const;
 
 export type TranslationKey = keyof typeof messagesId;

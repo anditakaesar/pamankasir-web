@@ -1,10 +1,13 @@
 import { DesktopSettingsRedirect } from "@/components/settings/desktop-settings-redirect";
 import { SettingsHub } from "@/components/settings/settings-hub";
-import { requireSession } from "@/lib/auth-guard";
+import { requireStoreSession } from "@/lib/auth-guard";
 import { prisma } from "@/lib/db";
+import { getFirstAllowedSettingsRoute } from "@/lib/rbac/service";
 
 export default async function PengaturanIndexPage() {
-  const session = await requireSession();
+  const session = await requireStoreSession();
+  const permissions = Array.from(session.permissions);
+  const firstSettingsRoute = getFirstAllowedSettingsRoute(session.permissions);
 
   const [store, activeChargesCount] = await Promise.all([
     prisma.store.findUnique({
@@ -24,15 +27,16 @@ export default async function PengaturanIndexPage() {
 
   return (
     <>
-      <DesktopSettingsRedirect />
+      <DesktopSettingsRedirect targetHref={firstSettingsRoute} />
       <SettingsHub
-        storeName={store?.name ?? "Paman Kasir"}
+        storeName={store?.name ?? session.storeName}
         storeAddress={store?.address ?? ""}
         activeChargesCount={activeChargesCount}
         whatsappChannel={store?.whatsappChannel ?? "WA_WEB"}
         language={store?.language ?? "ID"}
         printMode={store?.printMode ?? "BROWSER_58MM"}
         email={session.email}
+        permissions={permissions}
       />
     </>
   );

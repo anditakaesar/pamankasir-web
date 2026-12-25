@@ -1,10 +1,21 @@
+import { AccessDenied } from "@/components/layout/access-denied";
 import { VariantsWorkspace } from "@/components/menu/variants-workspace";
-import { requireSession } from "@/lib/auth-guard";
+import { checkPagePermission } from "@/lib/auth-guard";
 import { getVariantsAdminData } from "@/lib/menu/queries";
+import { getFirstAllowedStoreRoute, hasPermission } from "@/lib/rbac/service";
 
 export default async function VarianPage() {
-  const session = await requireSession();
-  const data = await getVariantsAdminData(session.storeId);
+  const { allowed, session } = await checkPagePermission("menu:read");
+  if (!allowed) {
+    return (
+      <AccessDenied
+        fallbackHref={getFirstAllowedStoreRoute(session.permissions)}
+      />
+    );
+  }
 
-  return <VariantsWorkspace initialData={data} />;
+  const data = await getVariantsAdminData(session.storeId);
+  const canManageMenu = hasPermission(session.permissions, "menu:manage");
+
+  return <VariantsWorkspace initialData={data} canManageMenu={canManageMenu} />;
 }

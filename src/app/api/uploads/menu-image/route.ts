@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { requireApiSession } from "@/lib/auth-guard";
+import { requireApiPermission } from "@/lib/auth-guard";
 import {
   getStorageProvider,
   MAX_MENU_IMAGE_BYTES,
@@ -7,13 +7,11 @@ import {
 } from "@/lib/storage";
 
 export async function POST(request: NextRequest) {
-  const session = await requireApiSession();
-  if (!session) {
-    return NextResponse.json(
-      { error: "Sesi tidak valid. Silakan masuk kembali." },
-      { status: 401 },
-    );
+  const guard = await requireApiPermission("menu:manage");
+  if (guard.errorResponse) {
+    return guard.errorResponse;
   }
+  const { session } = guard;
 
   let formData: FormData;
   try {

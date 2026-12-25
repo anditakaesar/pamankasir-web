@@ -7,15 +7,20 @@ import {
   PrismaClient,
   PrintMode,
   SelectionRule,
-  UserRole,
   WhatsappChannel,
 } from "@prisma/client";
 import { hashPassword } from "../src/lib/password";
+import {
+  PERMISSIONS,
+  seedStoreDefaultRoles,
+} from "../src/lib/rbac/permissions";
 
 const prisma = new PrismaClient();
 
 const STORE_ID = "seed-store-kopi-co";
+const SUPERADMIN_ID = "seed-user-superadmin";
 const OWNER_ID = "seed-user-owner";
+const CASHIER_ID = "seed-user-cashier";
 
 const CAT_KOPI = "seed-cat-kopi";
 const CAT_TEH = "seed-cat-teh";
@@ -29,6 +34,41 @@ const CHG_PB1 = "seed-charge-pb1";
 const CHG_SERVICE = "seed-charge-service";
 const CHG_PACKAGING = "seed-charge-packaging";
 const CHG_DELIVERY = "seed-charge-delivery";
+
+function resolveSeedSuperAdminCredentials() {
+  const email = (
+    process.env.SEED_SUPERADMIN_EMAIL ?? "admin@pamankasir.id"
+  ).toLowerCase();
+  const envPassword = process.env.SEED_SUPERADMIN_PASSWORD;
+
+  if (!envPassword && process.env.NODE_ENV === "production") {
+    throw new Error(
+      "SEED_SUPERADMIN_PASSWORD must be set when running seed in production.",
+    );
+  }
+
+  return {
+    email,
+    password: envPassword || "admin123",
+  };
+}
+
+function resolveSeedCashierCredentials() {
+  const email = (
+    process.env.SEED_CASHIER_EMAIL ?? "staff@kopidanco.id"
+  ).toLowerCase();
+  const envPassword = process.env.SEED_CASHIER_PASSWORD;
+
+  // Skip sample cashier account in production unless explicitly configured
+  if (!envPassword && process.env.NODE_ENV === "production") {
+    return null;
+  }
+
+  return {
+    email,
+    password: envPassword || "staff123",
+  };
+}
 
 function resolveSeedOwnerCredentials() {
   const email = (
@@ -63,10 +103,54 @@ function wibTodayAt(hours: number, minutes: number): Date {
 }
 
 async function main() {
-  const { email, password } = resolveSeedOwnerCredentials();
-  const passwordHash = await hashPassword(password);
+  const superAdminCreds = resolveSeedSuperAdminCredentials();
+  const ownerCreds = resolveSeedOwnerCredentials();
+  const cashierCreds = resolveSeedCashierCredentials();
 
-  // 1. Store
+  const [superAdminPasswordHash, ownerPasswordHash, cashierPasswordHash] =
+    await Promise.all([
+      hashPassword(superAdminCreds.password),
+      hashPassword(ownerCreds.password),
+      cashierCreds
+        ? hashPassword(cashierCreds.password)
+        : Promise.resolve(null),
+    ]);
+
+  // 0. Canonical Permissions Catalog
+  for (const perm of PERMISSIONS) {
+    await prisma.permission.upsert({
+      where: { code: perm.code },
+      update: {
+        name: perm.name,
+        module: perm.module,
+      },
+      create: {
+        code: perm.code,
+        name: perm.name,
+        module: perm.module,
+      },
+    });
+  }
+
+  // 1. Platform Super Admin (zero StoreMembership rows; do not overwrite passwordHash on re-seed)
+  await prisma.user.upsert({
+    where: { email: superAdminCreds.email },
+    update: {
+      name: "Platform Super Admin",
+      isSuperAdmin: true,
+      isActive: true,
+    },
+    create: {
+      id: SUPERADMIN_ID,
+      name: "Platform Super Admin",
+      email: superAdminCreds.email,
+      passwordHash: superAdminPasswordHash,
+      isSuperAdmin: true,
+      isActive: true,
+    },
+  });
+
+  // 2. Store
   await prisma.store.upsert({
     where: { id: STORE_ID },
     update: {
@@ -74,6 +158,7 @@ async function main() {
       address: "Jl. Senopati No. 45, Jakarta Selatan",
       phone: "+62 812-3456-7890",
       lastOrderSeq: 18,
+      isActive: true,
     },
     create: {
       id: STORE_ID,
@@ -81,6 +166,7 @@ async function main() {
       address: "Jl. Senopati No. 45, Jakarta Selatan",
       phone: "+62 812-3456-7890",
       lastOrderSeq: 18,
+      isActive: true,
       whatsappChannel: WhatsappChannel.WA_WEB,
       whatsappTemplate:
         "Terima kasih telah memesan di Kopi & Co.!\nTransfer BCA 1234567890 a.n. Kopi & Co.",
@@ -89,23 +175,106 @@ async function main() {
     },
   });
 
-  // 2. Owner user (do not overwrite passwordHash on re-seed)
-  await prisma.user.upsert({
-    where: { email },
+  // 2b. Default Store System Roles (Owner & Cashier)
+  const { ownerRoleId, cashierRoleId } = await prisma.$transaction((tx) =>
+    seedStoreDefaultRoles(tx, STORE_ID),
+  );
+
+  // 2c. Owner user + membership + OWNER role (do not overwrite passwordHash on re-seed)
+  const owner = await prisma.user.upsert({
+    where: { email: ownerCreds.email },
     update: {
       name: "Kasir Kopi & Co.",
-      role: UserRole.OWNER,
-      storeId: STORE_ID,
+      isSuperAdmin: false,
+      isActive: true,
     },
     create: {
       id: OWNER_ID,
       name: "Kasir Kopi & Co.",
-      email,
-      passwordHash,
-      role: UserRole.OWNER,
-      storeId: STORE_ID,
+      email: ownerCreds.email,
+      passwordHash: ownerPasswordHash,
+      isSuperAdmin: false,
+      isActive: true,
     },
   });
+
+  await prisma.storeMembership.upsert({
+    where: { userId: owner.id },
+    update: {
+      storeId: STORE_ID,
+      isActive: true,
+    },
+    create: {
+      storeId: STORE_ID,
+      userId: owner.id,
+      isActive: true,
+    },
+  });
+
+  await prisma.userStoreRole.upsert({
+    where: {
+      storeId_userId_roleId: {
+        storeId: STORE_ID,
+        userId: owner.id,
+        roleId: ownerRoleId,
+      },
+    },
+    update: {},
+    create: {
+      storeId: STORE_ID,
+      userId: owner.id,
+      roleId: ownerRoleId,
+    },
+  });
+
+  // 2d. Sample Cashier user for QA (dev or when SEED_CASHIER_PASSWORD is provided)
+  if (cashierCreds && cashierPasswordHash) {
+    const cashier = await prisma.user.upsert({
+      where: { email: cashierCreds.email },
+      update: {
+        name: "Staff Kopi & Co.",
+        isSuperAdmin: false,
+        isActive: true,
+      },
+      create: {
+        id: CASHIER_ID,
+        name: "Staff Kopi & Co.",
+        email: cashierCreds.email,
+        passwordHash: cashierPasswordHash,
+        isSuperAdmin: false,
+        isActive: true,
+      },
+    });
+
+    await prisma.storeMembership.upsert({
+      where: { userId: cashier.id },
+      update: {
+        storeId: STORE_ID,
+        isActive: true,
+      },
+      create: {
+        storeId: STORE_ID,
+        userId: cashier.id,
+        isActive: true,
+      },
+    });
+
+    await prisma.userStoreRole.upsert({
+      where: {
+        storeId_userId_roleId: {
+          storeId: STORE_ID,
+          userId: cashier.id,
+          roleId: cashierRoleId,
+        },
+      },
+      update: {},
+      create: {
+        storeId: STORE_ID,
+        userId: cashier.id,
+        roleId: cashierRoleId,
+      },
+    });
+  }
 
   // 3. Categories
   const categories = [
@@ -456,8 +625,6 @@ async function main() {
   }
 
   // 7. Sample Completed Orders (#ORD-014 - #ORD-018)
-  const owner = await prisma.user.findUnique({ where: { email } });
-
   const sampleOrders = [
     {
       id: "seed-order-014",
@@ -722,7 +889,7 @@ async function main() {
   }
 
   console.log(
-    `Seed complete: Kopi & Co. (${email}), 3 categories, 10 menu items, 3 variant groups, 4 charges, 5 sample orders.`,
+    `Seed complete: SuperAdmin (${superAdminCreds.email}), Kopi & Co. Owner (${ownerCreds.email})${cashierCreds ? `, Cashier (${cashierCreds.email})` : ""}, ${PERMISSIONS.length} permissions, 3 categories, 10 menu items, 3 variant groups, 4 charges, 5 sample orders.`,
   );
 }
 

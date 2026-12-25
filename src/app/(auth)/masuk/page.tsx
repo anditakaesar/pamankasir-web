@@ -3,7 +3,12 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { LoginForm } from "@/components/auth/login-form";
 import { auth } from "@/lib/auth";
+import { prisma } from "@/lib/db";
 import { LANGUAGE_COOKIE_NAME, parseAppLanguage } from "@/lib/i18n/types";
+import {
+  getFirstAllowedStoreRoute,
+  resolveStoreAccess,
+} from "@/lib/rbac/service";
 import { APP_VERSION_LABEL } from "@/lib/version";
 
 export default async function MasukPage({
@@ -12,8 +17,21 @@ export default async function MasukPage({
   searchParams: Promise<{ callbackUrl?: string }>;
 }) {
   const session = await auth();
-  if (session?.user?.id && session.user.storeId) {
-    redirect("/kasir");
+  if (session?.user?.id) {
+    if (session.user.isSuperAdmin === true) {
+      const user = await prisma.user.findUnique({
+        where: { id: session.user.id },
+        select: { isActive: true, isSuperAdmin: true },
+      });
+      if (user?.isActive && user.isSuperAdmin) {
+        redirect("/admin/stores");
+      }
+    } else if (session.user.storeId) {
+      const access = await resolveStoreAccess(session.user.id);
+      if (access) {
+        redirect(getFirstAllowedStoreRoute(access.permissions) ?? "/no-access");
+      }
+    }
   }
 
   const [{ callbackUrl }, cookieStore] = await Promise.all([

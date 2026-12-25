@@ -3,6 +3,21 @@ import type { NextAuthConfig } from "next-auth";
 const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000;
 const TWELVE_HOURS_MS = 12 * 60 * 60 * 1000;
 
+const STORE_PROTECTED_PREFIXES = [
+  "/kasir",
+  "/pesanan",
+  "/menu",
+  "/pengaturan",
+  "/sales",
+  "/no-access",
+];
+
+function matchesPrefix(pathname: string, prefixes: string[]): boolean {
+  return prefixes.some(
+    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
+  );
+}
+
 export const authConfig = {
   pages: {
     signIn: "/masuk",
@@ -18,12 +33,17 @@ export const authConfig = {
       if (user) {
         const rememberMe = user.rememberMe ?? true;
         token.id = user.id;
-        token.storeId = user.storeId;
-        token.role = user.role;
+        token.isSuperAdmin = Boolean(user.isSuperAdmin);
+        token.storeId = user.isSuperAdmin ? undefined : user.storeId;
         token.rememberMe = rememberMe;
         token.expiresAt =
           Date.now() + (rememberMe ? THIRTY_DAYS_MS : TWELVE_HOURS_MS);
         return token;
+      }
+
+      // Invalidate legacy pre-M9 tokens missing the isSuperAdmin boolean
+      if (typeof token.isSuperAdmin !== "boolean") {
+        return null;
       }
 
       if (typeof token.expiresAt === "number" && Date.now() > token.expiresAt) {
@@ -33,34 +53,31 @@ export const authConfig = {
       return token;
     },
     session({ session, token }) {
-      if (token.id && token.storeId && token.role) {
+      if (token.id && typeof token.isSuperAdmin === "boolean") {
         session.user.id = token.id;
-        session.user.storeId = token.storeId;
-        session.user.role = token.role;
+        session.user.isSuperAdmin = token.isSuperAdmin;
+        session.user.storeId = token.isSuperAdmin ? undefined : token.storeId;
       }
       return session;
     },
     authorized({ auth, request }) {
       const { pathname } = request.nextUrl;
-      const isLoggedIn = Boolean(auth?.user?.id && auth?.user?.storeId);
-
       if (pathname.startsWith("/masuk")) {
         return true;
       }
 
-      const protectedPrefixes = [
-        "/kasir",
-        "/pesanan",
-        "/menu",
-        "/pengaturan",
-        "/sales",
-      ];
-      const isProtected = protectedPrefixes.some(
-        (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
-      );
+      const isAdminRoute =
+        pathname === "/admin" || pathname.startsWith("/admin/");
+      if (isAdminRoute) {
+        return Boolean(auth?.user?.id && auth.user.isSuperAdmin === true);
+      }
 
-      if (isProtected) {
-        return isLoggedIn;
+      if (matchesPrefix(pathname, STORE_PROTECTED_PREFIXES)) {
+        return Boolean(
+          auth?.user?.id &&
+          auth.user.isSuperAdmin === false &&
+          auth.user.storeId,
+        );
       }
 
       return true;

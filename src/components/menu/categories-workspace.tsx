@@ -46,6 +46,7 @@ interface SortableCategoryRowProps {
   total: number;
   isSelected: boolean;
   reorderDisabled: boolean;
+  canManageMenu: boolean;
   onMoveUp: (index: number) => void;
   onMoveDown: (index: number) => void;
   onEdit: (category: CategoryAdminDto) => void;
@@ -57,6 +58,7 @@ function SortableCategoryRow({
   total,
   isSelected,
   reorderDisabled,
+  canManageMenu,
   onMoveUp,
   onMoveDown,
   onEdit,
@@ -135,34 +137,38 @@ function SortableCategoryRow({
           Urutan #{category.sortOrder}
         </Badge>
 
-        <button
-          type="button"
-          onClick={() => onMoveUp(index)}
-          disabled={reorderDisabled || index === 0}
-          aria-label={`Naikkan urutan ${category.name}`}
-          className="hidden size-11 cursor-pointer items-center justify-center rounded-xl text-ink-secondary transition-colors hover:bg-surface-tonal hover:text-ink-primary focus-visible:outline-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-35 md:inline-flex"
-        >
-          <ArrowUp className="size-4" aria-hidden="true" />
-        </button>
+        {canManageMenu ? (
+          <>
+            <button
+              type="button"
+              onClick={() => onMoveUp(index)}
+              disabled={reorderDisabled || index === 0}
+              aria-label={`Naikkan urutan ${category.name}`}
+              className="hidden size-11 cursor-pointer items-center justify-center rounded-xl text-ink-secondary transition-colors hover:bg-surface-tonal hover:text-ink-primary focus-visible:outline-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-35 md:inline-flex"
+            >
+              <ArrowUp className="size-4" aria-hidden="true" />
+            </button>
 
-        <button
-          type="button"
-          onClick={() => onMoveDown(index)}
-          disabled={reorderDisabled || index === total - 1}
-          aria-label={`Turunkan urutan ${category.name}`}
-          className="hidden size-11 cursor-pointer items-center justify-center rounded-xl text-ink-secondary transition-colors hover:bg-surface-tonal hover:text-ink-primary focus-visible:outline-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-35 md:inline-flex"
-        >
-          <ArrowDown className="size-4" aria-hidden="true" />
-        </button>
+            <button
+              type="button"
+              onClick={() => onMoveDown(index)}
+              disabled={reorderDisabled || index === total - 1}
+              aria-label={`Turunkan urutan ${category.name}`}
+              className="hidden size-11 cursor-pointer items-center justify-center rounded-xl text-ink-secondary transition-colors hover:bg-surface-tonal hover:text-ink-primary focus-visible:outline-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-35 md:inline-flex"
+            >
+              <ArrowDown className="size-4" aria-hidden="true" />
+            </button>
 
-        <button
-          type="button"
-          onClick={() => onEdit(category)}
-          aria-label={`Ubah kategori ${category.name}`}
-          className="inline-flex size-11 cursor-pointer items-center justify-center rounded-full bg-surface-subtle text-ink-secondary transition-colors hover:bg-active-pill hover:text-on-primary-container focus-visible:outline-2 focus-visible:outline-primary md:rounded-xl"
-        >
-          <Pencil className="size-4" aria-hidden="true" />
-        </button>
+            <button
+              type="button"
+              onClick={() => onEdit(category)}
+              aria-label={`Ubah kategori ${category.name}`}
+              className="inline-flex size-11 cursor-pointer items-center justify-center rounded-full bg-surface-subtle text-ink-secondary transition-colors hover:bg-active-pill hover:text-on-primary-container focus-visible:outline-2 focus-visible:outline-primary md:rounded-xl"
+            >
+              <Pencil className="size-4" aria-hidden="true" />
+            </button>
+          </>
+        ) : null}
       </div>
     </div>
   );
@@ -170,9 +176,13 @@ function SortableCategoryRow({
 
 export interface CategoriesWorkspaceProps {
   initialData: CategoriesAdminData;
+  canManageMenu: boolean;
 }
 
-export function CategoriesWorkspace({ initialData }: CategoriesWorkspaceProps) {
+export function CategoriesWorkspace({
+  initialData,
+  canManageMenu,
+}: CategoriesWorkspaceProps) {
   const router = useRouter();
   const { showToast } = useToast();
   const { t, language } = useI18n();
@@ -311,15 +321,17 @@ export function CategoriesWorkspace({ initialData }: CategoriesWorkspaceProps) {
       <MenuPageHeader
         subtitle={`${categories.length} ${isEn ? "categories configured" : "kategori terkonfigurasi"} • ${initialData.storeName}`}
         action={
-          <Button
-            variant="primary"
-            onClick={openCreateDrawer}
-            className="rounded-full px-4 md:px-5"
-          >
-            <Plus className="size-4" aria-hidden="true" />
-            <span className="md:hidden">{t("common.add")}</span>
-            <span className="hidden md:inline">{t("menu.addCategory")}</span>
-          </Button>
+          canManageMenu ? (
+            <Button
+              variant="primary"
+              onClick={openCreateDrawer}
+              className="rounded-full px-4 md:px-5"
+            >
+              <Plus className="size-4" aria-hidden="true" />
+              <span className="md:hidden">{t("common.add")}</span>
+              <span className="hidden md:inline">{t("menu.addCategory")}</span>
+            </Button>
+          ) : undefined
         }
       />
 
@@ -380,14 +392,16 @@ export function CategoriesWorkspace({ initialData }: CategoriesWorkspaceProps) {
                     : "Coba ubah kata kunci pencarian kategori."}
               </p>
               {categories.length === 0 ? (
-                <Button
-                  variant="primary"
-                  onClick={openCreateDrawer}
-                  className="mt-5 rounded-full"
-                >
-                  <Plus className="size-4" aria-hidden="true" />
-                  {t("menu.addCategory")}
-                </Button>
+                canManageMenu ? (
+                  <Button
+                    variant="primary"
+                    onClick={openCreateDrawer}
+                    className="mt-5 rounded-full"
+                  >
+                    <Plus className="size-4" aria-hidden="true" />
+                    {t("menu.addCategory")}
+                  </Button>
+                ) : null
               ) : (
                 <Button
                   variant="outlined"
@@ -420,7 +434,10 @@ export function CategoriesWorkspace({ initialData }: CategoriesWorkspaceProps) {
                       drawerMode === "edit" &&
                       editingCategory?.id === category.id
                     }
-                    reorderDisabled={isFiltering || isReordering}
+                    reorderDisabled={
+                      !canManageMenu || isFiltering || isReordering
+                    }
+                    canManageMenu={canManageMenu}
                     onMoveUp={(idx) => handleMove(idx, -1)}
                     onMoveDown={(idx) => handleMove(idx, 1)}
                     onEdit={openEditDrawer}
@@ -432,15 +449,17 @@ export function CategoriesWorkspace({ initialData }: CategoriesWorkspaceProps) {
         </div>
       </div>
 
-      <EditCategoryDrawer
-        open={drawerOpen}
-        mode={drawerMode}
-        category={editingCategory}
-        totalCategories={categories.length}
-        onClose={() => setDrawerOpen(false)}
-        onCategoriesReplaced={handleCategoriesReplaced}
-        onCategoryCreated={handleCategoryCreated}
-      />
+      {canManageMenu ? (
+        <EditCategoryDrawer
+          open={drawerOpen}
+          mode={drawerMode}
+          category={editingCategory}
+          totalCategories={categories.length}
+          onClose={() => setDrawerOpen(false)}
+          onCategoriesReplaced={handleCategoriesReplaced}
+          onCategoryCreated={handleCategoryCreated}
+        />
+      ) : null}
     </>
   );
 }

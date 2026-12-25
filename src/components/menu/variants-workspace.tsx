@@ -19,9 +19,13 @@ import {
 
 export interface VariantsWorkspaceProps {
   initialData: VariantsAdminData;
+  canManageMenu: boolean;
 }
 
-export function VariantsWorkspace({ initialData }: VariantsWorkspaceProps) {
+export function VariantsWorkspace({
+  initialData,
+  canManageMenu,
+}: VariantsWorkspaceProps) {
   const router = useRouter();
   const { t, language } = useI18n();
   const isEn = language === "EN";
@@ -81,15 +85,17 @@ export function VariantsWorkspace({ initialData }: VariantsWorkspaceProps) {
       <MenuPageHeader
         subtitle={`${groups.length} ${isEn ? "variant groups configured" : "grup varian terkonfigurasi"} • ${initialData.storeName}`}
         action={
-          <Button
-            variant="primary"
-            onClick={openCreateDrawer}
-            className="rounded-full px-4 md:px-5"
-          >
-            <Plus className="size-4" aria-hidden="true" />
-            <span className="md:hidden">{t("common.add")}</span>
-            <span className="hidden md:inline">{t("menu.addVariant")}</span>
-          </Button>
+          canManageMenu ? (
+            <Button
+              variant="primary"
+              onClick={openCreateDrawer}
+              className="rounded-full px-4 md:px-5"
+            >
+              <Plus className="size-4" aria-hidden="true" />
+              <span className="md:hidden">{t("common.add")}</span>
+              <span className="hidden md:inline">{t("menu.addVariant")}</span>
+            </Button>
+          ) : undefined
         }
       />
 
@@ -135,14 +141,16 @@ export function VariantsWorkspace({ initialData }: VariantsWorkspaceProps) {
                     : "Coba ubah kata kunci pencarian varian."}
               </p>
               {groups.length === 0 ? (
-                <Button
-                  variant="primary"
-                  onClick={openCreateDrawer}
-                  className="mt-5 rounded-full"
-                >
-                  <Plus className="size-4" aria-hidden="true" />
-                  {t("menu.addVariant")}
-                </Button>
+                canManageMenu ? (
+                  <Button
+                    variant="primary"
+                    onClick={openCreateDrawer}
+                    className="mt-5 rounded-full"
+                  >
+                    <Plus className="size-4" aria-hidden="true" />
+                    {t("menu.addVariant")}
+                  </Button>
+                ) : null
               ) : (
                 <Button
                   variant="outlined"
@@ -196,14 +204,16 @@ export function VariantsWorkspace({ initialData }: VariantsWorkspaceProps) {
                     </div>
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={() => openEditDrawer(group)}
-                    aria-label={`Ubah grup varian ${group.name}`}
-                    className="inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full bg-surface-subtle text-ink-secondary transition-colors hover:bg-active-pill hover:text-on-primary-container focus-visible:outline-2 focus-visible:outline-primary md:rounded-xl"
-                  >
-                    <Pencil className="size-4" aria-hidden="true" />
-                  </button>
+                  {canManageMenu ? (
+                    <button
+                      type="button"
+                      onClick={() => openEditDrawer(group)}
+                      aria-label={`Ubah grup varian ${group.name}`}
+                      className="inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-full bg-surface-subtle text-ink-secondary transition-colors hover:bg-active-pill hover:text-on-primary-container focus-visible:outline-2 focus-visible:outline-primary md:rounded-xl"
+                    >
+                      <Pencil className="size-4" aria-hidden="true" />
+                    </button>
+                  ) : null}
                 </article>
               );
             })
@@ -211,14 +221,16 @@ export function VariantsWorkspace({ initialData }: VariantsWorkspaceProps) {
         </div>
       </div>
 
-      <EditVariantDrawer
-        open={drawerOpen}
-        mode={drawerMode}
-        group={editingGroup}
-        onClose={() => setDrawerOpen(false)}
-        onSaved={handleSaved}
-        onDeleted={handleDeleted}
-      />
+      {canManageMenu ? (
+        <EditVariantDrawer
+          open={drawerOpen}
+          mode={drawerMode}
+          group={editingGroup}
+          onClose={() => setDrawerOpen(false)}
+          onSaved={handleSaved}
+          onDeleted={handleDeleted}
+        />
+      ) : null}
     </>
   );
 }

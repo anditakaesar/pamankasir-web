@@ -3,15 +3,27 @@
 import { LogOut, Store } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { NAV_ITEMS, isNavItemActive } from "@/components/layout/nav-items";
+import {
+  getVisibleNavItems,
+  isNavItemActive,
+} from "@/components/layout/nav-items";
 import { logoutAction } from "@/lib/actions/auth-actions";
 import { cn, getStoreInitials } from "@/lib/format";
 import { useI18n } from "@/lib/i18n/i18n-provider";
+import type { PermissionCode } from "@/lib/rbac/permissions";
 
-export function NavRail({ storeName }: { storeName: string }) {
+export function NavRail({
+  storeName,
+  permissions,
+}: {
+  storeName: string;
+  permissions: PermissionCode[];
+}) {
   const pathname = usePathname();
   const { t } = useI18n();
   const initials = getStoreInitials(storeName);
+  const visibleItems = getVisibleNavItems(permissions);
+  const homeHref = visibleItems[0]?.railHref ?? "/no-access";
 
   return (
     <aside
@@ -20,7 +32,7 @@ export function NavRail({ storeName }: { storeName: string }) {
     >
       {/* Top Brand Mark */}
       <Link
-        href="/kasir"
+        href={homeHref}
         className="flex flex-col items-center gap-1.5 rounded-xl p-1 text-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
       >
         <div className="flex size-11 items-center justify-center rounded-2xl bg-primary text-white shadow-xs">
@@ -35,7 +47,7 @@ export function NavRail({ storeName }: { storeName: string }) {
 
       {/* Center Nav Items */}
       <nav className="flex w-full flex-col items-center gap-2">
-        {NAV_ITEMS.map(
+        {visibleItems.map(
           ({ key, railHref, labelKey, matchPrefix, icon: Icon }) => {
             const isActive = isNavItemActive(pathname, matchPrefix);
 

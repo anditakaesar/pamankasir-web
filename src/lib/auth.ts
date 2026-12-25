@@ -43,12 +43,33 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
             name: true,
             image: true,
             passwordHash: true,
-            storeId: true,
-            role: true,
+            isSuperAdmin: true,
+            isActive: true,
+            membership: {
+              select: {
+                storeId: true,
+                isActive: true,
+                store: {
+                  select: {
+                    isActive: true,
+                  },
+                },
+              },
+            },
           },
         });
 
-        if (!user || !user.passwordHash) return null;
+        if (!user || !user.passwordHash || !user.isActive) return null;
+
+        if (!user.isSuperAdmin) {
+          if (
+            !user.membership ||
+            !user.membership.isActive ||
+            !user.membership.store.isActive
+          ) {
+            return null;
+          }
+        }
 
         const isValid = await verifyPassword(
           user.passwordHash,
@@ -61,8 +82,8 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           email: user.email,
           name: user.name,
           image: user.image,
-          storeId: user.storeId,
-          role: user.role,
+          isSuperAdmin: user.isSuperAdmin,
+          storeId: user.isSuperAdmin ? undefined : user.membership?.storeId,
           rememberMe: parsed.data.rememberMe,
         };
       },

@@ -1,4 +1,4 @@
-# Production Deployment Runbook (Phase 1)
+# Production Deployment Runbook
 
 Solo-developer guide for deploying **Paman Kasir Web** with `docker-compose.prod.yml` (Next.js standalone, PostgreSQL 18, persistent uploads, and Caddy automatic HTTPS).
 
@@ -38,15 +38,24 @@ curl -fsS https://<APP_DOMAIN>/api/health
 
 ## 3. Optional Initial Seed
 
-Only run on a brand-new database (set `SEED_OWNER_EMAIL` and `SEED_OWNER_PASSWORD` first — `prisma/seed.ts` refuses to run with the default password in production):
+Only run on a brand-new database. In production (`NODE_ENV=production`), `prisma/seed.ts` **requires both** `SEED_SUPERADMIN_PASSWORD` and `SEED_OWNER_PASSWORD` and refuses to run with default dev passwords:
 
 ```bash
 docker compose -f docker-compose.prod.yml --env-file .env.prod run --rm \
   -e NODE_ENV=production \
+  -e SEED_SUPERADMIN_EMAIL=admin@example.com \
+  -e SEED_SUPERADMIN_PASSWORD='your-strong-superadmin-password' \
   -e SEED_OWNER_EMAIL=owner@example.com \
-  -e SEED_OWNER_PASSWORD='your-strong-password' \
+  -e SEED_OWNER_PASSWORD='your-strong-owner-password' \
   migrate bun prisma/seed.ts
 ```
+
+Notes:
+
+- The **Platform Super Admin** logs in at `/masuk` and is routed strictly to `/admin/stores` (no store operational access).
+- The seeded **Store Owner** manages the sample `Kopi & Co.` store (or create real tenant stores directly from `/admin/stores`).
+- The sample **Cashier** account (`SEED_CASHIER_EMAIL` / `SEED_CASHIER_PASSWORD`) is skipped in production unless `SEED_CASHIER_PASSWORD` is explicitly set.
+- Re-running `prisma/seed.ts` is idempotent and does **not** overwrite existing password hashes or customized role permissions.
 
 ## 4. Backups
 
@@ -95,6 +104,17 @@ IMAGE_TAG=0.9.0 docker compose -f docker-compose.prod.yml --env-file .env.prod u
 ```
 
 > Always take a `pg_dump` before upgrading across schema migrations.
+
+### Upgrading from Pre-M9 (`v1.0.x` → Multi-Tenant RBAC)
+
+1. Take a PostgreSQL backup (`pg_dump`) before pulling the new release.
+2. The `migrate` container automatically runs `20261225024203_multi_tenant_rbac` (expand → backfill → contract):
+   - Adds `Store.isActive`, `User.isSuperAdmin`, `User.isActive`, and the 5 RBAC tables (`Permission`, `Role`, `RolePermission`, `StoreMembership`, `UserStoreRole`).
+   - Seeds the 10 canonical permissions and creates `Owner` and `Cashier` system roles for every existing store.
+   - Backfills every existing user into `StoreMembership` + `UserStoreRole` mapped from their previous `User.role` enum.
+   - Drops the legacy `User.storeId`, `User.role`, and `UserRole` enum.
+3. Pre-M9 session cookies are invalidated automatically (`isSuperAdmin` claim required), so existing users will need to sign in once after the upgrade.
+4. Existing users are migrated as store users (`isSuperAdmin = false`). Avoid running `prisma/seed.ts` on an existing production database with real stores (it also upserts the `seed-store-kopi-co` sample store and demo orders); instead, bootstrap a Platform Super Admin directly via SQL/Prisma once (with an argon2id password hash generated via `src/lib/password.ts`) or promote a dedicated non-store account (`isSuperAdmin = true`, zero `StoreMembership` rows).
 
 ## 7. Publishing a GitHub Release
 

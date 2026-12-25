@@ -1,10 +1,20 @@
+import { AccessDenied } from "@/components/layout/access-denied";
 import { OrdersHistoryWorkspace } from "@/components/orders/orders-history-workspace";
-import { requireSession } from "@/lib/auth-guard";
+import { checkPagePermission } from "@/lib/auth-guard";
 import { prisma } from "@/lib/db";
 import { getOrdersListAndKpis } from "@/lib/pos/order-queries";
+import { getFirstAllowedStoreRoute } from "@/lib/rbac/service";
 
 export default async function PesananPage() {
-  const session = await requireSession();
+  const { allowed, session } = await checkPagePermission("orders:read");
+  if (!allowed) {
+    return (
+      <AccessDenied
+        fallbackHref={getFirstAllowedStoreRoute(session.permissions)}
+      />
+    );
+  }
+
   const [store, initialData] = await Promise.all([
     prisma.store.findUnique({
       where: { id: session.storeId },
@@ -28,7 +38,7 @@ export default async function PesananPage() {
       store={
         store ?? {
           id: session.storeId,
-          name: "Paman Kasir",
+          name: session.storeName,
           address: "",
           phone: "",
           whatsappChannel: "WA_WEB",

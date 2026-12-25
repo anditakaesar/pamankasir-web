@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { requireApiSession } from "@/lib/auth-guard";
+import { requireApiPermission } from "@/lib/auth-guard";
 import { prisma } from "@/lib/db";
 import {
   MENU_ITEM_ADMIN_INCLUDE,
@@ -17,13 +17,11 @@ export async function PATCH(
   request: NextRequest,
   context: { params: Promise<{ id: string }> },
 ) {
-  const session = await requireApiSession();
-  if (!session) {
-    return NextResponse.json(
-      { error: "Sesi tidak valid. Silakan masuk kembali." },
-      { status: 401 },
-    );
+  const guard = await requireApiPermission("menu:manage");
+  if (guard.errorResponse) {
+    return guard.errorResponse;
   }
+  const { session } = guard;
 
   const { id } = await context.params;
   const existing = await prisma.menuItem.findFirst({
@@ -163,13 +161,11 @@ export async function DELETE(
   _request: NextRequest,
   context: { params: Promise<{ id: string }> },
 ) {
-  const session = await requireApiSession();
-  if (!session) {
-    return NextResponse.json(
-      { error: "Sesi tidak valid. Silakan masuk kembali." },
-      { status: 401 },
-    );
+  const guard = await requireApiPermission("menu:manage");
+  if (guard.errorResponse) {
+    return guard.errorResponse;
   }
+  const { session } = guard;
 
   const { id } = await context.params;
   const existing = await prisma.menuItem.findFirst({

@@ -1,10 +1,23 @@
+import { AccessDenied } from "@/components/layout/access-denied";
 import { CategoriesWorkspace } from "@/components/menu/categories-workspace";
-import { requireSession } from "@/lib/auth-guard";
+import { checkPagePermission } from "@/lib/auth-guard";
 import { getCategoriesAdminData } from "@/lib/menu/queries";
+import { getFirstAllowedStoreRoute, hasPermission } from "@/lib/rbac/service";
 
 export default async function KategoriPage() {
-  const session = await requireSession();
-  const data = await getCategoriesAdminData(session.storeId);
+  const { allowed, session } = await checkPagePermission("menu:read");
+  if (!allowed) {
+    return (
+      <AccessDenied
+        fallbackHref={getFirstAllowedStoreRoute(session.permissions)}
+      />
+    );
+  }
 
-  return <CategoriesWorkspace initialData={data} />;
+  const data = await getCategoriesAdminData(session.storeId);
+  const canManageMenu = hasPermission(session.permissions, "menu:manage");
+
+  return (
+    <CategoriesWorkspace initialData={data} canManageMenu={canManageMenu} />
+  );
 }

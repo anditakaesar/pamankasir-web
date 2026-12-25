@@ -67,6 +67,7 @@ Key modeling conventions to enforce from Day 1:
 | **M6: List View, WhatsApp Templates & i18n/Legal**  | Phase 2        | `02b`, `14`, `15`                   | 28–38h     | Planned | [M6-list-view-whatsapp-i18n-legal.md](milestones/M6-list-view-whatsapp-i18n-legal.md) |
 | **M7: Tablet Portrait Polish**                      | Phase 2        | `17`, `18`                          | 20–26h     | Planned | [M7-tablet-portrait-polish.md](milestones/M7-tablet-portrait-polish.md)               |
 | **M8: Direct Web Bluetooth / WebUSB ESC/POS 58mm**  | Phase 2 (Opt.) | `13` (BT/USB)                       | 24–36h     | Planned | [M8-web-bluetooth-usb-escpos.md](milestones/M8-web-bluetooth-usb-escpos.md)           |
+| **M9: Multi-Tenant SaaS & Store-Scoped RBAC**       | Phase 3        | `/admin/*`, `/pengaturan/pengguna`, `/pengaturan/peran` | 40–56h     | Planned | [M9-multi-tenant-rbac.md](milestones/M9-multi-tenant-rbac.md)                         |
 
 ---
 
@@ -133,6 +134,17 @@ Key modeling conventions to enforce from Day 1:
 
 - ESC/POS command builder (init, align, bold, 32-col line wrapping, feed & cut) over Web Bluetooth GATT (`0x18F0` / serial profile) and WebUSB for Chromium browsers.
 - Upgrade `13. Pengaturan — Printer Thermal (58mm)` with live device discovery, saved device metadata, `Putuskan`, `Cetak Uji`, and automatic fallback to Browser 58mm Print on Safari/iPadOS.
+
+---
+
+## Phase 3 — Multi-Tenant SaaS & RBAC (~40–56h / ~1.5–2 Weeks)
+
+### M9: Multi-Tenant SaaS & Store-Scoped RBAC (~40–56h)
+
+- **Schema & Seed**: 5-table store-scoped RBAC (`Permission`, `Role`, `RolePermission`, `StoreMembership`, `UserStoreRole`) with single-store-per-account enforcement (`StoreMembership.userId @unique`), cross-store composite FKs, `User.isSuperAdmin`, expand → backfill → contract migration, and updated seed.
+- **Auth & Enforcement**: Live DB permission resolution in `auth-guard.ts`, permission gates across all existing pages and API routes (including `menu:toggle_status`), and permission-aware navigation/actions.
+- **Super Admin Console (`/admin`)**: Strictly scoped to **Store, User, and Role** domains — create stores with at least 1 initial Owner (`name`, `email`, `password`), manage users and roles, with zero operational access to POS/orders/menu.
+- **Store Team & Roles (`/pengaturan/pengguna`, `/pengaturan/peran`)**: Owner UI to onboard staff (`name`, `email`, `password`), assign roles, and configure custom store roles & permissions with last-owner protection.
 
 ---
 

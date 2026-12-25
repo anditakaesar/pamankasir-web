@@ -1,9 +1,19 @@
+import { AccessDenied } from "@/components/layout/access-denied";
 import { PaymentCheckoutWorkspace } from "@/components/pos/payment-checkout-workspace";
-import { requireSession } from "@/lib/auth-guard";
+import { checkPagePermission } from "@/lib/auth-guard";
 import { prisma } from "@/lib/db";
+import { getFirstAllowedStoreRoute } from "@/lib/rbac/service";
 
 export default async function PembayaranPage() {
-  const session = await requireSession();
+  const { allowed, session } = await checkPagePermission("pos:access");
+  if (!allowed) {
+    return (
+      <AccessDenied
+        fallbackHref={getFirstAllowedStoreRoute(session.permissions)}
+      />
+    );
+  }
+
   const store = await prisma.store.findUnique({
     where: { id: session.storeId },
     select: {
@@ -21,7 +31,7 @@ export default async function PembayaranPage() {
       store={
         store ?? {
           id: session.storeId,
-          name: "Paman Kasir",
+          name: session.storeName,
           address: "",
           phone: "",
           whatsappChannel: "WA_WEB",

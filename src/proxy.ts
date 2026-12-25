@@ -4,34 +4,60 @@ import { authConfig } from "@/lib/auth.config";
 
 const { auth } = NextAuth(authConfig);
 
-const PROTECTED_PREFIXES = [
+const STORE_PREFIXES = [
   "/kasir",
   "/pesanan",
   "/menu",
   "/pengaturan",
   "/sales",
+  "/no-access",
 ];
 
-function isProtectedPath(pathname: string): boolean {
-  return PROTECTED_PREFIXES.some(
+function isAdminPath(pathname: string): boolean {
+  return pathname === "/admin" || pathname.startsWith("/admin/");
+}
+
+function isStorePath(pathname: string): boolean {
+  return STORE_PREFIXES.some(
     (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
   );
 }
 
 export const proxy = auth((request) => {
   const { pathname, search } = request.nextUrl;
-  const isLoggedIn = Boolean(
-    request.auth?.user?.id && request.auth?.user?.storeId,
+  const user = request.auth?.user;
+  const isSuperAdmin = Boolean(user?.id && user.isSuperAdmin === true);
+  const isStoreUser = Boolean(
+    user?.id && user.isSuperAdmin === false && user.storeId,
   );
 
-  if (pathname === "/masuk" && isLoggedIn) {
-    return NextResponse.redirect(new URL("/kasir", request.nextUrl));
+  // /masuk redirect is handled authoritatively in MasukPage (Server Component)
+  // so deactivated users/stores never hit a proxy <-> page redirect loop.
+  if (isAdminPath(pathname)) {
+    if (!user?.id) {
+      const loginUrl = new URL("/masuk", request.nextUrl);
+      loginUrl.searchParams.set("callbackUrl", `${pathname}${search}`);
+      return NextResponse.redirect(loginUrl);
+    }
+    if (!isSuperAdmin) {
+      return NextResponse.redirect(new URL("/", request.nextUrl));
+    }
   }
 
-  if (isProtectedPath(pathname) && !isLoggedIn) {
-    const loginUrl = new URL("/masuk", request.nextUrl);
-    loginUrl.searchParams.set("callbackUrl", `${pathname}${search}`);
-    return NextResponse.redirect(loginUrl);
+  if (isStorePath(pathname)) {
+    if (!user?.id) {
+      const loginUrl = new URL("/masuk", request.nextUrl);
+      loginUrl.searchParams.set("callbackUrl", `${pathname}${search}`);
+      return NextResponse.redirect(loginUrl);
+    }
+    if (isSuperAdmin) {
+      return NextResponse.redirect(new URL("/admin/stores", request.nextUrl));
+    }
+    if (!isStoreUser) {
+      const loginUrl = new URL("/masuk", request.nextUrl);
+      loginUrl.searchParams.set("callbackUrl", `${pathname}${search}`);
+      return NextResponse.redirect(loginUrl);
+    }
   }
 
   return NextResponse.next();

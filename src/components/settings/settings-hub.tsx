@@ -7,13 +7,16 @@ import {
   MessageCircle,
   Percent,
   Printer,
+  ShieldCheck,
   Store,
+  Users,
 } from "lucide-react";
 import Link from "next/link";
 import { logoutAction } from "@/lib/actions/auth-actions";
 import { getStoreInitials } from "@/lib/format";
 import { useI18n } from "@/lib/i18n/i18n-provider";
 import type { AppLanguage, PrintMode, WhatsappChannel } from "@/lib/pos/types";
+import type { PermissionCode } from "@/lib/rbac/permissions";
 import { APP_VERSION_LABEL } from "@/lib/version";
 
 export interface SettingsHubProps {
@@ -24,6 +27,7 @@ export interface SettingsHubProps {
   language: AppLanguage;
   printMode: PrintMode;
   email: string;
+  permissions: PermissionCode[];
 }
 
 export function SettingsHub({
@@ -34,8 +38,10 @@ export function SettingsHub({
   language,
   printMode,
   email,
+  permissions,
 }: SettingsHubProps) {
   const { t } = useI18n();
+  const permSet = new Set(permissions);
   const initials = getStoreInitials(storeName);
   const storeSubtitle = storeAddress.trim()
     ? `${storeName} • ${storeAddress.trim()}`
@@ -48,6 +54,7 @@ export function SettingsHub({
       subtitle: storeSubtitle,
       icon: Store,
       iconClass: "bg-active-pill text-primary",
+      requiredPermission: "settings:store" as PermissionCode,
     },
     {
       href: "/pengaturan/biaya-tambahan",
@@ -55,6 +62,7 @@ export function SettingsHub({
       subtitle: t("settings.chargesSubtitle", { count: activeChargesCount }),
       icon: Percent,
       iconClass: "bg-cat-bakery-bg text-cat-bakery-fg",
+      requiredPermission: "settings:charges" as PermissionCode,
     },
     {
       href: "/pengaturan/printer",
@@ -67,6 +75,7 @@ export function SettingsHub({
             : t("settings.printerSubtitle"),
       icon: Printer,
       iconClass: "bg-surface-tonal text-ink-secondary",
+      requiredPermission: "settings:printer" as PermissionCode,
     },
     {
       href: "/pengaturan/whatsapp",
@@ -77,6 +86,29 @@ export function SettingsHub({
           : t("settings.whatsappSubtitleWeb"),
       icon: MessageCircle,
       iconClass: "bg-[#dcfce7] text-[#15803d]",
+      requiredPermission: "settings:store" as PermissionCode,
+    },
+    {
+      href: "/pengaturan/pengguna",
+      title: t("nav.settingsMembers"),
+      subtitle:
+        language === "EN"
+          ? "Manage store staff & accounts"
+          : "Kelola akun & staf toko",
+      icon: Users,
+      iconClass: "bg-active-pill text-primary",
+      requiredPermission: "members:manage" as PermissionCode,
+    },
+    {
+      href: "/pengaturan/peran",
+      title: t("nav.settingsRoles"),
+      subtitle:
+        language === "EN"
+          ? "Configure roles & permissions"
+          : "Atur peran & hak akses",
+      icon: ShieldCheck,
+      iconClass: "bg-surface-tonal text-ink-secondary",
+      requiredPermission: "roles:manage" as PermissionCode,
     },
     {
       href: "/pengaturan/bahasa-legal",
@@ -87,8 +119,9 @@ export function SettingsHub({
           : t("settings.languageSubtitleId"),
       icon: FileText,
       iconClass: "bg-surface-tonal text-ink-secondary",
+      requiredPermission: "settings:store" as PermissionCode,
     },
-  ];
+  ].filter((item) => permSet.has(item.requiredPermission));
 
   return (
     <div className="flex min-h-full flex-col bg-canvas md:hidden">

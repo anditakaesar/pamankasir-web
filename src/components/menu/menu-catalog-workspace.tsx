@@ -19,10 +19,14 @@ import { getCategoryToneStyle } from "@/lib/pos/category-tone";
 
 export interface MenuCatalogWorkspaceProps {
   initialData: MenuCatalogAdminData;
+  canManageMenu: boolean;
+  canToggleStatus: boolean;
 }
 
 export function MenuCatalogWorkspace({
   initialData,
+  canManageMenu,
+  canToggleStatus,
 }: MenuCatalogWorkspaceProps) {
   const router = useRouter();
   const { showToast } = useToast();
@@ -103,7 +107,7 @@ export function MenuCatalogWorkspace({
     setPendingToggleIds((prev) => new Set(prev).add(item.id));
 
     try {
-      const res = await fetch(`/api/menu-items/${item.id}`, {
+      const res = await fetch(`/api/menu-items/${item.id}/status`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ isActive: nextActive }),
@@ -168,15 +172,17 @@ export function MenuCatalogWorkspace({
       <MenuPageHeader
         subtitle={`${items.length} ${isEn ? "items" : "menu"} • ${activeCount} ${isEn ? "active" : "aktif"} • ${initialData.storeName}`}
         action={
-          <Button
-            variant="primary"
-            onClick={openCreateDrawer}
-            className="rounded-full px-4 md:px-5"
-          >
-            <Plus className="size-4" aria-hidden="true" />
-            <span className="md:hidden">{t("common.add")}</span>
-            <span className="hidden md:inline">{t("menu.addItem")}</span>
-          </Button>
+          canManageMenu ? (
+            <Button
+              variant="primary"
+              onClick={openCreateDrawer}
+              className="rounded-full px-4 md:px-5"
+            >
+              <Plus className="size-4" aria-hidden="true" />
+              <span className="md:hidden">{t("common.add")}</span>
+              <span className="hidden md:inline">{t("menu.addItem")}</span>
+            </Button>
+          ) : undefined
         }
       />
 
@@ -233,14 +239,16 @@ export function MenuCatalogWorkspace({
                 : t("pos.noResultsDesc")}
             </p>
             {items.length === 0 ? (
-              <Button
-                variant="primary"
-                onClick={openCreateDrawer}
-                className="mt-5 rounded-full"
-              >
-                <Plus className="size-4" aria-hidden="true" />
-                {t("menu.addItem")}
-              </Button>
+              canManageMenu ? (
+                <Button
+                  variant="primary"
+                  onClick={openCreateDrawer}
+                  className="mt-5 rounded-full"
+                >
+                  <Plus className="size-4" aria-hidden="true" />
+                  {t("menu.addItem")}
+                </Button>
+              ) : null
             ) : (
               <Button
                 variant="outlined"
@@ -334,17 +342,19 @@ export function MenuCatalogWorkspace({
                         onCheckedChange={(checked) =>
                           handleToggleActive(item, checked)
                         }
-                        disabled={isToggling}
+                        disabled={!canToggleStatus || isToggling}
                         aria-label={`Aktifkan ${item.name} di Kasir`}
                       />
-                      <button
-                        type="button"
-                        onClick={() => openEditDrawer(item)}
-                        aria-label={`Ubah ${item.name}`}
-                        className="inline-flex size-11 cursor-pointer items-center justify-center rounded-full bg-surface-subtle text-ink-secondary transition-colors hover:bg-active-pill hover:text-on-primary-container focus-visible:outline-2 focus-visible:outline-primary"
-                      >
-                        <Pencil className="size-4" aria-hidden="true" />
-                      </button>
+                      {canManageMenu ? (
+                        <button
+                          type="button"
+                          onClick={() => openEditDrawer(item)}
+                          aria-label={`Ubah ${item.name}`}
+                          className="inline-flex size-11 cursor-pointer items-center justify-center rounded-full bg-surface-subtle text-ink-secondary transition-colors hover:bg-active-pill hover:text-on-primary-container focus-visible:outline-2 focus-visible:outline-primary"
+                        >
+                          <Pencil className="size-4" aria-hidden="true" />
+                        </button>
+                      ) : null}
                     </div>
                   </article>
                 );
@@ -369,9 +379,11 @@ export function MenuCatalogWorkspace({
                       <th className="px-4 py-3.5 text-center">
                         {isEn ? "Active in Register" : "Aktif di Kasir"}
                       </th>
-                      <th className="px-5 py-3.5 text-right">
-                        {t("common.edit")}
-                      </th>
+                      {canManageMenu ? (
+                        <th className="px-5 py-3.5 text-right">
+                          {t("common.edit")}
+                        </th>
+                      ) : null}
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border-subtle">
@@ -457,23 +469,28 @@ export function MenuCatalogWorkspace({
                                 onCheckedChange={(checked) =>
                                   handleToggleActive(item, checked)
                                 }
-                                disabled={isToggling}
+                                disabled={!canToggleStatus || isToggling}
                                 aria-label={`Aktifkan ${item.name} di Kasir`}
                               />
                             </div>
                           </td>
-                          <td className="px-5 py-3.5">
-                            <div className="flex justify-end">
-                              <button
-                                type="button"
-                                onClick={() => openEditDrawer(item)}
-                                aria-label={`Ubah ${item.name}`}
-                                className="inline-flex size-11 cursor-pointer items-center justify-center rounded-xl bg-surface-subtle text-ink-secondary transition-colors hover:bg-active-pill hover:text-on-primary-container focus-visible:outline-2 focus-visible:outline-primary"
-                              >
-                                <Pencil className="size-4" aria-hidden="true" />
-                              </button>
-                            </div>
-                          </td>
+                          {canManageMenu ? (
+                            <td className="px-5 py-3.5">
+                              <div className="flex justify-end">
+                                <button
+                                  type="button"
+                                  onClick={() => openEditDrawer(item)}
+                                  aria-label={`Ubah ${item.name}`}
+                                  className="inline-flex size-11 cursor-pointer items-center justify-center rounded-xl bg-surface-subtle text-ink-secondary transition-colors hover:bg-active-pill hover:text-on-primary-container focus-visible:outline-2 focus-visible:outline-primary"
+                                >
+                                  <Pencil
+                                    className="size-4"
+                                    aria-hidden="true"
+                                  />
+                                </button>
+                              </div>
+                            </td>
+                          ) : null}
                         </tr>
                       );
                     })}
@@ -485,16 +502,18 @@ export function MenuCatalogWorkspace({
         )}
       </div>
 
-      <EditMenuDrawer
-        open={drawerOpen}
-        mode={drawerMode}
-        item={editingItem}
-        categories={initialData.categories}
-        variantGroups={initialData.variantGroups}
-        onClose={() => setDrawerOpen(false)}
-        onSaved={handleSaved}
-        onDeleted={handleDeleted}
-      />
+      {canManageMenu ? (
+        <EditMenuDrawer
+          open={drawerOpen}
+          mode={drawerMode}
+          item={editingItem}
+          categories={initialData.categories}
+          variantGroups={initialData.variantGroups}
+          onClose={() => setDrawerOpen(false)}
+          onSaved={handleSaved}
+          onDeleted={handleDeleted}
+        />
+      ) : null}
     </>
   );
 }

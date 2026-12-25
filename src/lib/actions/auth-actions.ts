@@ -17,7 +17,10 @@ const loginFormSchema = z.object({
 
 function sanitizeCallbackUrl(raw?: string): string {
   if (!raw || !raw.startsWith("/") || raw.startsWith("//")) {
-    return "/kasir";
+    return "/";
+  }
+  if (raw === "/masuk" || raw.startsWith("/masuk?")) {
+    return "/";
   }
   return raw;
 }

@@ -3,6 +3,7 @@
 import { ArrowRight, ShoppingBag, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { useCart } from "@/components/pos/cart-provider";
+import { CategoryIcon } from "@/components/pos/category-icon";
 import { CatalogEmptyState } from "@/components/pos/catalog-empty-state";
 import { CatalogHeader } from "@/components/pos/catalog-header";
 import {
@@ -23,8 +24,10 @@ import { useToast } from "@/components/ui/toast";
 import { cn, formatIdr } from "@/lib/format";
 import { useIsMobile } from "@/lib/hooks/use-media-query";
 import { useI18n } from "@/lib/i18n/i18n-provider";
+import { getCategoryToneStyle } from "@/lib/pos/category-tone";
 import type {
   CartLine,
+  PosCategory,
   PosMenuItem,
   PosRegisterData,
   SelectedVariantOption,
@@ -80,7 +83,8 @@ export function PosRegisterWorkspace({ data }: PosRegisterWorkspaceProps) {
     clearCart,
   } = useCart();
   const { showToast } = useToast();
-  const { t } = useI18n();
+  const { t, language } = useI18n();
+  const isEn = language === "EN";
   const isMobile = useIsMobile();
 
   const [searchQuery, setSearchQuery] = useState("");
@@ -149,6 +153,28 @@ export function PosRegisterWorkspace({ data }: PosRegisterWorkspaceProps) {
       );
     });
   }, [data.menuItems, searchQuery, selectedCategoryId]);
+
+  const groupedByCategory = useMemo(() => {
+    if (selectedCategoryId !== "ALL") return null;
+    const byCategoryId = new Map<string, PosMenuItem[]>();
+    for (const item of filteredItems) {
+      const list = byCategoryId.get(item.categoryId);
+      if (list) {
+        list.push(item);
+      } else {
+        byCategoryId.set(item.categoryId, [item]);
+      }
+    }
+
+    const sections: Array<{ category: PosCategory; items: PosMenuItem[] }> = [];
+    for (const category of data.categories) {
+      const items = byCategoryId.get(category.id);
+      if (items && items.length > 0) {
+        sections.push({ category, items });
+      }
+    }
+    return sections;
+  }, [data.categories, filteredItems, selectedCategoryId]);
 
   const openAddModal = (item: PosMenuItem) => {
     setPickerTarget({
@@ -256,6 +282,69 @@ export function PosRegisterWorkspace({ data }: PosRegisterWorkspaceProps) {
                 setSelectedCategoryId("ALL");
               }}
             />
+          ) : groupedByCategory ? (
+            <div className="flex flex-col gap-5">
+              {groupedByCategory.map(({ category, items }) => {
+                const tone = getCategoryToneStyle(category.colorTone);
+                return (
+                  <section
+                    key={category.id}
+                    aria-label={category.name}
+                    className="flex flex-col gap-2.5"
+                  >
+                    <div className="flex items-center justify-between gap-2 px-0.5">
+                      <div className="flex min-w-0 items-center gap-2">
+                        <span
+                          className={cn(
+                            "flex size-7 shrink-0 items-center justify-center rounded-lg",
+                            tone.bgClass,
+                          )}
+                        >
+                          <CategoryIcon
+                            iconKey={category.iconKey}
+                            className={cn("size-3.5", tone.fgClass)}
+                          />
+                        </span>
+                        <h2 className="truncate text-sm font-semibold text-ink-primary">
+                          {category.name}
+                        </h2>
+                      </div>
+                      <span className="shrink-0 text-xs font-medium text-ink-muted tabular-nums">
+                        {items.length} {isEn ? "items" : "menu"}
+                      </span>
+                    </div>
+
+                    {viewMode === "list" ? (
+                      <div className="flex flex-col gap-2.5">
+                        {items.map((item) => (
+                          <ProductListRow
+                            key={item.id}
+                            item={item}
+                            qtyInCart={qtyByMenuItemId[item.id] ?? 0}
+                            onSelect={handleProductSelectOrIncrement}
+                            onIncrement={handleProductSelectOrIncrement}
+                            onDecrement={handleProductDecrement}
+                          />
+                        ))}
+                      </div>
+                    ) : (
+                      <div className="grid grid-cols-2 gap-3 md:gap-3.5 lg:grid-cols-3">
+                        {items.map((item) => (
+                          <ProductCard
+                            key={item.id}
+                            item={item}
+                            qtyInCart={qtyByMenuItemId[item.id] ?? 0}
+                            onSelect={handleProductSelectOrIncrement}
+                            onIncrement={handleProductSelectOrIncrement}
+                            onDecrement={handleProductDecrement}
+                          />
+                        ))}
+                      </div>
+                    )}
+                  </section>
+                );
+              })}
+            </div>
           ) : viewMode === "list" ? (
             <div className="flex flex-col gap-2.5">
               {filteredItems.map((item) => (

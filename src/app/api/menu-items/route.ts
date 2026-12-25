@@ -31,7 +31,11 @@ export async function GET() {
 
   const rows = await prisma.menuItem.findMany({
     where: { storeId: session.storeId },
-    orderBy: [{ category: { sortOrder: "asc" } }, { name: "asc" }],
+    orderBy: [
+      { category: { sortOrder: "asc" } },
+      { sortOrder: "asc" },
+      { name: "asc" },
+    ],
     include: MENU_ITEM_ADMIN_INCLUDE,
   });
 
@@ -79,7 +83,9 @@ export async function POST(request: NextRequest) {
 
   try {
     const created = await prisma.$transaction(async (tx) => {
-      const [category, variantGroupsCount] = await Promise.all([
+      await tx.$executeRaw`SELECT 1 FROM "Store" WHERE "id" = ${session.storeId} FOR UPDATE`;
+
+      const [category, variantGroupsCount, maxSortAgg] = await Promise.all([
         tx.category.findFirst({
           where: { id: input.categoryId, storeId: session.storeId },
           select: { id: true },
@@ -92,6 +98,13 @@ export async function POST(request: NextRequest) {
               },
             })
           : Promise.resolve(0),
+        tx.menuItem.aggregate({
+          where: {
+            storeId: session.storeId,
+            categoryId: input.categoryId,
+          },
+          _max: { sortOrder: true },
+        }),
       ]);
 
       if (!category) {
@@ -105,6 +118,8 @@ export async function POST(request: NextRequest) {
         );
       }
 
+      const nextSortOrder = (maxSortAgg._max.sortOrder ?? 0) + 1;
+
       return tx.menuItem.create({
         data: {
           storeId: session.storeId,
@@ -114,6 +129,7 @@ export async function POST(request: NextRequest) {
           priceIdr: input.priceIdr,
           imageUrl,
           isActive: input.isActive,
+          sortOrder: nextSortOrder,
           variantGroups:
             uniqueVariantGroupIds.length > 0
               ? {

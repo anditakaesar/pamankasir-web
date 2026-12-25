@@ -57,6 +57,7 @@ export interface PosMenuItem {
   priceIdr: number;
   imageUrl: string | null;
   isActive: boolean;
+  sortOrder: number;
   variantGroups: PosVariantGroup[];
 }
 

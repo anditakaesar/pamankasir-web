@@ -10,6 +10,7 @@ import {
   getVariantRuleSummaryBadge,
   isValidStoreImageUrl,
   normalizeSelectionBounds,
+  reorderMenuItemsSchema,
   upsertVariantGroupSchema,
 } from "@/lib/menu/schemas";
 import { LocalDiskStorageProvider } from "@/lib/storage/local-disk";
@@ -83,6 +84,39 @@ describe("computeNormalizedCategoryOrder", () => {
       "b",
       "c",
     ]);
+  });
+});
+
+describe("reorderMenuItemsSchema", () => {
+  test("accepts valid categoryId and unique orderedIds", () => {
+    const parsed = reorderMenuItemsSchema.safeParse({
+      categoryId: "cat-1",
+      orderedIds: ["item-2", "item-1", "item-3"],
+    });
+    expect(parsed.success).toBe(true);
+  });
+
+  test("rejects missing categoryId, empty orderedIds, and duplicate IDs", () => {
+    expect(
+      reorderMenuItemsSchema.safeParse({
+        categoryId: "  ",
+        orderedIds: ["item-1"],
+      }).success,
+    ).toBe(false);
+
+    expect(
+      reorderMenuItemsSchema.safeParse({
+        categoryId: "cat-1",
+        orderedIds: [],
+      }).success,
+    ).toBe(false);
+
+    expect(
+      reorderMenuItemsSchema.safeParse({
+        categoryId: "cat-1",
+        orderedIds: ["item-1", "item-2", "item-1"],
+      }).success,
+    ).toBe(false);
   });
 });
 

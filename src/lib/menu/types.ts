@@ -29,6 +29,7 @@ export interface MenuItemAdminDto {
   priceIdr: number;
   imageUrl: string | null;
   isActive: boolean;
+  sortOrder: number;
   variantGroupIds: string[];
   variantGroupCount: number;
   orderItemCount: number;

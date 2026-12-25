@@ -96,14 +96,22 @@ export async function PATCH(
 
   try {
     const result = await prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT 1 FROM "Store" WHERE "id" = ${session.storeId} FOR UPDATE`;
+
       const existing = await tx.menuItem.findFirst({
         where: { id, storeId: session.storeId },
-        select: { id: true, imageUrl: true },
+        select: { id: true, imageUrl: true, categoryId: true },
       });
 
       if (!existing) {
         throw new MenuItemRouteError(404, "Menu tidak ditemukan.");
       }
+
+      const categoryChanged =
+        input.categoryId !== undefined &&
+        input.categoryId !== existing.categoryId;
+
+      let nextSortOrder: number | undefined;
 
       if (input.categoryId !== undefined) {
         const category = await tx.category.findFirst({
@@ -112,6 +120,17 @@ export async function PATCH(
         });
         if (!category) {
           throw new MenuItemRouteError(404, "Kategori tidak ditemukan.");
+        }
+
+        if (categoryChanged) {
+          const maxSortAgg = await tx.menuItem.aggregate({
+            where: {
+              storeId: session.storeId,
+              categoryId: input.categoryId,
+            },
+            _max: { sortOrder: true },
+          });
+          nextSortOrder = (maxSortAgg._max.sortOrder ?? 0) + 1;
         }
       }
 
@@ -156,11 +175,28 @@ export async function PATCH(
           ...(input.categoryId !== undefined
             ? { categoryId: input.categoryId }
             : {}),
+          ...(nextSortOrder !== undefined ? { sortOrder: nextSortOrder } : {}),
           ...(hasImageUpdate ? { imageUrl: nextImageUrl } : {}),
           ...(input.isActive !== undefined ? { isActive: input.isActive } : {}),
         },
         include: MENU_ITEM_ADMIN_INCLUDE,
       });
+
+      if (categoryChanged) {
+        const remainingInOldCategory = await tx.menuItem.findMany({
+          where: { storeId: session.storeId, categoryId: existing.categoryId },
+          orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
+          select: { id: true },
+        });
+        await Promise.all(
+          remainingInOldCategory.map((row, index) =>
+            tx.menuItem.update({
+              where: { id: row.id },
+              data: { sortOrder: index + 1 },
+            }),
+          ),
+        );
+      }
 
       return { updated, previousImageUrl: existing.imageUrl };
     });
@@ -209,9 +245,11 @@ export async function DELETE(
 
   try {
     const deleted = await prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT 1 FROM "Store" WHERE "id" = ${session.storeId} FOR UPDATE`;
+
       const existing = await tx.menuItem.findFirst({
         where: { id, storeId: session.storeId },
-        select: { id: true, imageUrl: true },
+        select: { id: true, imageUrl: true, categoryId: true },
       });
 
       if (!existing) {
@@ -221,6 +259,21 @@ export async function DELETE(
       await tx.menuItem.delete({
         where: { id: existing.id },
       });
+
+      const remainingInCategory = await tx.menuItem.findMany({
+        where: { storeId: session.storeId, categoryId: existing.categoryId },
+        orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
+        select: { id: true },
+      });
+
+      await Promise.all(
+        remainingInCategory.map((row, index) =>
+          tx.menuItem.update({
+            where: { id: row.id },
+            data: { sortOrder: index + 1 },
+          }),
+        ),
+      );
 
       return existing;
     });

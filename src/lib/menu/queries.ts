@@ -52,7 +52,7 @@ export const MENU_ITEM_ADMIN_INCLUDE = {
 
 export const CATEGORY_ADMIN_INCLUDE = {
   menuItems: {
-    orderBy: [{ name: "asc" as const }],
+    orderBy: [{ sortOrder: "asc" as const }, { name: "asc" as const }],
     select: {
       id: true,
       name: true,
@@ -93,6 +93,7 @@ export function toMenuItemAdminDto(row: {
   priceIdr: number;
   imageUrl: string | null;
   isActive: boolean;
+  sortOrder: number;
   updatedAt: Date;
   category: {
     name: string;
@@ -114,6 +115,7 @@ export function toMenuItemAdminDto(row: {
     priceIdr: row.priceIdr,
     imageUrl: row.imageUrl,
     isActive: row.isActive,
+    sortOrder: row.sortOrder,
     variantGroupIds,
     variantGroupCount: variantGroupIds.length,
     orderItemCount: row._count.orderItems,
@@ -189,7 +191,11 @@ export async function getMenuCatalogAdminData(
     }),
     prisma.menuItem.findMany({
       where: { storeId },
-      orderBy: [{ category: { sortOrder: "asc" } }, { name: "asc" }],
+      orderBy: [
+        { category: { sortOrder: "asc" } },
+        { sortOrder: "asc" },
+        { name: "asc" },
+      ],
       include: MENU_ITEM_ADMIN_INCLUDE,
     }),
     prisma.category.findMany({

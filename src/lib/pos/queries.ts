@@ -60,7 +60,11 @@ export async function getPosRegisterData(
     }),
     prisma.menuItem.findMany({
       where: { storeId, isActive: true },
-      orderBy: [{ category: { sortOrder: "asc" } }, { name: "asc" }],
+      orderBy: [
+        { category: { sortOrder: "asc" } },
+        { sortOrder: "asc" },
+        { name: "asc" },
+      ],
       select: {
         id: true,
         categoryId: true,
@@ -69,6 +73,7 @@ export async function getPosRegisterData(
         priceIdr: true,
         imageUrl: true,
         isActive: true,
+        sortOrder: true,
         category: {
           select: {
             name: true,
@@ -126,6 +131,7 @@ export async function getPosRegisterData(
     priceIdr: item.priceIdr,
     imageUrl: item.imageUrl,
     isActive: item.isActive,
+    sortOrder: item.sortOrder,
     variantGroups: item.variantGroups.map((link) => ({
       id: link.variantGroup.id,
       name: link.variantGroup.name,

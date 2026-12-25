@@ -82,6 +82,19 @@ export const updateMenuItemSchema = z
 
 export type UpdateMenuItemInput = z.infer<typeof updateMenuItemSchema>;
 
+export const reorderMenuItemsSchema = z.object({
+  categoryId: z.string().trim().min(1, "Kategori wajib dipilih."),
+  orderedIds: z
+    .array(z.string().trim().min(1))
+    .min(1, "Daftar urutan menu tidak boleh kosong.")
+    .max(500, "Maksimal 500 menu dalam satu pengurutan.")
+    .refine((ids) => new Set(ids).size === ids.length, {
+      message: "Urutan menu mengandung ID duplikat.",
+    }),
+});
+
+export type ReorderMenuItemsInput = z.infer<typeof reorderMenuItemsSchema>;
+
 export const createCategorySchema = z.object({
   name: z
     .string()

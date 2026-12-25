@@ -3,7 +3,7 @@ import { OrdersHistoryWorkspace } from "@/components/orders/orders-history-works
 import { checkPagePermission } from "@/lib/auth-guard";
 import { prisma } from "@/lib/db";
 import { getOrdersListAndKpis } from "@/lib/pos/order-queries";
-import { getFirstAllowedStoreRoute } from "@/lib/rbac/service";
+import { getFirstAllowedStoreRoute, hasPermission } from "@/lib/rbac/service";
 
 export default async function PesananPage() {
   const { allowed, session } = await checkPagePermission("orders:read");
@@ -46,6 +46,8 @@ export default async function PesananPage() {
         }
       }
       initialData={initialData}
+      canAccessPos={hasPermission(session.permissions, "pos:access")}
+      canVoidPaid={hasPermission(session.permissions, "orders:void")}
     />
   );
 }

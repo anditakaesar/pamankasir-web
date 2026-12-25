@@ -18,6 +18,7 @@ import {
 import type {
   CartLine,
   CartState,
+  OrderDetailDto,
   PosCharge,
   PosMenuItem,
   PosOrderType,
@@ -55,6 +56,12 @@ type CartAction =
   | { type: "SET_DISCOUNT"; amountIdr: number }
   | { type: "TOGGLE_CHARGE"; charge: PosCharge }
   | { type: "SET_OPEN_CHARGE_AMOUNT"; chargeId: string; amountIdr: number }
+  | {
+      type: "LOAD_OPEN_ORDER";
+      order: OrderDetailDto;
+      menuItems: PosMenuItem[];
+      charges: PosCharge[];
+    }
   | { type: "CLEAR_CART"; defaultChargeIds: string[] };
 
 function getDefaultAppliedChargeIds(charges: PosCharge[]): string[] {
@@ -72,6 +79,8 @@ function createInitialCartState(charges: PosCharge[]): CartState {
     discountIdr: 0,
     appliedChargeIds: getDefaultAppliedChargeIds(charges),
     openChargeAmounts: {},
+    editingOrderId: null,
+    editingOrderNumber: null,
   };
 }
 
@@ -199,6 +208,15 @@ function sanitizeHydratedState(
         : 0,
     appliedChargeIds,
     openChargeAmounts,
+    editingOrderId:
+      typeof candidate.editingOrderId === "string" && candidate.editingOrderId
+        ? candidate.editingOrderId
+        : null,
+    editingOrderNumber:
+      typeof candidate.editingOrderNumber === "string" &&
+      candidate.editingOrderNumber
+        ? candidate.editingOrderNumber
+        : null,
   };
 }
 
@@ -513,6 +531,75 @@ function cartReducer(state: CartState, action: CartAction): CartState {
       };
     }
 
+    case "LOAD_OPEN_ORDER": {
+      const menuMap = new Map(action.menuItems.map((m) => [m.id, m]));
+      const activeChargeMap = new Map(
+        action.charges.filter((c) => c.isActive).map((c) => [c.id, c]),
+      );
+
+      const reconstructedItems: CartLine[] = [];
+      for (const orderItem of action.order.items) {
+        if (!orderItem.menuItemId) continue;
+        const menuItem = menuMap.get(orderItem.menuItemId);
+        if (!menuItem) continue;
+
+        const optionMap = new Map<string, SelectedVariantOption>();
+        for (const group of menuItem.variantGroups) {
+          for (const opt of group.options) {
+            optionMap.set(opt.id, {
+              groupId: group.id,
+              groupName: group.name,
+              optionId: opt.id,
+              name: opt.name,
+              priceDeltaIdr: opt.priceDeltaIdr,
+            });
+          }
+        }
+
+        const selectedOptions: SelectedVariantOption[] = [];
+        for (const optId of orderItem.selectedOptionIds ?? []) {
+          const found = optionMap.get(optId);
+          if (found) selectedOptions.push(found);
+        }
+
+        reconstructedItems.push(
+          buildLine(
+            menuItem,
+            selectedOptions,
+            orderItem.itemNote,
+            orderItem.qty,
+            orderItem.weightGrams,
+          ),
+        );
+      }
+
+      const appliedChargeIds: string[] = [];
+      const openChargeAmounts: Record<string, number> = {};
+      for (const chg of action.order.charges) {
+        if (!chg.chargeId) continue;
+        const active = activeChargeMap.get(chg.chargeId);
+        if (!active) continue;
+        if (!appliedChargeIds.includes(active.id)) {
+          appliedChargeIds.push(active.id);
+        }
+        if (active.pricingType === "OPEN" && chg.amountIdr > 0) {
+          openChargeAmounts[active.id] = chg.amountIdr;
+        }
+      }
+
+      return {
+        items: reconstructedItems,
+        orderType: action.order.orderType,
+        customerName: action.order.customerName,
+        orderNote: action.order.note,
+        discountIdr: action.order.discountIdr,
+        appliedChargeIds,
+        openChargeAmounts,
+        editingOrderId: action.order.id,
+        editingOrderNumber: action.order.orderNumber,
+      };
+    }
+
     case "CLEAR_CART":
       return {
         items: [],
@@ -522,6 +609,8 @@ function cartReducer(state: CartState, action: CartAction): CartState {
         discountIdr: 0,
         appliedChargeIds: action.defaultChargeIds,
         openChargeAmounts: {},
+        editingOrderId: null,
+        editingOrderNumber: null,
       };
   }
 }
@@ -544,6 +633,7 @@ export interface CartContextValue {
   setDiscountIdr: (amountIdr: number) => void;
   toggleCharge: (charge: PosCharge) => void;
   setOpenChargeAmount: (chargeId: string, amountIdr: number) => void;
+  loadOpenOrder: (order: OrderDetailDto, menuItems: PosMenuItem[]) => void;
   clearCart: () => void;
 }
 
@@ -679,6 +769,13 @@ export function CartProvider({
     [],
   );
 
+  const loadOpenOrder = useCallback(
+    (order: OrderDetailDto, menuItems: PosMenuItem[]) => {
+      dispatch({ type: "LOAD_OPEN_ORDER", order, menuItems, charges });
+    },
+    [charges],
+  );
+
   const clearCart = useCallback(() => {
     dispatch({ type: "CLEAR_CART", defaultChargeIds });
   }, [defaultChargeIds]);
@@ -702,6 +799,7 @@ export function CartProvider({
       setDiscountIdr,
       toggleCharge,
       setOpenChargeAmount,
+      loadOpenOrder,
       clearCart,
     }),
     [
@@ -721,6 +819,7 @@ export function CartProvider({
       setDiscountIdr,
       toggleCharge,
       setOpenChargeAmount,
+      loadOpenOrder,
       clearCart,
     ],
   );

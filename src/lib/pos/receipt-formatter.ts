@@ -56,7 +56,7 @@ export interface ReceiptFormatInput {
     "name" | "pricingType" | "rateOrValue" | "amountIdr"
   >[];
   grandTotalIdr: number;
-  paymentMethod?: PosPaymentMethod;
+  paymentMethod?: PosPaymentMethod | null;
   cashReceivedIdr?: number | null;
   changeDueIdr?: number | null;
   language?: AppLanguage;
@@ -84,7 +84,7 @@ export function getOrderTypeLabel(
 }
 
 export function getPaymentMethodLabel(
-  paymentMethod: PosPaymentMethod,
+  paymentMethod: PosPaymentMethod | null | undefined,
   language: AppLanguage = "ID",
 ): string {
   switch (paymentMethod) {
@@ -94,6 +94,8 @@ export function getPaymentMethodLabel(
       return "QRIS";
     case "CARD":
       return language === "EN" ? "Card" : "Kartu";
+    default:
+      return language === "EN" ? "Unpaid" : "Belum dibayar";
   }
 }
 

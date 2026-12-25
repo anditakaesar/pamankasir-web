@@ -10,7 +10,7 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { OrderDetailPane } from "@/components/orders/order-detail-pane";
 import { ReceiptPreviewModal } from "@/components/pos/receipt-preview-modal";
-import { Badge } from "@/components/ui/badge";
+import { Badge, type BadgeVariant } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
 import { Modal } from "@/components/ui/modal";
@@ -31,6 +31,7 @@ import type {
   OrderDetailDto,
   OrdersKpiDto,
   OrdersListResponse,
+  OrderStatusFilter,
   PosOrderType,
   PosPaymentMethod,
   PosStoreInfo,
@@ -65,14 +66,28 @@ const PAYMENT_METHOD_FILTERS: Array<{
   { value: "CARD", labelKey: "common.card" },
 ];
 
+const STATUS_FILTERS: Array<{
+  value: OrderStatusFilter;
+  labelKey: TranslationKey;
+}> = [
+  { value: "ALL", labelKey: "common.all" },
+  { value: "OPEN", labelKey: "orders.statusOpen" },
+  { value: "PAID", labelKey: "common.paid" },
+  { value: "VOID", labelKey: "orders.statusVoid" },
+];
+
 export interface OrdersHistoryWorkspaceProps {
   store: PosStoreInfo;
   initialData: OrdersListResponse;
+  canAccessPos: boolean;
+  canVoidPaid: boolean;
 }
 
 export function OrdersHistoryWorkspace({
   store,
   initialData,
+  canAccessPos,
+  canVoidPaid,
 }: OrdersHistoryWorkspaceProps) {
   const { showToast } = useToast();
   const { t, language } = useI18n();
@@ -80,6 +95,7 @@ export function OrdersHistoryWorkspace({
 
   const [datePreset, setDatePreset] = useState<OrderDatePreset>("today");
   const [dateSheetOpen, setDateSheetOpen] = useState(false);
+  const [statusFilter, setStatusFilter] = useState<OrderStatusFilter>("ALL");
   const [searchInput, setSearchInput] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [orderTypeFilter, setOrderTypeFilter] = useState<"ALL" | PosOrderType>(
@@ -99,6 +115,9 @@ export function OrdersHistoryWorkspace({
   );
   const [mobileDetailOpen, setMobileDetailOpen] = useState(false);
   const [reprintOrder, setReprintOrder] = useState<OrderDetailDto | null>(null);
+  const [voidTarget, setVoidTarget] = useState<OrderDetailDto | null>(null);
+  const [voidReason, setVoidReason] = useState("");
+  const [isVoiding, setIsVoiding] = useState(false);
 
   const [isLoading, setIsLoading] = useState(false);
   const [isLoadingMore, setIsLoadingMore] = useState(false);
@@ -138,6 +157,7 @@ export function OrdersHistoryWorkspace({
     async (
       params: {
         datePreset: OrderDatePreset;
+        status: OrderStatusFilter;
         search: string;
         orderType: "ALL" | PosOrderType;
         paymentMethod: "ALL" | PosPaymentMethod;
@@ -155,6 +175,7 @@ export function OrdersHistoryWorkspace({
 
       const qs = new URLSearchParams();
       qs.set("datePreset", params.datePreset);
+      if (params.status !== "ALL") qs.set("status", params.status);
       if (params.search) qs.set("search", params.search);
       if (params.orderType !== "ALL") qs.set("orderType", params.orderType);
       if (params.paymentMethod !== "ALL") {
@@ -213,6 +234,7 @@ export function OrdersHistoryWorkspace({
     void fetchOrders(
       {
         datePreset,
+        status: statusFilter,
         search: debouncedSearch,
         orderType: orderTypeFilter,
         paymentMethod: paymentMethodFilter,
@@ -224,6 +246,7 @@ export function OrdersHistoryWorkspace({
     return () => controller.abort();
   }, [
     datePreset,
+    statusFilter,
     debouncedSearch,
     orderTypeFilter,
     paymentMethodFilter,
@@ -241,11 +264,13 @@ export function OrdersHistoryWorkspace({
   );
 
   const hasActiveFilters =
+    statusFilter !== "ALL" ||
     searchInput.trim() !== "" ||
     orderTypeFilter !== "ALL" ||
     paymentMethodFilter !== "ALL";
 
   const handleResetFilters = () => {
+    setStatusFilter("ALL");
     setSearchInput("");
     setDebouncedSearch("");
     setOrderTypeFilter("ALL");
@@ -260,6 +285,7 @@ export function OrdersHistoryWorkspace({
     void fetchOrders(
       {
         datePreset,
+        status: statusFilter,
         search: debouncedSearch,
         orderType: orderTypeFilter,
         paymentMethod: paymentMethodFilter,
@@ -268,6 +294,64 @@ export function OrdersHistoryWorkspace({
       true,
       controller.signal,
     );
+  };
+
+  const handleRequestVoid = (order: OrderDetailDto) => {
+    setVoidTarget(order);
+    setVoidReason("");
+  };
+
+  const handleConfirmVoid = async () => {
+    if (!voidTarget || isVoiding) return;
+    const isPaid = voidTarget.status === "PAID";
+    const trimmedReason = voidReason.trim();
+    if (isPaid && trimmedReason.length < 3) {
+      showToast(t("orders.voidReasonRequired"), "error");
+      return;
+    }
+
+    setIsVoiding(true);
+    try {
+      const res = await fetch(`/api/orders/${voidTarget.id}/void`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ reason: trimmedReason }),
+      });
+      const body = (await res.json().catch(() => null)) as
+        | OrderDetailDto
+        | { error?: string }
+        | null;
+      if (!res.ok) {
+        const msg =
+          body && "error" in body && typeof body.error === "string"
+            ? body.error
+            : t("orders.voidError");
+        showToast(msg, "error");
+        return;
+      }
+
+      const voided = body as OrderDetailDto;
+      setVoidTarget(null);
+      setVoidReason("");
+      showToast(
+        t("orders.voidSuccess", { orderNumber: voided.orderNumber }),
+        "success",
+      );
+      void fetchOrders(
+        {
+          datePreset,
+          status: statusFilter,
+          search: debouncedSearch,
+          orderType: orderTypeFilter,
+          paymentMethod: paymentMethodFilter,
+        },
+        false,
+      );
+    } catch {
+      showToast(t("common.networkError"), "error");
+    } finally {
+      setIsVoiding(false);
+    }
   };
 
   const handleSelectOrder = (order: OrderDetailDto) => {
@@ -282,7 +366,8 @@ export function OrdersHistoryWorkspace({
     if (!reprintOrder) return null;
     return {
       store,
-      isSettled: true,
+      isSettled: reprintOrder.status === "PAID",
+      orderStatus: reprintOrder.status,
       orderNumber: reprintOrder.orderNumber,
       createdAt: reprintOrder.createdAt,
       orderType: reprintOrder.orderType,
@@ -484,8 +569,58 @@ export function OrdersHistoryWorkspace({
             )}
           </div>
 
-          {/* Desktop/Tablet Two Combinable Filter Groups */}
+          {/* Mobile Status Filter Strip */}
+          <div
+            className="scrollbar-none flex items-center gap-1.5 overflow-x-auto md:hidden"
+            role="group"
+            aria-label={t("orders.filterStatusAria")}
+          >
+            {STATUS_FILTERS.map((opt) => (
+              <Chip
+                key={opt.value}
+                selected={statusFilter === opt.value}
+                showCheck={false}
+                onClick={() => setStatusFilter(opt.value)}
+                className="shrink-0 px-3 text-xs font-semibold"
+              >
+                <span>{t(opt.labelKey)}</span>
+                {opt.value === "OPEN" && kpi.openCount > 0 ? (
+                  <span className="ml-1 inline-flex min-w-4 items-center justify-center rounded-full bg-cat-bakery-bg px-1.5 text-[10px] font-bold text-cat-bakery-fg tabular-nums">
+                    {kpi.openCount}
+                  </span>
+                ) : null}
+              </Chip>
+            ))}
+          </div>
+
+          {/* Desktop/Tablet Combinable Filter Groups */}
           <div className="hidden flex-col gap-2 md:flex">
+            <div
+              className="flex flex-wrap items-center gap-1.5"
+              role="group"
+              aria-label={t("orders.filterStatusAria")}
+            >
+              <span className="mr-1 text-[11px] font-semibold tracking-wide text-ink-muted uppercase">
+                {t("orders.filterStatus")}
+              </span>
+              {STATUS_FILTERS.map((opt) => (
+                <Chip
+                  key={opt.value}
+                  selected={statusFilter === opt.value}
+                  showCheck={false}
+                  onClick={() => setStatusFilter(opt.value)}
+                  className="min-w-11 px-3 text-xs font-semibold"
+                >
+                  <span>{t(opt.labelKey)}</span>
+                  {opt.value === "OPEN" && kpi.openCount > 0 ? (
+                    <span className="ml-1 inline-flex min-w-4 items-center justify-center rounded-full bg-cat-bakery-bg px-1.5 text-[10px] font-bold text-cat-bakery-fg tabular-nums">
+                      {kpi.openCount}
+                    </span>
+                  ) : null}
+                </Chip>
+              ))}
+            </div>
+
             <div
               className="flex flex-wrap items-center gap-1.5"
               role="group"
@@ -607,10 +742,20 @@ export function OrdersHistoryWorkspace({
                           </span>
                         </div>
                         <div className="mt-1.5 flex items-center gap-2">
-                          <Badge variant="success">
+                          <Badge
+                            variant={
+                              (order.status === "PAID"
+                                ? "success"
+                                : order.status === "OPEN"
+                                  ? "warning"
+                                  : "danger") as BadgeVariant
+                            }
+                          >
                             {order.status === "PAID"
                               ? t("common.paid")
-                              : order.status}
+                              : order.status === "OPEN"
+                                ? t("orders.statusOpen")
+                                : t("orders.statusVoid")}
                           </Badge>
                           <span className="text-xs text-ink-muted tabular-nums">
                             {t("common.itemCount", { count: itemCount })}
@@ -637,8 +782,25 @@ export function OrdersHistoryWorkspace({
                             <span className="text-sm font-bold text-ink-primary tabular-nums">
                               {order.orderNumber}
                             </span>
-                            <Badge variant="success" className="tabular-nums">
-                              {t("orders.paidItemBadge", { count: itemCount })}
+                            <Badge
+                              variant={
+                                (order.status === "PAID"
+                                  ? "success"
+                                  : order.status === "OPEN"
+                                    ? "warning"
+                                    : "danger") as BadgeVariant
+                              }
+                              className="tabular-nums"
+                            >
+                              {order.status === "PAID"
+                                ? t("orders.paidItemBadge", { count: itemCount })
+                                : order.status === "OPEN"
+                                  ? t("orders.openItemBadge", {
+                                      count: itemCount,
+                                    })
+                                  : t("orders.voidItemBadge", {
+                                      count: itemCount,
+                                    })}
                             </Badge>
                           </div>
                           <p className="mt-1 truncate text-sm font-medium text-ink-primary">
@@ -700,6 +862,9 @@ export function OrdersHistoryWorkspace({
           store={store}
           order={selectedOrder}
           onReprint={(ord) => setReprintOrder(ord)}
+          onRequestVoid={handleRequestVoid}
+          canAccessPos={canAccessPos}
+          canVoidPaid={canVoidPaid}
         />
       </aside>
 
@@ -750,12 +915,20 @@ export function OrdersHistoryWorkspace({
         headerActions={
           isMobile && selectedOrder ? (
             <Badge
-              variant={selectedOrder.status === "PAID" ? "success" : "danger"}
+              variant={
+                selectedOrder.status === "PAID"
+                  ? "success"
+                  : selectedOrder.status === "OPEN"
+                    ? "warning"
+                    : "danger"
+              }
               className="shrink-0"
             >
               {selectedOrder.status === "PAID"
                 ? t("common.paid")
-                : selectedOrder.status}
+                : selectedOrder.status === "OPEN"
+                  ? t("orders.statusOpen")
+                  : t("orders.statusVoid")}
             </Badge>
           ) : undefined
         }
@@ -768,8 +941,81 @@ export function OrdersHistoryWorkspace({
           hideStatusBadge={isMobile}
           order={selectedOrder}
           onReprint={(ord) => setReprintOrder(ord)}
+          onRequestVoid={handleRequestVoid}
+          canAccessPos={canAccessPos}
+          canVoidPaid={canVoidPaid}
         />
       </SlideOverDrawer>
+
+      {/* Void / Cancel Order Confirmation Modal */}
+      <Modal
+        open={Boolean(voidTarget)}
+        onClose={() => {
+          if (!isVoiding) {
+            setVoidTarget(null);
+            setVoidReason("");
+          }
+        }}
+        title={
+          voidTarget?.status === "OPEN"
+            ? t("orders.voidOpenModalTitle", {
+                orderNumber: voidTarget.orderNumber,
+              })
+            : t("orders.voidPaidModalTitle", {
+                orderNumber: voidTarget?.orderNumber ?? "",
+              })
+        }
+        footer={
+          <div className="flex items-center justify-end gap-2">
+            <Button
+              variant="outlined"
+              disabled={isVoiding}
+              onClick={() => {
+                setVoidTarget(null);
+                setVoidReason("");
+              }}
+            >
+              {t("common.cancel")}
+            </Button>
+            <Button
+              variant="destructive"
+              disabled={
+                isVoiding ||
+                (voidTarget?.status === "PAID" && voidReason.trim().length < 3)
+              }
+              onClick={handleConfirmVoid}
+            >
+              {isVoiding ? (
+                <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+              ) : null}
+              <span>{t("orders.voidConfirmCta")}</span>
+            </Button>
+          </div>
+        }
+      >
+        <div className="flex flex-col gap-3">
+          <p className="text-sm/relaxed text-ink-secondary">
+            {voidTarget?.status === "OPEN"
+              ? t("orders.voidOpenModalDesc")
+              : t("orders.voidPaidModalDesc")}
+          </p>
+          <label className="flex flex-col gap-1.5">
+            <span className="text-xs font-semibold text-ink-primary">
+              {voidTarget?.status === "PAID"
+                ? t("orders.voidReasonLabelRequired")
+                : t("orders.voidReasonLabelOptional")}
+            </span>
+            <textarea
+              rows={3}
+              maxLength={300}
+              value={voidReason}
+              onChange={(e) => setVoidReason(e.target.value)}
+              placeholder={t("orders.voidReasonPlaceholder")}
+              className="w-full rounded-xl border border-border-strong bg-surface px-3 py-2.5 text-sm text-ink-primary placeholder:text-ink-muted focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+            />
+          </label>
+        </div>
+      </Modal>
 
       {/* Reprint 58mm Receipt Modal */}
       {reprintOrder && reprintReceiptInput ? (

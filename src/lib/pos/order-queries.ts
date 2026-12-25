@@ -5,6 +5,7 @@ import type {
   OrderDetailDto,
   OrdersKpiDto,
   OrdersListResponse,
+  OrderStatusFilter,
   PosOrderType,
   PosPaymentMethod,
 } from "./types";
@@ -30,6 +31,9 @@ export function toOrderDetailDto(order: OrderWithRelations): OrderDetailDto {
     cashReceivedIdr: order.cashReceivedIdr,
     changeDueIdr: order.changeDueIdr,
     status: order.status,
+    paidAt: order.paidAt ? order.paidAt.toISOString() : null,
+    voidReason: order.voidReason ?? null,
+    voidedAt: order.voidedAt ? order.voidedAt.toISOString() : null,
     createdAt: order.createdAt.toISOString(),
     items: order.items.map((item) => ({
       id: item.id,
@@ -39,6 +43,7 @@ export function toOrderDetailDto(order: OrderWithRelations): OrderDetailDto {
       pricingMode: item.pricingMode,
       weightUnit: item.weightUnit,
       weightGrams: item.weightGrams,
+      selectedOptionIds: item.selectedOptionIds ?? [],
       variantSummary: item.variantSummary,
       itemNote: item.itemNote,
       qty: item.qty,
@@ -55,9 +60,24 @@ export function toOrderDetailDto(order: OrderWithRelations): OrderDetailDto {
   };
 }
 
+export async function getOrderById(
+  storeId: string,
+  orderId: string,
+): Promise<OrderDetailDto | null> {
+  const order = await prisma.order.findFirst({
+    where: { id: orderId, storeId },
+    include: {
+      items: { orderBy: { id: "asc" } },
+      charges: { orderBy: { id: "asc" } },
+    },
+  });
+  return order ? toOrderDetailDto(order) : null;
+}
+
 export interface GetOrdersListAndKpisParams {
   storeId: string;
   datePreset: OrderDatePreset;
+  status?: OrderStatusFilter;
   search?: string;
   orderType?: "ALL" | PosOrderType;
   paymentMethod?: "ALL" | PosPaymentMethod;
@@ -68,6 +88,7 @@ export interface GetOrdersListAndKpisParams {
 export async function getOrdersListAndKpis({
   storeId,
   datePreset,
+  status = "ALL",
   search = "",
   orderType = "ALL",
   paymentMethod = "ALL",
@@ -86,8 +107,17 @@ export async function getOrdersListAndKpis({
 
   const listWhere: Prisma.OrderWhereInput = {
     storeId,
-    createdAt: dateFilter,
   };
+
+  // Keep ALL open bills visible regardless of date preset when viewing the OPEN tab,
+  // so an unpaid bill from yesterday evening is never hidden until settled or voided.
+  if (status !== "OPEN") {
+    listWhere.createdAt = dateFilter;
+  }
+
+  if (status !== "ALL") {
+    listWhere.status = status;
+  }
 
   if (orderType !== "ALL") {
     listWhere.orderType = orderType;
@@ -114,11 +144,14 @@ export async function getOrdersListAndKpis({
       })
     : null;
 
-  const [kpiAgg, rawOrders] = await Promise.all([
+  const [kpiAgg, openCount, rawOrders] = await Promise.all([
     prisma.order.aggregate({
       where: kpiWhere,
       _sum: { grandTotalIdr: true },
       _count: { _all: true },
+    }),
+    prisma.order.count({
+      where: { storeId, status: "OPEN" },
     }),
     prisma.order.findMany({
       where: listWhere,
@@ -139,6 +172,7 @@ export async function getOrdersListAndKpis({
     completedCount,
     averageOrderIdr:
       completedCount > 0 ? Math.round(totalSalesIdr / completedCount) : 0,
+    openCount,
   };
 
   const hasMore = rawOrders.length > safeTake;

@@ -61,15 +61,76 @@ function parseCashDigits(digits: string): number {
 
 export interface PaymentCheckoutWorkspaceProps {
   store: PosStoreInfo;
+  initialOpenOrder?: OrderDetailDto | null;
 }
 
 export function PaymentCheckoutWorkspace({
   store,
+  initialOpenOrder = null,
 }: PaymentCheckoutWorkspaceProps) {
   const router = useRouter();
   const { state, breakdown, totalQty, clearCart } = useCart();
   const { showToast } = useToast();
   const { t, language } = useI18n();
+
+  const isSettlingDirectOpenOrder = Boolean(initialOpenOrder);
+  const settlingOrderId = initialOpenOrder?.id ?? state.editingOrderId ?? null;
+  const settlingOrderNumber =
+    initialOpenOrder?.orderNumber ?? state.editingOrderNumber ?? null;
+  const backHref = isSettlingDirectOpenOrder ? "/pesanan" : "/kasir";
+
+  const activeItems = useMemo(() => {
+    if (initialOpenOrder) {
+      return initialOpenOrder.items.map((item) => ({
+        lineKey: item.id,
+        name: item.itemName,
+        qty: item.qty,
+        pricingMode: item.pricingMode,
+        weightUnit: item.weightUnit,
+        weightGrams: item.weightGrams,
+        unitPriceIdr: item.unitPriceIdr,
+        variantSummary: item.variantSummary,
+        itemNote: item.itemNote,
+        lineTotalIdr: item.lineTotalIdr,
+      }));
+    }
+    return state.items;
+  }, [initialOpenOrder, state.items]);
+
+  const activeBreakdown = useMemo(() => {
+    if (initialOpenOrder) {
+      return {
+        itemCount: initialOpenOrder.items.reduce((sum, i) => sum + i.qty, 0),
+        subtotalIdr: initialOpenOrder.subtotalIdr,
+        discountIdr: initialOpenOrder.discountIdr,
+        taxableBaseIdr: Math.max(
+          0,
+          initialOpenOrder.subtotalIdr - initialOpenOrder.discountIdr,
+        ),
+        appliedCharges: initialOpenOrder.charges.map((chg) => ({
+          chargeId: chg.chargeId ?? chg.id,
+          name: chg.chargeName,
+          pricingType: chg.pricingType,
+          rateOrValue: chg.rateOrValue,
+          amountIdr: chg.amountIdr,
+        })),
+        chargesTotalIdr: initialOpenOrder.chargesTotalIdr,
+        grandTotalIdr: initialOpenOrder.grandTotalIdr,
+      };
+    }
+    return breakdown;
+  }, [initialOpenOrder, breakdown]);
+
+  const activeTotalQty = initialOpenOrder ? activeBreakdown.itemCount : totalQty;
+  const activeOrderType = initialOpenOrder
+    ? initialOpenOrder.orderType
+    : state.orderType;
+  const activeCustomerName = initialOpenOrder
+    ? initialOpenOrder.customerName
+    : state.customerName;
+  const activeOrderNote = initialOpenOrder
+    ? initialOpenOrder.note
+    : state.orderNote;
 
   const [paymentMethod, setPaymentMethod] = useState<PosPaymentMethod>("CASH");
   // Tracks user cash edits anchored to the current grandTotalIdr so initial
@@ -91,27 +152,30 @@ export function PaymentCheckoutWorkspace({
   const submittingRef = useRef(false);
 
   const effectiveCashState = useMemo(() => {
-    if (cashOverride && cashOverride.baseTotal === breakdown.grandTotalIdr) {
+    if (
+      cashOverride &&
+      cashOverride.baseTotal === activeBreakdown.grandTotalIdr
+    ) {
       return cashOverride;
     }
     return {
-      baseTotal: breakdown.grandTotalIdr,
-      rawDigits: String(Math.max(0, breakdown.grandTotalIdr)),
+      baseTotal: activeBreakdown.grandTotalIdr,
+      rawDigits: String(Math.max(0, activeBreakdown.grandTotalIdr)),
       replaceOnNextDigit: true,
     };
-  }, [cashOverride, breakdown.grandTotalIdr]);
+  }, [cashOverride, activeBreakdown.grandTotalIdr]);
 
   const cashReceivedIdr = parseCashDigits(effectiveCashState.rawDigits);
-  const changeDiffIdr = cashReceivedIdr - breakdown.grandTotalIdr;
+  const changeDiffIdr = cashReceivedIdr - activeBreakdown.grandTotalIdr;
   const isCashSufficient = changeDiffIdr >= 0;
 
   const quickCashOptions = useMemo(
     () =>
       getQuickCashOptions(
-        breakdown.grandTotalIdr,
+        activeBreakdown.grandTotalIdr,
         language === "EN" ? "Exact" : "Uang Pas",
       ),
-    [breakdown.grandTotalIdr, language],
+    [activeBreakdown.grandTotalIdr, language],
   );
 
   const handleDigit = useCallback(
@@ -129,34 +193,34 @@ export function PaymentCheckoutWorkspace({
 
       const normalized = nextDigits.replace(/^0+(?=\d)/, "") || "0";
       setCashOverride({
-        baseTotal: breakdown.grandTotalIdr,
+        baseTotal: activeBreakdown.grandTotalIdr,
         rawDigits: normalized,
         replaceOnNextDigit: false,
       });
     },
-    [effectiveCashState, breakdown.grandTotalIdr],
+    [effectiveCashState, activeBreakdown.grandTotalIdr],
   );
 
   const handleBackspace = useCallback(() => {
     const trimmed = effectiveCashState.rawDigits.slice(0, -1);
     setCashOverride({
-      baseTotal: breakdown.grandTotalIdr,
+      baseTotal: activeBreakdown.grandTotalIdr,
       rawDigits: trimmed || "0",
       replaceOnNextDigit: false,
     });
-  }, [effectiveCashState, breakdown.grandTotalIdr]);
+  }, [effectiveCashState, activeBreakdown.grandTotalIdr]);
 
   const handleClearCash = useCallback(() => {
     setCashOverride({
-      baseTotal: breakdown.grandTotalIdr,
+      baseTotal: activeBreakdown.grandTotalIdr,
       rawDigits: "0",
       replaceOnNextDigit: true,
     });
-  }, [breakdown.grandTotalIdr]);
+  }, [activeBreakdown.grandTotalIdr]);
 
   const handleSelectQuickCash = (amount: number) => {
     setCashOverride({
-      baseTotal: breakdown.grandTotalIdr,
+      baseTotal: activeBreakdown.grandTotalIdr,
       rawDigits: String(amount),
       replaceOnNextDigit: true,
     });
@@ -166,7 +230,7 @@ export function PaymentCheckoutWorkspace({
     const clean = value.replace(/\D/g, "").slice(0, MAX_CASH_DIGITS);
     const normalized = clean ? clean.replace(/^0+(?=\d)/, "") : "";
     setCashOverride({
-      baseTotal: breakdown.grandTotalIdr,
+      baseTotal: activeBreakdown.grandTotalIdr,
       rawDigits: normalized,
       replaceOnNextDigit: false,
     });
@@ -178,46 +242,87 @@ export function PaymentCheckoutWorkspace({
 
   const handleCloseSuccessModal = useCallback(() => {
     setCompletedOrder(null);
-    router.push("/kasir");
-  }, [router]);
+    router.push(backHref);
+  }, [router, backHref]);
 
   const handleConfirmPayment = async () => {
-    if (submittingRef.current || state.items.length === 0) return;
+    if (submittingRef.current || activeItems.length === 0) return;
     if (paymentMethod === "CASH" && !isCashSufficient) return;
 
     submittingRef.current = true;
     setIsSubmitting(true);
 
-    if (!idempotencyKeyRef.current) {
-      idempotencyKeyRef.current = generateUuidV4();
-    }
-
-    const payload = {
-      idempotencyKey: idempotencyKeyRef.current,
-      orderType: state.orderType,
-      customerName: state.customerName.trim(),
-      note: state.orderNote.trim(),
-      discountIdr: breakdown.discountIdr,
-      paymentMethod,
-      cashReceivedIdr: paymentMethod === "CASH" ? cashReceivedIdr : null,
-      expectedGrandTotalIdr: breakdown.grandTotalIdr,
-      items: state.items.map((line) => ({
-        menuItemId: line.menuItemId,
-        selectedOptionIds: line.selectedOptions.map((opt) => opt.optionId),
-        itemNote: line.itemNote,
-        qty: line.qty,
-        weightGrams: line.pricingMode === "WEIGHT" ? line.weightGrams : null,
-      })),
-      appliedChargeIds: state.appliedChargeIds,
-      openChargeAmounts: state.openChargeAmounts,
-    };
-
     try {
-      const response = await fetch("/api/orders", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
+      let response: Response;
+
+      if (initialOpenOrder) {
+        response = await fetch(`/api/orders/${initialOpenOrder.id}/pay`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            paymentMethod,
+            cashReceivedIdr: paymentMethod === "CASH" ? cashReceivedIdr : null,
+            expectedGrandTotalIdr: activeBreakdown.grandTotalIdr,
+          }),
+        });
+      } else if (state.editingOrderId) {
+        response = await fetch(`/api/orders/${state.editingOrderId}/pay`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            paymentMethod,
+            cashReceivedIdr: paymentMethod === "CASH" ? cashReceivedIdr : null,
+            expectedGrandTotalIdr: activeBreakdown.grandTotalIdr,
+            orderType: state.orderType,
+            customerName: state.customerName.trim(),
+            note: state.orderNote.trim(),
+            discountIdr: activeBreakdown.discountIdr,
+            items: state.items.map((line) => ({
+              menuItemId: line.menuItemId,
+              selectedOptionIds: line.selectedOptions.map(
+                (opt) => opt.optionId,
+              ),
+              itemNote: line.itemNote,
+              qty: line.qty,
+              weightGrams:
+                line.pricingMode === "WEIGHT" ? line.weightGrams : null,
+            })),
+            appliedChargeIds: state.appliedChargeIds,
+            openChargeAmounts: state.openChargeAmounts,
+          }),
+        });
+      } else {
+        if (!idempotencyKeyRef.current) {
+          idempotencyKeyRef.current = generateUuidV4();
+        }
+        response = await fetch("/api/orders", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            idempotencyKey: idempotencyKeyRef.current,
+            status: "PAID",
+            orderType: state.orderType,
+            customerName: state.customerName.trim(),
+            note: state.orderNote.trim(),
+            discountIdr: activeBreakdown.discountIdr,
+            paymentMethod,
+            cashReceivedIdr: paymentMethod === "CASH" ? cashReceivedIdr : null,
+            expectedGrandTotalIdr: activeBreakdown.grandTotalIdr,
+            items: state.items.map((line) => ({
+              menuItemId: line.menuItemId,
+              selectedOptionIds: line.selectedOptions.map(
+                (opt) => opt.optionId,
+              ),
+              itemNote: line.itemNote,
+              qty: line.qty,
+              weightGrams:
+                line.pricingMode === "WEIGHT" ? line.weightGrams : null,
+            })),
+            appliedChargeIds: state.appliedChargeIds,
+            openChargeAmounts: state.openChargeAmounts,
+          }),
+        });
+      }
 
       const body = (await response.json().catch(() => null)) as
         | OrderDetailDto
@@ -226,10 +331,8 @@ export function PaymentCheckoutWorkspace({
 
       if (!response.ok) {
         if (response.status >= 400 && response.status < 500) {
-          // Definite client/conflict rejection -> rotate key for the next attempt
           idempotencyKeyRef.current = null;
         }
-        // Keep idempotencyKeyRef on 5xx responses so retrying cannot duplicate orders
         const message =
           body && "error" in body && typeof body.error === "string"
             ? body.error
@@ -242,9 +345,10 @@ export function PaymentCheckoutWorkspace({
       const savedOrder = body as OrderDetailDto;
       setPreviewTimestamp(null);
       setCompletedOrder(savedOrder);
-      clearCart();
+      if (!isSettlingDirectOpenOrder) {
+        clearCart();
+      }
     } catch {
-      // Keep idempotencyKeyRef so retrying after a network timeout stays safe
       showToast(t("payment.networkError"), "error");
     } finally {
       submittingRef.current = false;
@@ -257,11 +361,12 @@ export function PaymentCheckoutWorkspace({
     return {
       store,
       isSettled: false,
+      orderNumber: settlingOrderNumber ?? undefined,
       createdAt: previewTimestamp,
-      orderType: state.orderType,
-      customerName: state.customerName,
-      orderNote: state.orderNote,
-      items: state.items.map((line) => ({
+      orderType: activeOrderType,
+      customerName: activeCustomerName,
+      orderNote: activeOrderNote,
+      items: activeItems.map((line) => ({
         qty: line.qty,
         name: line.name,
         pricingMode: line.pricingMode,
@@ -272,20 +377,21 @@ export function PaymentCheckoutWorkspace({
         itemNote: line.itemNote,
         lineTotalIdr: line.lineTotalIdr,
       })),
-      subtotalIdr: breakdown.subtotalIdr,
-      discountIdr: breakdown.discountIdr,
-      appliedCharges: breakdown.appliedCharges,
-      grandTotalIdr: breakdown.grandTotalIdr,
+      subtotalIdr: activeBreakdown.subtotalIdr,
+      discountIdr: activeBreakdown.discountIdr,
+      appliedCharges: activeBreakdown.appliedCharges,
+      grandTotalIdr: activeBreakdown.grandTotalIdr,
       paymentMethod,
     };
   }, [
     store,
     previewTimestamp,
-    state.orderType,
-    state.customerName,
-    state.orderNote,
-    state.items,
-    breakdown,
+    settlingOrderNumber,
+    activeOrderType,
+    activeCustomerName,
+    activeOrderNote,
+    activeItems,
+    activeBreakdown,
     paymentMethod,
   ]);
 
@@ -325,22 +431,22 @@ export function PaymentCheckoutWorkspace({
     };
   }, [completedOrder, store]);
 
-  const isEmptyCart = state.items.length === 0 && !completedOrder;
+  const isEmptyCart = activeItems.length === 0 && !completedOrder;
   const canConfirm =
-    state.items.length > 0 &&
+    activeItems.length > 0 &&
     !isSubmitting &&
     (paymentMethod !== "CASH" || isCashSufficient);
 
   const customerLabel =
-    state.customerName.trim() || t("common.generalCustomer");
-  const orderTypeLabel = getOrderTypeLabel(state.orderType, language);
+    activeCustomerName.trim() || t("common.generalCustomer");
+  const orderTypeLabel = getOrderTypeLabel(activeOrderType, language);
 
   const mobileBreakdownParts = [
-    `Subtotal ${formatIdr(breakdown.subtotalIdr)}`,
-    ...(breakdown.discountIdr > 0
-      ? [`${t("pos.discountLabel")} -${formatIdr(breakdown.discountIdr)}`]
+    `Subtotal ${formatIdr(activeBreakdown.subtotalIdr)}`,
+    ...(activeBreakdown.discountIdr > 0
+      ? [`${t("pos.discountLabel")} -${formatIdr(activeBreakdown.discountIdr)}`]
       : []),
-    ...breakdown.appliedCharges.map(
+    ...activeBreakdown.appliedCharges.map(
       (chg) => `${chg.name} ${formatIdr(chg.amountIdr)}`,
     ),
   ];
@@ -372,25 +478,44 @@ export function PaymentCheckoutWorkspace({
     <div className="flex h-full min-h-0 flex-col bg-canvas">
       {/* Mobile Top Bar (M06) */}
       <MobileTopBar
-        title={t("payment.title")}
-        backHref="/kasir"
-        backLabel={t("common.backToRegister")}
+        title={
+          settlingOrderNumber
+            ? `${t("payment.title")} • ${settlingOrderNumber}`
+            : t("payment.title")
+        }
+        backHref={backHref}
+        backLabel={
+          isSettlingDirectOpenOrder
+            ? t("orders.backToOrders")
+            : t("common.backToRegister")
+        }
       />
 
       {/* Top Bar (72px, md+) */}
       <header className="hidden min-h-[72px] shrink-0 items-center justify-between gap-4 border-b border-border-subtle bg-surface px-5 py-3 md:flex">
         <div className="flex min-w-0 items-center gap-3">
           <Link
-            href="/kasir"
-            aria-label={t("common.backToRegister")}
+            href={backHref}
+            aria-label={
+              isSettlingDirectOpenOrder
+                ? t("orders.backToOrders")
+                : t("common.backToRegister")
+            }
             className="inline-flex size-11 shrink-0 items-center justify-center rounded-xl border border-border-subtle bg-surface text-ink-primary transition-colors hover:bg-surface-tonal focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
           >
             <ArrowLeft className="size-5" aria-hidden="true" />
           </Link>
           <div className="min-w-0">
-            <h1 className="truncate text-xl font-bold text-ink-primary">
-              {t("payment.title")}
-            </h1>
+            <div className="flex items-center gap-2">
+              <h1 className="truncate text-xl font-bold text-ink-primary">
+                {t("payment.title")}
+              </h1>
+              {settlingOrderId && settlingOrderNumber ? (
+                <Badge variant="neutral" className="tabular-nums">
+                  {settlingOrderNumber}
+                </Badge>
+              ) : null}
+            </div>
             <p className="truncate text-xs text-ink-secondary">
               {t("payment.subtitle", {
                 customer: customerLabel,
@@ -403,7 +528,7 @@ export function PaymentCheckoutWorkspace({
         <Button
           variant="outlined"
           onClick={handleOpenPreview}
-          disabled={state.items.length === 0}
+          disabled={activeItems.length === 0}
           className="shrink-0"
         >
           <Printer className="size-4 shrink-0" aria-hidden="true" />
@@ -431,7 +556,7 @@ export function PaymentCheckoutWorkspace({
                   {t("payment.orderSummaryTitle")}
                 </h2>
                 <Badge variant="primary" className="shrink-0 tabular-nums">
-                  {t("common.itemCount", { count: totalQty })}
+                  {t("common.itemCount", { count: activeTotalQty })}
                 </Badge>
                 <span className="truncate text-xs text-ink-secondary">
                   {customerLabel} • {orderTypeLabel}
@@ -440,7 +565,7 @@ export function PaymentCheckoutWorkspace({
 
               <div className="flex shrink-0 items-center gap-2">
                 <span className="text-sm font-bold text-primary tabular-nums">
-                  {formatIdr(breakdown.grandTotalIdr)}
+                  {formatIdr(activeBreakdown.grandTotalIdr)}
                 </span>
                 <ChevronDown
                   className={cn(
@@ -458,7 +583,7 @@ export function PaymentCheckoutWorkspace({
                 className="flex max-h-[260px] flex-col gap-3 overflow-y-auto border-t border-border-subtle px-4 py-3.5"
               >
                 <div className="flex flex-col gap-2">
-                  {state.items.map((line) => (
+                  {activeItems.map((line) => (
                     <div
                       key={line.lineKey}
                       className="flex items-start justify-between gap-3 rounded-xl border border-border-subtle bg-surface-subtle p-2.5"
@@ -506,33 +631,33 @@ export function PaymentCheckoutWorkspace({
                     </div>
                   ))}
 
-                  {state.orderNote.trim() ? (
+                  {activeOrderNote.trim() ? (
                     <div className="flex items-start gap-2 rounded-xl border border-dashed border-border-strong bg-canvas px-3 py-2 text-xs text-ink-secondary">
                       <NotebookPen
                         className="mt-0.5 size-3.5 shrink-0 text-ink-muted"
                         aria-hidden="true"
                       />
-                      <span>{state.orderNote.trim()}</span>
+                      <span>{activeOrderNote.trim()}</span>
                     </div>
                   ) : null}
                 </div>
 
                 <div className="flex flex-col gap-1.5 rounded-xl bg-canvas p-3 text-sm">
                   <div className="flex items-center justify-between text-ink-secondary">
-                    <span>{t("pos.subtotalLabel", { count: totalQty })}</span>
+                    <span>{t("pos.subtotalLabel", { count: activeTotalQty })}</span>
                     <span className="font-medium text-ink-primary tabular-nums">
-                      {formatIdr(breakdown.subtotalIdr)}
+                      {formatIdr(activeBreakdown.subtotalIdr)}
                     </span>
                   </div>
-                  {breakdown.discountIdr > 0 ? (
+                  {activeBreakdown.discountIdr > 0 ? (
                     <div className="flex items-center justify-between text-ink-secondary">
                       <span>{t("pos.discountLabel")}</span>
                       <span className="font-medium text-danger tabular-nums">
-                        -{formatIdr(breakdown.discountIdr)}
+                        -{formatIdr(activeBreakdown.discountIdr)}
                       </span>
                     </div>
                   ) : null}
-                  {breakdown.appliedCharges.map((chg) => (
+                  {activeBreakdown.appliedCharges.map((chg) => (
                     <div
                       key={chg.chargeId}
                       className="flex items-center justify-between text-ink-secondary"
@@ -549,7 +674,7 @@ export function PaymentCheckoutWorkspace({
                       {t("pos.totalBill")}
                     </span>
                     <span className="text-base font-bold text-primary tabular-nums">
-                      {formatIdr(breakdown.grandTotalIdr)}
+                      {formatIdr(activeBreakdown.grandTotalIdr)}
                     </span>
                   </div>
                 </div>
@@ -567,7 +692,7 @@ export function PaymentCheckoutWorkspace({
                 {t("payment.orderSummaryTitle")}
               </h2>
               <Badge variant="primary" className="tabular-nums">
-                {t("common.itemCount", { count: totalQty })}
+                {t("common.itemCount", { count: activeTotalQty })}
               </Badge>
             </div>
 
@@ -580,7 +705,7 @@ export function PaymentCheckoutWorkspace({
             </div>
 
             <div className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto px-5 py-4">
-              {state.items.map((line) => (
+              {activeItems.map((line) => (
                 <div
                   key={line.lineKey}
                   className="flex items-start justify-between gap-3 rounded-xl border border-border-subtle bg-surface-subtle p-3"
@@ -628,33 +753,33 @@ export function PaymentCheckoutWorkspace({
                 </div>
               ))}
 
-              {state.orderNote.trim() ? (
+              {activeOrderNote.trim() ? (
                 <div className="flex items-start gap-2 rounded-xl border border-dashed border-border-strong bg-canvas px-3 py-2.5 text-xs text-ink-secondary">
                   <NotebookPen
                     className="mt-0.5 size-3.5 shrink-0 text-ink-muted"
                     aria-hidden="true"
                   />
-                  <span>{state.orderNote.trim()}</span>
+                  <span>{activeOrderNote.trim()}</span>
                 </div>
               ) : null}
             </div>
 
             <div className="flex shrink-0 flex-col gap-2 border-t border-border-subtle bg-canvas px-5 py-4 text-sm">
               <div className="flex items-center justify-between text-ink-secondary">
-                <span>{t("pos.subtotalLabel", { count: totalQty })}</span>
+                <span>{t("pos.subtotalLabel", { count: activeTotalQty })}</span>
                 <span className="font-medium text-ink-primary tabular-nums">
-                  {formatIdr(breakdown.subtotalIdr)}
+                  {formatIdr(activeBreakdown.subtotalIdr)}
                 </span>
               </div>
-              {breakdown.discountIdr > 0 ? (
+              {activeBreakdown.discountIdr > 0 ? (
                 <div className="flex items-center justify-between text-ink-secondary">
                   <span>{t("pos.discountLabel")}</span>
                   <span className="font-medium text-danger tabular-nums">
-                    -{formatIdr(breakdown.discountIdr)}
+                    -{formatIdr(activeBreakdown.discountIdr)}
                   </span>
                 </div>
               ) : null}
-              {breakdown.appliedCharges.map((chg) => (
+              {activeBreakdown.appliedCharges.map((chg) => (
                 <div
                   key={chg.chargeId}
                   className="flex items-center justify-between text-ink-secondary"
@@ -671,7 +796,7 @@ export function PaymentCheckoutWorkspace({
                   {t("pos.totalBill")}
                 </span>
                 <span className="text-lg font-bold text-primary tabular-nums">
-                  {formatIdr(breakdown.grandTotalIdr)}
+                  {formatIdr(activeBreakdown.grandTotalIdr)}
                 </span>
               </div>
             </div>
@@ -688,7 +813,7 @@ export function PaymentCheckoutWorkspace({
                 {t("pos.totalBill")} • {customerLabel} ({orderTypeLabel})
               </p>
               <p className="text-3xl/tight font-bold tabular-nums">
-                {formatIdr(breakdown.grandTotalIdr)}
+                {formatIdr(activeBreakdown.grandTotalIdr)}
               </p>
               <p className="text-xs/relaxed text-white/85 tabular-nums">
                 {mobileBreakdownParts.join(" + ")}
@@ -702,7 +827,7 @@ export function PaymentCheckoutWorkspace({
                   {t("pos.totalBill")}
                 </p>
                 <p className="mt-0.5 text-[28px]/tight font-bold text-on-primary-container tabular-nums">
-                  {formatIdr(breakdown.grandTotalIdr)}
+                  {formatIdr(activeBreakdown.grandTotalIdr)}
                 </p>
               </div>
 
@@ -923,7 +1048,7 @@ export function PaymentCheckoutWorkspace({
                   })}
                 </h3>
                 <p className="mt-1 text-2xl font-bold text-primary tabular-nums">
-                  {formatIdr(breakdown.grandTotalIdr)}
+                  {formatIdr(activeBreakdown.grandTotalIdr)}
                 </p>
                 <p className="mt-2 max-w-sm text-sm text-ink-secondary">
                   {paymentMethod === "QRIS"
@@ -951,7 +1076,7 @@ export function PaymentCheckoutWorkspace({
               ) : (
                 <span>
                   {t("payment.confirm", {
-                    total: formatIdr(breakdown.grandTotalIdr),
+                    total: formatIdr(activeBreakdown.grandTotalIdr),
                   })}
                 </span>
               )}
@@ -966,7 +1091,7 @@ export function PaymentCheckoutWorkspace({
           variant="outlined"
           size="lg"
           onClick={handleOpenPreview}
-          disabled={state.items.length === 0}
+          disabled={activeItems.length === 0}
           className="w-full"
         >
           <Printer className="size-4 shrink-0" aria-hidden="true" />
@@ -990,7 +1115,7 @@ export function PaymentCheckoutWorkspace({
           ) : (
             <span>
               {t("payment.confirm", {
-                total: formatIdr(breakdown.grandTotalIdr),
+                total: formatIdr(activeBreakdown.grandTotalIdr),
               })}
             </span>
           )}

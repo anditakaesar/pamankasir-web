@@ -15,6 +15,7 @@ export const PERMISSION_MODULE_LABEL_KEYS: Record<
 export const PERMISSION_LABEL_KEYS: Record<PermissionCode, TranslationKey> = {
   "pos:access": "rbac.permPosAccess",
   "orders:read": "rbac.permOrdersRead",
+  "orders:void": "rbac.permOrdersVoid",
   "menu:read": "rbac.permMenuRead",
   "menu:toggle_status": "rbac.permMenuToggleStatus",
   "menu:manage": "rbac.permMenuManage",

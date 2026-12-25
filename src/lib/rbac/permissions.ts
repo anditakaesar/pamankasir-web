@@ -19,6 +19,7 @@ export interface PermissionDefinition {
 export const PERMISSION_CODES = [
   "pos:access",
   "orders:read",
+  "orders:void",
   "menu:read",
   "menu:toggle_status",
   "menu:manage",
@@ -40,6 +41,11 @@ export const PERMISSIONS: readonly PermissionDefinition[] = [
   {
     code: "orders:read",
     name: "Lihat Riwayat Pesanan",
+    module: "PESANAN",
+  },
+  {
+    code: "orders:void",
+    name: "Batalkan / Void Pesanan Lunas",
     module: "PESANAN",
   },
   {

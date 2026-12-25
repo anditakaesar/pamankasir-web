@@ -42,7 +42,7 @@ export interface WhatsappFormatInput {
     "name" | "pricingType" | "rateOrValue" | "amountIdr"
   >[];
   grandTotalIdr: number;
-  paymentMethod?: PosPaymentMethod;
+  paymentMethod?: PosPaymentMethod | null;
   template?: string;
   language?: AppLanguage;
 }

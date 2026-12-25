@@ -112,7 +112,8 @@ model User {
   accounts      Account[]
   sessions      Session[]
   membership    StoreMembership?
-  orders        Order[]
+  orders        Order[]          @relation("OrderCreatedBy")
+  voidedOrders  Order[]          @relation("OrderVoidedBy")
   createdAt     DateTime         @default(now())
   updatedAt     DateTime         @updatedAt
 }
@@ -328,22 +329,29 @@ model Order {
   discountIdr     Int           @default(0)
   chargesTotalIdr Int           @default(0)
   grandTotalIdr   Int
-  paymentMethod   PaymentMethod
+  paymentMethod   PaymentMethod?
   cashReceivedIdr Int?
   changeDueIdr    Int?
-  status          OrderStatus   @default(PAID)
+  status          OrderStatus    @default(PAID)
+  paidAt          DateTime?
+  voidReason      String?
+  voidedAt        DateTime?
+  voidedById      String?
   createdById     String?
   idempotencyKey  String?
-  createdAt       DateTime      @default(now())
-  store           Store         @relation(fields: [storeId], references: [id], onDelete: Cascade)
-  createdBy       User?         @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt       DateTime       @default(now())
+  store           Store          @relation(fields: [storeId], references: [id], onDelete: Cascade)
+  createdBy       User?          @relation("OrderCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  voidedBy        User?          @relation("OrderVoidedBy", fields: [voidedById], references: [id], onDelete: SetNull)
   items           OrderItem[]
   charges         OrderCharge[]
 
   @@unique([storeId, orderNumber])
   @@unique([storeId, idempotencyKey])
   @@index([storeId, createdAt])
+  @@index([storeId, status, createdAt])
   @@index([createdById])
+  @@index([voidedById])
 }
 
 model OrderItem {
@@ -353,9 +361,10 @@ model OrderItem {
   itemName       String
   unitPriceIdr   Int
   pricingMode    PricingMode @default(UNIT)
-  weightUnit     WeightUnit?
-  weightGrams    Int?
-  variantSummary String    @default("")
+  weightUnit        WeightUnit?
+  weightGrams       Int?
+  selectedOptionIds String[]    @default([])
+  variantSummary    String      @default("")
   itemNote       String    @default("")
   qty            Int
   lineTotalIdr   Int

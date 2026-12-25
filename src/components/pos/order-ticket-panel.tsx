@@ -2,7 +2,9 @@
 
 import {
   ArrowRight,
+  BookmarkCheck,
   Check,
+  Loader2,
   MessageCircle,
   NotebookPen,
   Plus,
@@ -13,17 +15,22 @@ import {
   X,
 } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useCart } from "@/components/pos/cart-provider";
 import { TicketItemRow } from "@/components/pos/ticket-item-row";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
 import { useToast } from "@/components/ui/toast";
-import { cn, formatIdr } from "@/lib/format";
+import { cn, formatIdr, generateUuidV4 } from "@/lib/format";
 import { useI18n } from "@/lib/i18n/i18n-provider";
 import { formatChargeChipLabel, formatChargeRowLabel } from "@/lib/pos/pricing";
-import type { CartLine, PosCharge, PosStoreInfo } from "@/lib/pos/types";
+import type {
+  CartLine,
+  OrderDetailDto,
+  PosCharge,
+  PosStoreInfo,
+} from "@/lib/pos/types";
 import {
   formatOrderForWhatsApp,
   shareViaWhatsApp,
@@ -70,6 +77,7 @@ export function OrderTicketPanel({
     setDiscountIdr,
     toggleCharge,
     setOpenChargeAmount,
+    clearCart,
   } = useCart();
 
   const [isEditingDiscount, setIsEditingDiscount] = useState(false);
@@ -78,8 +86,152 @@ export function OrderTicketPanel({
     null,
   );
   const [openChargeInput, setOpenChargeInput] = useState("");
+  const [isSavingOpenBill, setIsSavingOpenBill] = useState(false);
+  const customerInputRef = useRef<HTMLInputElement | null>(null);
+  const openBillIdempotencyKeyRef = useRef<string | null>(null);
 
   const hasItems = state.items.length > 0;
+  const isEditingOpenBill = Boolean(state.editingOrderId);
+
+  const handleSaveOpenBill = async () => {
+    if (!hasItems || isSavingOpenBill) return;
+
+    const trimmedCustomer = state.customerName.trim();
+    if (!trimmedCustomer) {
+      showToast(t("pos.openBillCustomerRequired"), "error");
+      customerInputRef.current?.focus();
+      return;
+    }
+
+    setIsSavingOpenBill(true);
+
+    try {
+      const itemsPayload = state.items.map((line) => ({
+        menuItemId: line.menuItemId,
+        selectedOptionIds: line.selectedOptions.map((opt) => opt.optionId),
+        itemNote: line.itemNote,
+        qty: line.qty,
+        weightGrams: line.pricingMode === "WEIGHT" ? line.weightGrams : null,
+      }));
+
+      let response: Response;
+      if (state.editingOrderId) {
+        response = await fetch(`/api/orders/${state.editingOrderId}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            orderType: state.orderType,
+            customerName: trimmedCustomer,
+            note: state.orderNote.trim(),
+            discountIdr: breakdown.discountIdr,
+            expectedGrandTotalIdr: breakdown.grandTotalIdr,
+            items: itemsPayload,
+            appliedChargeIds: state.appliedChargeIds,
+            openChargeAmounts: state.openChargeAmounts,
+          }),
+        });
+      } else {
+        if (!openBillIdempotencyKeyRef.current) {
+          openBillIdempotencyKeyRef.current = generateUuidV4();
+        }
+        response = await fetch("/api/orders", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            idempotencyKey: openBillIdempotencyKeyRef.current,
+            status: "OPEN",
+            orderType: state.orderType,
+            customerName: trimmedCustomer,
+            note: state.orderNote.trim(),
+            discountIdr: breakdown.discountIdr,
+            paymentMethod: null,
+            cashReceivedIdr: null,
+            expectedGrandTotalIdr: breakdown.grandTotalIdr,
+            items: itemsPayload,
+            appliedChargeIds: state.appliedChargeIds,
+            openChargeAmounts: state.openChargeAmounts,
+          }),
+        });
+      }
+
+      const body = (await response.json().catch(() => null)) as
+        | OrderDetailDto
+        | { error?: string }
+        | null;
+
+      if (!response.ok) {
+        if (response.status >= 400 && response.status < 500) {
+          openBillIdempotencyKeyRef.current = null;
+        }
+        const message =
+          body && "error" in body && typeof body.error === "string"
+            ? body.error
+            : t("pos.openBillSaveError");
+        showToast(message, "error");
+        return;
+      }
+
+      openBillIdempotencyKeyRef.current = null;
+      const saved = body as OrderDetailDto;
+      clearCart();
+      showToast(
+        isEditingOpenBill
+          ? t("pos.openBillUpdated", {
+              orderNumber: saved.orderNumber,
+              customer: saved.customerName,
+            })
+          : t("pos.openBillSaved", {
+              orderNumber: saved.orderNumber,
+              customer: saved.customerName,
+            }),
+        "success",
+      );
+    } catch {
+      showToast(t("common.networkError"), "error");
+    } finally {
+      setIsSavingOpenBill(false);
+    }
+  };
+
+  const saveOpenBillButton = (
+    <Button
+      type="button"
+      variant="tonal"
+      size="lg"
+      disabled={!hasItems || isSavingOpenBill}
+      onClick={handleSaveOpenBill}
+      title={
+        isEditingOpenBill ? t("pos.updateOpenBill") : t("pos.saveOpenBill")
+      }
+      className="shrink-0 px-3.5"
+    >
+      {isSavingOpenBill ? (
+        <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+      ) : (
+        <BookmarkCheck className="size-4 shrink-0" aria-hidden="true" />
+      )}
+      <span className="text-sm font-semibold">
+        {isEditingOpenBill ? t("pos.updateOpenBillShort") : t("pos.saveOpenBillShort")}
+      </span>
+    </Button>
+  );
+
+  const editingBanner = isEditingOpenBill ? (
+    <div className="flex items-center justify-between gap-2 rounded-xl border border-amber-500/40 bg-cat-bakery-bg px-3 py-2 text-xs text-cat-bakery-fg">
+      <span className="truncate font-semibold">
+        {t("pos.editingOpenBillBanner", {
+          orderNumber: state.editingOrderNumber ?? "",
+        })}
+      </span>
+      <button
+        type="button"
+        onClick={clearCart}
+        className="shrink-0 cursor-pointer rounded-md px-2 py-1 font-semibold underline hover:bg-black/5 focus-visible:outline-2 focus-visible:outline-primary"
+      >
+        {t("pos.cancelEditOpenBill")}
+      </button>
+    </div>
+  ) : null;
 
   const handleShareWhatsApp = async () => {
     if (!hasItems) return;
@@ -223,6 +375,7 @@ export function OrderTicketPanel({
     <label className="flex min-h-11 items-center gap-2 rounded-xl border border-border-subtle bg-surface-subtle px-3 transition-colors focus-within:border-primary focus-within:bg-surface focus-within:ring-2 focus-within:ring-primary/20">
       <User className="size-4 shrink-0 text-ink-muted" aria-hidden="true" />
       <input
+        ref={customerInputRef}
         type="text"
         value={state.customerName}
         maxLength={120}
@@ -511,12 +664,13 @@ export function OrderTicketPanel({
         </div>
 
         <div className="shrink-0 border-t border-border-subtle bg-surface px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-2">
             {whatsappButton}
+            {saveOpenBillButton}
             {hasItems ? (
               <Link
                 href="/kasir/pembayaran"
-                className="inline-flex min-h-12 min-w-0 flex-1 items-center justify-center gap-2 rounded-xl bg-primary px-5 text-base font-semibold text-white transition-colors hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                className="inline-flex min-h-12 min-w-0 flex-1 items-center justify-center gap-2 rounded-xl bg-primary px-4 text-base font-semibold text-white transition-colors hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
               >
                 <span className="truncate tabular-nums">
                   {t("pos.pay")} • {formatIdr(breakdown.grandTotalIdr)}
@@ -563,6 +717,9 @@ export function OrderTicketPanel({
             </button>
           </div>
         ) : null}
+
+        {/* Editing Open Bill Banner */}
+        {editingBanner}
 
         {/* Order Type Toggle */}
         {orderTypeToggle}
@@ -626,12 +783,13 @@ export function OrderTicketPanel({
         {totalsCard}
 
         {/* Checkout CTA */}
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-2">
           {whatsappButton}
+          {saveOpenBillButton}
           {hasItems ? (
             <Link
               href="/kasir/pembayaran"
-              className="inline-flex min-h-12 min-w-0 flex-1 items-center justify-center gap-2 rounded-xl bg-primary px-5 text-base font-semibold text-white transition-colors hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+              className="inline-flex min-h-12 min-w-0 flex-1 items-center justify-center gap-2 rounded-xl bg-primary px-4 text-base font-semibold text-white transition-colors hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
             >
               <span className="truncate tabular-nums">
                 {t("pos.proceedPay")} • {formatIdr(breakdown.grandTotalIdr)}

@@ -128,6 +128,8 @@ export interface CartState {
   discountIdr: number;
   appliedChargeIds: string[];
   openChargeAmounts: Record<string, number>;
+  editingOrderId?: string | null;
+  editingOrderNumber?: string | null;
 }
 
 export interface AppliedChargeLine {
@@ -152,6 +154,8 @@ export type PosPaymentMethod = "CASH" | "QRIS" | "CARD";
 
 export type PosOrderStatus = "OPEN" | "PAID" | "VOID";
 
+export type OrderStatusFilter = "ALL" | PosOrderStatus;
+
 export type OrderDatePreset = "today" | "yesterday" | "last7days";
 
 export interface OrderItemDto {
@@ -162,6 +166,7 @@ export interface OrderItemDto {
   pricingMode: PosPricingMode;
   weightUnit: PosWeightUnit | null;
   weightGrams: number | null;
+  selectedOptionIds: string[];
   variantSummary: string;
   itemNote: string;
   qty: number;
@@ -187,10 +192,13 @@ export interface OrderDetailDto {
   discountIdr: number;
   chargesTotalIdr: number;
   grandTotalIdr: number;
-  paymentMethod: PosPaymentMethod;
+  paymentMethod: PosPaymentMethod | null;
   cashReceivedIdr: number | null;
   changeDueIdr: number | null;
   status: PosOrderStatus;
+  paidAt: string | null;
+  voidReason: string | null;
+  voidedAt: string | null;
   createdAt: string;
   items: OrderItemDto[];
   charges: OrderChargeDto[];
@@ -200,6 +208,7 @@ export interface OrdersKpiDto {
   totalSalesIdr: number;
   completedCount: number;
   averageOrderIdr: number;
+  openCount: number;
 }
 
 export interface OrdersListResponse {

@@ -1,7 +1,8 @@
 "use client";
 
 import { ArrowRight, ShoppingBag, Trash2 } from "lucide-react";
-import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useCart } from "@/components/pos/cart-provider";
 import { CategoryIcon } from "@/components/pos/category-icon";
 import { CatalogEmptyState } from "@/components/pos/catalog-empty-state";
@@ -27,6 +28,7 @@ import { useI18n } from "@/lib/i18n/i18n-provider";
 import { getCategoryToneStyle } from "@/lib/pos/category-tone";
 import type {
   CartLine,
+  OrderDetailDto,
   PosCategory,
   PosMenuItem,
   PosRegisterData,
@@ -69,9 +71,14 @@ interface PickerTarget {
 
 export interface PosRegisterWorkspaceProps {
   data: PosRegisterData;
+  initialEditOrder?: OrderDetailDto | null;
 }
 
-export function PosRegisterWorkspace({ data }: PosRegisterWorkspaceProps) {
+export function PosRegisterWorkspace({
+  data,
+  initialEditOrder = null,
+}: PosRegisterWorkspaceProps) {
+  const router = useRouter();
   const {
     state,
     breakdown,
@@ -81,12 +88,27 @@ export function PosRegisterWorkspace({ data }: PosRegisterWorkspaceProps) {
     upsertConfiguredLine,
     decrementLine,
     decrementLatestByMenuItem,
+    loadOpenOrder,
     clearCart,
   } = useCart();
   const { showToast } = useToast();
   const { t, language } = useI18n();
   const isEn = language === "EN";
   const isMobile = useIsMobile();
+
+  const loadedEditOrderIdRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!initialEditOrder) return;
+    if (loadedEditOrderIdRef.current === initialEditOrder.id) return;
+    loadedEditOrderIdRef.current = initialEditOrder.id;
+
+    loadOpenOrder(initialEditOrder, data.menuItems);
+    showToast(
+      t("pos.openBillLoaded", { orderNumber: initialEditOrder.orderNumber }),
+      "info",
+    );
+    router.replace("/kasir", { scroll: false });
+  }, [initialEditOrder, data.menuItems, loadOpenOrder, showToast, t, router]);
 
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategoryId, setSelectedCategoryId] = useState("ALL");

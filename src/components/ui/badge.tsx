@@ -1,10 +1,16 @@
 import type { ReactNode } from "react";
 import { cn } from "@/lib/format";
 
-export type BadgeVariant = "success" | "danger" | "primary" | "neutral";
+export type BadgeVariant =
+  | "success"
+  | "warning"
+  | "danger"
+  | "primary"
+  | "neutral";
 
 const variantClasses: Record<BadgeVariant, string> = {
   success: "bg-success-bg text-success",
+  warning: "bg-cat-bakery-bg text-cat-bakery-fg",
   danger: "bg-danger-bg text-danger",
   primary: "bg-active-pill text-on-primary-container",
   neutral: "bg-surface-tonal text-ink-secondary",

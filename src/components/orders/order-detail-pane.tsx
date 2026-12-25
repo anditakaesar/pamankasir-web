@@ -1,7 +1,16 @@
 "use client";
 
-import { MessageCircle, NotebookPen, Printer, ReceiptText } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
+import {
+  Ban,
+  CreditCard,
+  MessageCircle,
+  NotebookPen,
+  Pencil,
+  Printer,
+  ReceiptText,
+} from "lucide-react";
+import Link from "next/link";
+import { Badge, type BadgeVariant } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
 import { formatIdr } from "@/lib/format";
@@ -23,6 +32,9 @@ export interface OrderDetailPaneProps {
   store: PosStoreInfo;
   order: OrderDetailDto | null;
   onReprint: (order: OrderDetailDto) => void;
+  onRequestVoid?: (order: OrderDetailDto) => void;
+  canAccessPos?: boolean;
+  canVoidPaid?: boolean;
   hideHeader?: boolean;
   hideStatusBadge?: boolean;
 }
@@ -31,6 +43,9 @@ export function OrderDetailPane({
   store,
   order,
   onReprint,
+  onRequestVoid,
+  canAccessPos = false,
+  canVoidPaid = false,
   hideHeader = false,
   hideStatusBadge = false,
 }: OrderDetailPaneProps) {
@@ -55,6 +70,22 @@ export function OrderDetailPane({
   const totalQty = order.items.reduce((sum, item) => sum + item.qty, 0);
   const customerLabel =
     order.customerName.trim() || t("common.generalCustomer");
+  const statusBadgeVariant: BadgeVariant =
+    order.status === "PAID"
+      ? "success"
+      : order.status === "OPEN"
+        ? "warning"
+        : "danger";
+  const statusBadgeLabel =
+    order.status === "PAID"
+      ? t("common.paid")
+      : order.status === "OPEN"
+        ? t("orders.statusOpen")
+        : t("orders.statusVoid");
+  const canVoidThisOrder =
+    Boolean(onRequestVoid) &&
+    ((order.status === "OPEN" && canAccessPos) ||
+      (order.status === "PAID" && canVoidPaid));
 
   const handleShareWhatsApp = async () => {
     const text = formatOrderForWhatsApp({
@@ -116,11 +147,8 @@ export function OrderDetailPane({
               </p>
             </div>
             {!hideStatusBadge ? (
-              <Badge
-                variant={order.status === "PAID" ? "success" : "danger"}
-                className="shrink-0"
-              >
-                {order.status === "PAID" ? t("common.paid") : order.status}
+              <Badge variant={statusBadgeVariant} className="shrink-0">
+                {statusBadgeLabel}
               </Badge>
             ) : null}
           </div>
@@ -130,9 +158,7 @@ export function OrderDetailPane({
               {formatWibDisplayDateTime(order.createdAt, language)}
             </p>
             {!hideStatusBadge ? (
-              <Badge variant={order.status === "PAID" ? "success" : "danger"}>
-                {order.status === "PAID" ? t("common.paid") : order.status}
-              </Badge>
+              <Badge variant={statusBadgeVariant}>{statusBadgeLabel}</Badge>
             ) : null}
           </div>
         )}
@@ -225,6 +251,22 @@ export function OrderDetailPane({
             <span>{order.note.trim()}</span>
           </div>
         ) : null}
+
+        {order.status === "VOID" ? (
+          <div className="flex flex-col gap-1 rounded-xl border border-danger/30 bg-danger-bg px-3.5 py-2.5 text-xs text-danger">
+            <p className="font-semibold">{t("orders.voidedBannerTitle")}</p>
+            {order.voidReason ? (
+              <p className="text-danger/90">
+                {t("orders.voidReasonPrefix")}: {order.voidReason}
+              </p>
+            ) : null}
+            {order.voidedAt ? (
+              <p className="text-[11px] text-danger/80">
+                {formatWibDisplayDateTime(order.voidedAt, language)}
+              </p>
+            ) : null}
+          </div>
+        ) : null}
       </div>
 
       {/* Bottom Receipt Totals & Reprint CTA */}
@@ -305,19 +347,65 @@ export function OrderDetailPane({
         </div>
 
         <div className="flex flex-col gap-2">
-          <Button
-            variant="outlined"
-            size="lg"
-            onClick={handleShareWhatsApp}
-            className="w-full border-[#16a34a]/35 text-[#15803d] hover:bg-[#f0fdf4]"
-          >
-            <MessageCircle className="size-4 shrink-0" aria-hidden="true" />
-            <span>{t("common.whatsappShare")}</span>
-          </Button>
-          <Button size="lg" onClick={() => onReprint(order)} className="w-full">
-            <Printer className="size-4 shrink-0" aria-hidden="true" />
-            <span>{t("orders.reprint")}</span>
-          </Button>
+          {order.status === "OPEN" && canAccessPos ? (
+            <div className="grid grid-cols-2 gap-2">
+              <Link
+                href={`/kasir?editOrderId=${order.id}`}
+                className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-border-strong bg-surface px-4 text-sm font-semibold text-ink-primary transition-colors hover:bg-surface-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+              >
+                <Pencil className="size-4 shrink-0" aria-hidden="true" />
+                <span>{t("orders.editInRegister")}</span>
+              </Link>
+              <Link
+                href={`/kasir/pembayaran?orderId=${order.id}`}
+                className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-semibold text-white transition-colors hover:bg-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+              >
+                <CreditCard className="size-4 shrink-0" aria-hidden="true" />
+                <span>{t("orders.payNow")}</span>
+              </Link>
+            </div>
+          ) : null}
+
+          <div className="grid grid-cols-2 gap-2">
+            <Button
+              variant="outlined"
+              size="md"
+              onClick={handleShareWhatsApp}
+              className="w-full border-[#16a34a]/35 text-[#15803d] hover:bg-[#f0fdf4]"
+            >
+              <MessageCircle className="size-4 shrink-0" aria-hidden="true" />
+              <span className="truncate">{t("common.whatsappShare")}</span>
+            </Button>
+            <Button
+              variant={order.status === "OPEN" ? "outlined" : "primary"}
+              size="md"
+              onClick={() => onReprint(order)}
+              className="w-full"
+            >
+              <Printer className="size-4 shrink-0" aria-hidden="true" />
+              <span className="truncate">
+                {order.status === "OPEN"
+                  ? t("orders.printUnpaidBill")
+                  : t("orders.reprint")}
+              </span>
+            </Button>
+          </div>
+
+          {canVoidThisOrder && onRequestVoid ? (
+            <Button
+              variant="ghost"
+              size="md"
+              onClick={() => onRequestVoid(order)}
+              className="w-full text-danger hover:bg-danger-bg hover:text-danger"
+            >
+              <Ban className="size-4 shrink-0" aria-hidden="true" />
+              <span>
+                {order.status === "OPEN"
+                  ? t("orders.voidOpenBill")
+                  : t("orders.voidPaidOrder")}
+              </span>
+            </Button>
+          ) : null}
         </div>
       </div>
     </div>

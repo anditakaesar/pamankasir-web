@@ -1,8 +1,45 @@
 # Release Notes — Paman Kasir Web
 
-Current app version: **`v1.0.0`** (sourced from `package.json`).
+Current app version: **`v2.0.0`** (sourced from `package.json`).
 
 Releases are triggered manually when a `v*.*.*` tag is pushed to GitHub (see `.github/workflows/release.yml`), which runs verification checks, builds and pushes GHCR container images (`runner` and `migrate`), packages the VPS deploy bundle, and creates a GitHub Release.
+
+---
+
+## `v2.0.0` (2026-12-25)
+
+Major release introducing **Multi-Tenant SaaS & Store-Scoped RBAC (Milestone 9)** and resolving **every open finding** in the `2026-12-25` security, disparity, and bug audit (**0 Critical, 0 High, 0 Medium, 0 Low**).
+
+### Breaking Changes & Upgrade Notes
+
+- **Multi-tenant RBAC schema migration (`20261225024203_multi_tenant_rbac`):** Replaces `enum UserRole`, `User.role`, and `User.storeId` with 5 store-scoped RBAC tables (`Permission`, `Role`, `RolePermission`, `StoreMembership` with `userId @unique`, and `UserStoreRole` with composite FKs). Back up PostgreSQL before deploying; pre-M9 JWT sessions are invalidated automatically on upgrade.
+- **Additional FK index migrations:** Run `bunx prisma migrate deploy` to apply `20261225102500_add_order_fk_indexes` and `20261225103500_add_remaining_fk_indexes`.
+- **Legacy `/sales` route removed:** Removed unused `src/app/(protected)/sales/page.tsx` redirect and `route-stub.tsx`.
+- **Production seed & session defaults:** `prisma/seed.ts` requires `SEED_SUPERADMIN_PASSWORD` and `SEED_OWNER_PASSWORD` (min 8 chars) in production; `rememberMe` on `/masuk` now defaults to unchecked (`12h` session unless opted into `30d`).
+- **Reverse proxy update:** Reload/restart Caddy after deploying to apply `request_body { max_size 6MB }` and baseline HTTP security headers. See [docs/deployment.md](docs/deployment.md) for full `v1.0.x → v2.0.0` upgrade steps.
+
+### Added
+
+- **Multi-Tenant SaaS & Store-Scoped RBAC (Milestone 9):**
+  - Canonical 10-permission catalog (`pos:access`, `orders:read`, `menu:read`, `menu:toggle_status`, `menu:manage`, `settings:printer`, `settings:charges`, `settings:store`, `members:manage`, `roles:manage`), `Store.isActive`, `User.isSuperAdmin`, and `User.isActive`.
+  - Live PostgreSQL session/permission verification in `src/lib/auth-guard.ts` (memoized via `React.cache()`), isolating Platform Super Admin (`/admin/*`) from store operational routes and immediately reflecting suspensions or permission changes.
+  - Platform Super Admin Console (`/admin/stores`, `/admin/users`, `/admin/roles`) with store creation (atomic default roles + initial Owner), suspension/reactivation, store metadata editing, user management (distinct platform vs store status toggles), and role management.
+  - Store Team & Roles Settings (`/pengaturan/pengguna`, `/pengaturan/peran`) scoped strictly to `session.storeId`, with last-active-Owner protection, system-role protection (including rename lock), and strict non-Owner anti-escalation guards.
+  - Dedicated `PATCH /api/menu-items/[id]/status` endpoint (`menu:toggle_status` or `menu:manage`), permission-filtered navigation & dynamic Settings redirect, in-shell 403 `AccessDenied`, and zero-permission `/no-access` landing page.
+  - Full Indonesian (`ID`) and English (`EN`) translations and expanded unit tests (`121 pass, 0 fail`).
+- **Security Hardening & Infrastructure:**
+  - Bounded in-memory rate limiters (`src/lib/security/rate-limit.ts`) for login (IP `20/15m` + `(ip, email)` `5/15m` progressive lockout) and menu image uploads (`30/10m` per store, `429` + `Retry-After`).
+  - Central same-origin CSRF gate (`src/lib/security/csrf.ts`) in `src/proxy.ts` for all mutating `/api/**` routes.
+  - Security headers (`X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`, HSTS & `-Server` in `Caddyfile`; `poweredByHeader: false` in `next.config.ts`).
+  - Hardened menu image uploads: `Caddyfile` `6MB` body cap, `Content-Length` pre-check + bounded stream reader, strict Sharp pixel/page/dimension limits (`25 MP`, `10,000px`, static single-page), and configurable per-store disk quota (`MAX_STORE_UPLOAD_BYTES`, default `200 MB`).
+  - `Dockerfile` `migrate` stage now copies `src/lib/rbac/permissions.ts` and runs `bunx prisma generate` explicitly; `5s` in-memory cache added to `/api/health`; updated `README.md` (`PostgreSQL 18`), `docs/deployment.md`, and `.env.prod.example`.
+
+### Fixed
+
+- **RBAC & Data Integrity:** Closed non-Owner role-assignment privilege escalation in API & UI; serialized last-active-Owner and catalog/role checks inside `$transaction` with `Store` row locking (`FOR UPDATE`); returned `409 Conflict` when deleting roles with assigned users; enforced `roleIds` `.min(1)` on member edits; distinguished _Platform Suspended_ vs _Store Inactive_ badges; added `src/lib/db/prisma-errors.ts` (`P2025 → 404`, `P2002`/`P2003 → 409`); guarded `orders/route.ts` `orderNumber` collisions; prevented `seed.ts` from rewinding `lastOrderSeq` or reassigning existing cross-store/superadmin users.
+- **Auth & API Safety:** Capped login passwords at `128` chars; equalized missing/inactive login timing with a dummy Argon2id check; trimmed emails before `z.email()`; hardened `sanitizeCallbackUrl`; validated cursor `storeId` ownership and empty query params in `GET /api/orders`; deduplicated `STORE_PROTECTED_PREFIXES` between `auth.config.ts` and `proxy.ts`.
+- **Checkout, Pricing & Uploads:** Enforced `MAX_INT4` (`2,147,483,647`) and `MAX_OPEN_CHARGE_ENTRIES` (`50`) bounds while keeping 100% discounts (`Rp 0` `PAID`) valid; clamped `PERCENTAGE` charges to `0..100`; preserved `idempotencyKeyRef` on `5xx` responses; blocked editing missing/deactivated cart items to prevent silent variant stripping; validated menu forms before uploading and cleared `pendingFile` on upload success; verified zero remaining references before deleting shared menu images; updated `charges` routes to revalidate `/kasir` layout and `/pengaturan`.
+- **Validation, Receipts & UI/A11y:** Rejected `CUSTOM` `minSelect > options.length`, duplicate variant option IDs, and oversized `imageUrl`; capped `formatIntegerInput` digits; added matching `maxLength` attributes and Zod pre-checks across POS, menu, and M9 drawers; sanitized receipt control characters, switched to code-point-aware slicing, and added `VOID` receipt banner support; updated percentage charge labels to `"setelah diskon"` / `"after discount"`; isolated `CartProvider` by `storeId`; added overlay stack (`Escape` closes topmost only) with focus trap and restoration in `Modal`/`SlideOverDrawer`; replaced `window.confirm` with `<Modal>`; added `ariaLabel` props on custom-header modals; prevented short-viewport crushing in `OrderTicketPanel`; fixed `Urutan #N` duplication, `totalLines` in store profile receipt preview, `toast.tsx` IDs/timer cleanup, `orders-history-workspace` stale error toast & load-more abort, `min-h-11` touch targets, `use-media-query` legacy fallback, `format.ts`/`wib-date.ts` guards, and remaining EN i18n strings.
 
 ---
 

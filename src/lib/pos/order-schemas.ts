@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { MAX_INT4 } from "@/lib/pos/pricing";
+import { MAX_WEIGHT_GRAMS, MIN_WEIGHT_GRAMS } from "@/lib/pos/weight";
 
 export const MAX_OPEN_CHARGE_ENTRIES = 50;
 
@@ -8,6 +9,13 @@ export const orderLineInputSchema = z.object({
   selectedOptionIds: z.array(z.string().min(1)).max(50),
   itemNote: z.string().trim().max(240).optional().default(""),
   qty: z.number().int().min(1).max(999),
+  weightGrams: z
+    .number()
+    .int()
+    .min(MIN_WEIGHT_GRAMS)
+    .max(MAX_WEIGHT_GRAMS)
+    .nullable()
+    .optional(),
 });
 
 export const createOrderSchema = z.object({

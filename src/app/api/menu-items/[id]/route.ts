@@ -100,11 +100,37 @@ export async function PATCH(
 
       const existing = await tx.menuItem.findFirst({
         where: { id, storeId: session.storeId },
-        select: { id: true, imageUrl: true, categoryId: true },
+        select: {
+          id: true,
+          imageUrl: true,
+          categoryId: true,
+          pricingMode: true,
+          weightUnit: true,
+        },
       });
 
       if (!existing) {
         throw new MenuItemRouteError(404, "Menu tidak ditemukan.");
+      }
+
+      const effectivePricingMode = input.pricingMode ?? existing.pricingMode;
+      let resolvedWeightUnit = existing.weightUnit;
+      if (effectivePricingMode === "UNIT") {
+        if (input.weightUnit !== undefined && input.weightUnit !== null) {
+          throw new MenuItemRouteError(
+            400,
+            "Satuan berat tidak berlaku untuk menu per satuan.",
+          );
+        }
+        resolvedWeightUnit = null;
+      } else {
+        if (input.weightUnit === null) {
+          throw new MenuItemRouteError(
+            400,
+            "Satuan berat wajib dipilih untuk menu timbangan.",
+          );
+        }
+        resolvedWeightUnit = input.weightUnit ?? existing.weightUnit ?? "KG";
       }
 
       const categoryChanged =
@@ -172,6 +198,12 @@ export async function PATCH(
             ? { description: input.description }
             : {}),
           ...(input.priceIdr !== undefined ? { priceIdr: input.priceIdr } : {}),
+          ...(input.pricingMode !== undefined
+            ? { pricingMode: effectivePricingMode }
+            : {}),
+          ...(input.pricingMode !== undefined || input.weightUnit !== undefined
+            ? { weightUnit: resolvedWeightUnit }
+            : {}),
           ...(input.categoryId !== undefined
             ? { categoryId: input.categoryId }
             : {}),

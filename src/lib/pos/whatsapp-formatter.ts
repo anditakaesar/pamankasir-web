@@ -4,13 +4,20 @@ import type {
   AppLanguage,
   AppliedChargeLine,
   PosPaymentMethod,
+  PosPricingMode,
+  PosWeightUnit,
   WhatsappChannel,
 } from "./types";
+import { formatMenuPrice, formatWeightGrams } from "./weight";
 import { formatWibIsoMinutes } from "./wib-date";
 
 export interface WhatsappFormatItem {
   qty: number;
   name: string;
+  pricingMode?: PosPricingMode;
+  weightUnit?: PosWeightUnit | null;
+  weightGrams?: number | null;
+  unitPriceIdr?: number;
   variantSummary?: string;
   itemNote?: string;
   lineTotalIdr: number;
@@ -119,9 +126,30 @@ export function formatOrderForWhatsApp(input: WhatsappFormatInput): string {
     const itemLines: string[] = [];
 
     for (const item of input.items) {
-      itemLines.push(
-        `* ${item.qty}x ${item.name} — ${formatIdr(item.lineTotalIdr)}`,
-      );
+      const isWeight =
+        item.pricingMode === "WEIGHT" &&
+        typeof item.weightGrams === "number" &&
+        item.weightGrams > 0 &&
+        item.weightUnit != null;
+
+      if (isWeight && item.weightUnit && typeof item.weightGrams === "number") {
+        const weightLabel = formatWeightGrams(
+          item.weightGrams,
+          item.weightUnit,
+          lang,
+        );
+        const rateSuffix =
+          typeof item.unitPriceIdr === "number"
+            ? ` @ ${formatMenuPrice(item.unitPriceIdr, "WEIGHT", item.weightUnit)}`
+            : "";
+        itemLines.push(
+          `* ${item.name} (${weightLabel}${rateSuffix}) — ${formatIdr(item.lineTotalIdr)}`,
+        );
+      } else {
+        itemLines.push(
+          `* ${item.qty}x ${item.name} — ${formatIdr(item.lineTotalIdr)}`,
+        );
+      }
       const subParts: string[] = [];
       if (item.variantSummary?.trim()) {
         subParts.push(item.variantSummary.trim());

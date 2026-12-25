@@ -211,4 +211,39 @@ describe("formatThermalReceipt", () => {
     });
     expect(receiptEn.plainText).toContain("*** VOID ***");
   });
+
+  test("formats weight-based items within 32-column width with rate line", () => {
+    const receipt = formatThermalReceipt({
+      ...baseInput,
+      isSettled: true,
+      orderNumber: "#ORD-022",
+      paymentMethod: "QRIS",
+      items: [
+        {
+          qty: 1,
+          name: "Apel Fuji",
+          pricingMode: "WEIGHT",
+          weightUnit: "KG",
+          weightGrams: 750,
+          unitPriceIdr: 45000,
+          variantSummary: "Box Kemasan",
+          itemNote: "Pilih yang manis",
+          lineTotalIdr: 36750,
+        },
+      ],
+      subtotalIdr: 36750,
+      discountIdr: 0,
+      appliedCharges: [],
+      grandTotalIdr: 36750,
+    });
+
+    for (const line of receipt.allLines) {
+      expect(line.length).toBeLessThanOrEqual(RECEIPT_COLS);
+    }
+    expect(receipt.plainText).toContain("Apel Fuji");
+    expect(receipt.plainText).toContain("Rp 36.750");
+    expect(receipt.plainText).toContain("0,75 kg x Rp 45.000/kg");
+    expect(receipt.plainText).toContain("Box Kemasan");
+    expect(receipt.plainText).not.toContain("1x Apel Fuji");
+  });
 });

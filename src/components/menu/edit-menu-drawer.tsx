@@ -10,7 +10,7 @@ import { Modal } from "@/components/ui/modal";
 import { SlideOverDrawer } from "@/components/ui/slide-over-drawer";
 import { Switch } from "@/components/ui/switch";
 import { useToast } from "@/components/ui/toast";
-import { cn, formatIdr } from "@/lib/format";
+import { cn } from "@/lib/format";
 import { useI18n } from "@/lib/i18n/i18n-provider";
 import {
   createMenuItemSchema,
@@ -22,6 +22,12 @@ import type {
   MenuItemAdminDto,
   MenuVariantGroupRefDto,
 } from "@/lib/menu/types";
+import type { PosPricingMode, PosWeightUnit } from "@/lib/pos/types";
+import {
+  formatMenuPrice,
+  getWeightUnitLabel,
+  getWeightUnitSuffix,
+} from "@/lib/pos/weight";
 import {
   ALLOWED_IMAGE_MIME_TYPES,
   MAX_MENU_IMAGE_BYTES,
@@ -72,6 +78,12 @@ function EditMenuDrawerContent({
     isEdit ? item.description : "",
   );
   const [priceIdr, setPriceIdr] = useState(isEdit ? item.priceIdr : 0);
+  const [pricingMode, setPricingMode] = useState<PosPricingMode>(
+    isEdit ? item.pricingMode : "UNIT",
+  );
+  const [weightUnit, setWeightUnit] = useState<PosWeightUnit>(
+    isEdit && item.weightUnit ? item.weightUnit : "KG",
+  );
   const [categoryId, setCategoryId] = useState(
     isEdit ? item.categoryId : (categories[0]?.id ?? ""),
   );
@@ -168,6 +180,8 @@ function EditMenuDrawerContent({
       name: trimmedName,
       description: description.trim(),
       priceIdr,
+      pricingMode,
+      weightUnit: pricingMode === "WEIGHT" ? weightUnit : null,
       categoryId,
       variantGroupIds: selectedVariantGroupIds,
       isActive,
@@ -500,10 +514,67 @@ function EditMenuDrawerContent({
             disabled={isSaving}
           />
 
+          <div className="flex flex-col gap-2">
+            <span className="text-sm font-medium text-ink-primary">
+              {isEn ? "Pricing Mode" : "Cara Jual"}
+            </span>
+            <div className="flex flex-wrap gap-2">
+              <Chip
+                selected={pricingMode === "UNIT"}
+                onClick={() => setPricingMode("UNIT")}
+                disabled={isSaving}
+              >
+                {isEn ? "Per Unit (Pcs / Portion)" : "Per Satuan (Pcs / Porsi)"}
+              </Chip>
+              <Chip
+                selected={pricingMode === "WEIGHT"}
+                onClick={() => setPricingMode("WEIGHT")}
+                disabled={isSaving}
+              >
+                {isEn ? "By Weight (Scale)" : "Berdasarkan Berat (Timbangan)"}
+              </Chip>
+            </div>
+          </div>
+
+          {pricingMode === "WEIGHT" ? (
+            <div className="flex flex-col gap-2">
+              <span className="text-sm font-medium text-ink-primary">
+                {isEn ? "Weight Unit" : "Satuan Harga"}
+              </span>
+              <div className="flex flex-wrap gap-2">
+                {(["KG", "ONS_100G", "GRAM"] as const).map((unit) => (
+                  <Chip
+                    key={unit}
+                    selected={weightUnit === unit}
+                    onClick={() => setWeightUnit(unit)}
+                    disabled={isSaving}
+                  >
+                    {getWeightUnitLabel(unit, language)}
+                  </Chip>
+                ))}
+              </div>
+            </div>
+          ) : null}
+
           <Input
             id="menu-price"
-            label={isEn ? "Base Price" : "Harga Dasar"}
+            label={
+              pricingMode === "WEIGHT"
+                ? isEn
+                  ? `Price (${getWeightUnitLabel(weightUnit, language)})`
+                  : `Harga (${getWeightUnitLabel(weightUnit, language)})`
+                : isEn
+                  ? "Base Price"
+                  : "Harga Dasar"
+            }
             prefix="Rp"
+            trailingSlot={
+              pricingMode === "WEIGHT" ? (
+                <span className="text-sm font-medium text-ink-secondary">
+                  {getWeightUnitSuffix(weightUnit)}
+                </span>
+              ) : undefined
+            }
             inputMode="numeric"
             placeholder="0"
             value={formattedPriceValue}
@@ -572,6 +643,13 @@ function EditMenuDrawerContent({
                 ))}
               </div>
             )}
+            {pricingMode === "WEIGHT" ? (
+              <p className="text-xs text-ink-muted">
+                {isEn
+                  ? "Variant add-on prices apply flat per weigh-in (not multiplied by weight)."
+                  : "Tambahan harga varian berlaku tetap per timbangan (tidak dikali berat)."}
+              </p>
+            ) : null}
           </div>
 
           <div className="flex items-center justify-between gap-4 rounded-2xl border border-border-subtle bg-surface px-4 py-3">
@@ -611,7 +689,7 @@ function EditMenuDrawerContent({
         title={isEn ? "Delete Item?" : "Hapus Menu?"}
         description={
           item
-            ? `Konfirmasi penghapusan "${item.name}" (${formatIdr(item.priceIdr)}).`
+            ? `Konfirmasi penghapusan "${item.name}" (${formatMenuPrice(item.priceIdr, item.pricingMode, item.weightUnit)}).`
             : undefined
         }
         footer={

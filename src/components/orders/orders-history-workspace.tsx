@@ -291,6 +291,10 @@ export function OrdersHistoryWorkspace({
       items: reprintOrder.items.map((item) => ({
         qty: item.qty,
         name: item.itemName,
+        pricingMode: item.pricingMode,
+        weightUnit: item.weightUnit,
+        weightGrams: item.weightGrams,
+        unitPriceIdr: item.unitPriceIdr,
         variantSummary: item.variantSummary,
         itemNote: item.itemNote,
         lineTotalIdr: item.lineTotalIdr,

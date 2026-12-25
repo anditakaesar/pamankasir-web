@@ -127,6 +127,8 @@ export async function POST(request: NextRequest) {
           name: input.name,
           description: input.description,
           priceIdr: input.priceIdr,
+          pricingMode: input.pricingMode,
+          weightUnit: input.weightUnit,
           imageUrl,
           isActive: input.isActive,
           sortOrder: nextSortOrder,

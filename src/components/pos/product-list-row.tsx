@@ -2,10 +2,11 @@
 
 import { Minus, Plus } from "lucide-react";
 import { CategoryIcon } from "@/components/pos/category-icon";
-import { cn, formatIdr } from "@/lib/format";
+import { cn } from "@/lib/format";
 import { useI18n } from "@/lib/i18n/i18n-provider";
 import { getCategoryToneStyle } from "@/lib/pos/category-tone";
 import type { PosMenuItem } from "@/lib/pos/types";
+import { formatMenuPrice } from "@/lib/pos/weight";
 
 export interface ProductListRowProps {
   item: PosMenuItem;
@@ -22,9 +23,10 @@ export function ProductListRow({
   onIncrement,
   onDecrement,
 }: ProductListRowProps) {
-  const { t } = useI18n();
+  const { t, language } = useI18n();
   const isSelected = qtyInCart > 0;
   const hasVariants = item.variantGroups.length > 0;
+  const isWeight = item.pricingMode === "WEIGHT";
   const tone = getCategoryToneStyle(item.categoryColorTone);
 
   return (
@@ -71,13 +73,17 @@ export function ProductListRow({
           </h3>
           <p className="mt-1 flex min-w-0 items-center gap-1.5 text-xs text-ink-secondary">
             <span className="shrink-0 text-[13px] font-bold text-primary tabular-nums sm:text-sm">
-              {formatIdr(item.priceIdr)}
+              {formatMenuPrice(item.priceIdr, item.pricingMode, item.weightUnit)}
             </span>
             <span aria-hidden="true" className="shrink-0 text-ink-muted">
               •
             </span>
             <span className="truncate">{item.categoryName}</span>
-            {hasVariants ? (
+            {isWeight ? (
+              <span className="hidden shrink-0 text-ink-muted sm:inline">
+                • {language === "EN" ? "By weight" : "Timbangan"}
+              </span>
+            ) : hasVariants ? (
               <span className="hidden shrink-0 text-ink-muted sm:inline">
                 • {t("pos.variantHint")}
               </span>
@@ -86,7 +92,7 @@ export function ProductListRow({
         </div>
       </button>
 
-      {isSelected ? (
+      {isSelected && !isWeight ? (
         <div className="flex shrink-0 items-center gap-0.5 rounded-xl border border-primary/20 bg-surface p-0.5">
           <button
             type="button"
@@ -119,18 +125,28 @@ export function ProductListRow({
           </button>
         </div>
       ) : (
-        <button
-          type="button"
-          onClick={() => onIncrement(item)}
-          aria-label={
-            hasVariants
-              ? t("pos.selectVariantAria", { name: item.name })
-              : t("pos.incrementItemAria", { name: item.name })
-          }
-          className="inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-xl bg-active-pill text-on-primary-container transition-colors hover:bg-primary-container focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-        >
-          <Plus className="size-5" aria-hidden="true" />
-        </button>
+        <div className="flex shrink-0 items-center gap-1.5">
+          {isSelected && isWeight ? (
+            <span
+              aria-label={t("pos.inCartAria", { count: qtyInCart })}
+              className="inline-flex size-6 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-bold text-white tabular-nums"
+            >
+              {qtyInCart}
+            </span>
+          ) : null}
+          <button
+            type="button"
+            onClick={() => onIncrement(item)}
+            aria-label={
+              hasVariants || isWeight
+                ? t("pos.selectVariantAria", { name: item.name })
+                : t("pos.incrementItemAria", { name: item.name })
+            }
+            className="inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-xl bg-active-pill text-on-primary-container transition-colors hover:bg-primary-container focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+          >
+            <Plus className="size-5" aria-hidden="true" />
+          </button>
+        </div>
       )}
     </article>
   );

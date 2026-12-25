@@ -2,10 +2,11 @@
 
 import { Minus, Plus } from "lucide-react";
 import { CategoryIcon } from "@/components/pos/category-icon";
-import { cn, formatIdr } from "@/lib/format";
+import { cn } from "@/lib/format";
 import { useI18n } from "@/lib/i18n/i18n-provider";
 import { getCategoryToneStyle } from "@/lib/pos/category-tone";
 import type { PosMenuItem } from "@/lib/pos/types";
+import { formatMenuPrice } from "@/lib/pos/weight";
 
 export interface ProductCardProps {
   item: PosMenuItem;
@@ -22,13 +23,16 @@ export function ProductCard({
   onIncrement,
   onDecrement,
 }: ProductCardProps) {
-  const { t } = useI18n();
+  const { t, language } = useI18n();
   const isSelected = qtyInCart > 0;
   const hasVariants = item.variantGroups.length > 0;
+  const isWeight = item.pricingMode === "WEIGHT";
   const tone = getCategoryToneStyle(item.categoryColorTone);
-  const categoryLabel = hasVariants
-    ? `${item.categoryName} • ${t("pos.variantShort")}`
-    : item.categoryName;
+  const categoryLabel = isWeight
+    ? `${item.categoryName} • ${language === "EN" ? "Weight" : "Timbangan"}`
+    : hasVariants
+      ? `${item.categoryName} • ${t("pos.variantShort")}`
+      : item.categoryName;
 
   return (
     <article
@@ -90,10 +94,10 @@ export function ProductCard({
 
       <div className="mt-2 flex items-center justify-between gap-1 md:gap-2">
         <span className="truncate text-[13px] font-bold text-primary tabular-nums md:text-[15px]">
-          {formatIdr(item.priceIdr)}
+          {formatMenuPrice(item.priceIdr, item.pricingMode, item.weightUnit)}
         </span>
 
-        {isSelected ? (
+        {isSelected && !isWeight ? (
           <div className="flex shrink-0 items-center gap-1 md:gap-1.5">
             <button
               type="button"

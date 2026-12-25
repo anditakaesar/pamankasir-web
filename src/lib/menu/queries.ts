@@ -5,6 +5,7 @@ import {
   type CategoryIconKey,
   type CategoryToneKey,
 } from "@/lib/pos/category-tone";
+import type { PosPricingMode, PosWeightUnit } from "@/lib/pos/types";
 import type {
   CategoriesAdminData,
   CategoryAdminDto,
@@ -57,6 +58,8 @@ export const CATEGORY_ADMIN_INCLUDE = {
       id: true,
       name: true,
       priceIdr: true,
+      pricingMode: true,
+      weightUnit: true,
       isActive: true,
     },
   },
@@ -91,6 +94,8 @@ export function toMenuItemAdminDto(row: {
   name: string;
   description: string;
   priceIdr: number;
+  pricingMode: PosPricingMode;
+  weightUnit: PosWeightUnit | null;
   imageUrl: string | null;
   isActive: boolean;
   sortOrder: number;
@@ -113,6 +118,8 @@ export function toMenuItemAdminDto(row: {
     name: row.name,
     description: row.description,
     priceIdr: row.priceIdr,
+    pricingMode: row.pricingMode,
+    weightUnit: row.weightUnit,
     imageUrl: row.imageUrl,
     isActive: row.isActive,
     sortOrder: row.sortOrder,
@@ -133,6 +140,8 @@ export function toCategoryAdminDto(row: {
     id: string;
     name: string;
     priceIdr: number;
+    pricingMode: PosPricingMode;
+    weightUnit: PosWeightUnit | null;
     isActive: boolean;
   }>;
 }): CategoryAdminDto {

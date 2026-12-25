@@ -9,13 +9,18 @@ import {
   listOrdersQuerySchema,
 } from "@/lib/pos/order-schemas";
 import {
+  calculateLineTotal,
   calculateLineUnitPrice,
   calculateOrderBreakdown,
   findOrderMoneyOverflow,
   isValidInt4Money,
 } from "@/lib/pos/pricing";
 import { getPosCharges } from "@/lib/pos/queries";
-import type { PosVariantGroup } from "@/lib/pos/types";
+import type {
+  PosPricingMode,
+  PosVariantGroup,
+  PosWeightUnit,
+} from "@/lib/pos/types";
 import {
   buildVariantSummary,
   collectSelectedOptions,
@@ -175,6 +180,9 @@ export async function POST(request: NextRequest) {
     menuItemId: string;
     itemName: string;
     unitPriceIdr: number;
+    pricingMode: PosPricingMode;
+    weightUnit: PosWeightUnit | null;
+    weightGrams: number | null;
     variantSummary: string;
     itemNote: string;
     qty: number;
@@ -241,11 +249,66 @@ export async function POST(request: NextRequest) {
     }
 
     const selectedOptions = collectSelectedOptions(groups, selectionsByGroup);
-    const unitPriceIdr = calculateLineUnitPrice(
-      dbItem.priceIdr,
-      selectedOptions,
-    );
-    const lineTotalIdr = unitPriceIdr * line.qty;
+    const isWeightItem = dbItem.pricingMode === "WEIGHT";
+
+    let unitPriceIdr: number;
+    let lineTotalIdr: number;
+    let resolvedQty: number;
+    let resolvedWeightUnit: PosWeightUnit | null = null;
+    let resolvedWeightGrams: number | null = null;
+
+    if (isWeightItem) {
+      if (!dbItem.weightUnit) {
+        return NextResponse.json(
+          {
+            error: `Konfigurasi satuan berat untuk "${dbItem.name}" tidak valid.`,
+          },
+          { status: 409 },
+        );
+      }
+      if (typeof line.weightGrams !== "number") {
+        return NextResponse.json(
+          {
+            error: `Berat untuk "${dbItem.name}" wajib diisi.`,
+          },
+          { status: 400 },
+        );
+      }
+      if (line.qty !== 1) {
+        return NextResponse.json(
+          {
+            error: `Jumlah baris untuk item timbangan "${dbItem.name}" harus 1.`,
+          },
+          { status: 400 },
+        );
+      }
+
+      resolvedWeightUnit = dbItem.weightUnit;
+      resolvedWeightGrams = line.weightGrams;
+      resolvedQty = 1;
+      unitPriceIdr = Math.max(0, Math.round(dbItem.priceIdr));
+      lineTotalIdr = calculateLineTotal({
+        pricingMode: "WEIGHT",
+        basePriceIdr: dbItem.priceIdr,
+        selectedOptions,
+        qty: 1,
+        weightUnit: resolvedWeightUnit,
+        weightGrams: resolvedWeightGrams,
+      });
+    } else {
+      if (line.weightGrams !== undefined && line.weightGrams !== null) {
+        return NextResponse.json(
+          {
+            error: `Item "${dbItem.name}" tidak menggunakan harga berbasis berat.`,
+          },
+          { status: 400 },
+        );
+      }
+      resolvedQty = line.qty;
+      unitPriceIdr = calculateLineUnitPrice(dbItem.priceIdr, selectedOptions);
+      lineTotalIdr = unitPriceIdr * resolvedQty;
+    }
+
     if (!isValidInt4Money(unitPriceIdr) || !isValidInt4Money(lineTotalIdr)) {
       return NextResponse.json(
         {
@@ -261,9 +324,12 @@ export async function POST(request: NextRequest) {
       menuItemId: dbItem.id,
       itemName: dbItem.name,
       unitPriceIdr,
+      pricingMode: dbItem.pricingMode,
+      weightUnit: resolvedWeightUnit,
+      weightGrams: resolvedWeightGrams,
       variantSummary,
       itemNote,
-      qty: line.qty,
+      qty: resolvedQty,
       lineTotalIdr,
     });
   }
@@ -363,6 +429,9 @@ export async function POST(request: NextRequest) {
               menuItemId: line.menuItemId,
               itemName: line.itemName,
               unitPriceIdr: line.unitPriceIdr,
+              pricingMode: line.pricingMode,
+              weightUnit: line.weightUnit,
+              weightGrams: line.weightGrams,
               variantSummary: line.variantSummary,
               itemNote: line.itemNote,
               qty: line.qty,

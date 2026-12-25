@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { createOrderSchema, MAX_OPEN_CHARGE_ENTRIES } from "../order-schemas";
 import {
+  calculateLineTotal,
   calculateLineUnitPrice,
   calculateOrderBreakdown,
   findOrderMoneyOverflow,
@@ -186,6 +187,86 @@ describe("calculateOrderBreakdown", () => {
       grandTotalIdr: 0,
     });
   });
+
+  test("calculates weighted line totals with Math.round and flat variant deltas", () => {
+    // 0.75 kg * Rp 45.000/kg = Rp 33.750
+    expect(
+      calculateLineTotal({
+        pricingMode: "WEIGHT",
+        basePriceIdr: 45_000,
+        weightUnit: "KG",
+        weightGrams: 750,
+        selectedOptions: [],
+        qty: 1,
+      }),
+    ).toBe(33_750);
+
+    // 0.75 kg * Rp 45.000/kg + flat Rp 3.000 box = Rp 36.750
+    expect(
+      calculateLineTotal({
+        pricingMode: "WEIGHT",
+        basePriceIdr: 45_000,
+        weightUnit: "KG",
+        weightGrams: 750,
+        selectedOptions: [{ priceDeltaIdr: 3_000 }],
+        qty: 1,
+      }),
+    ).toBe(36_750);
+
+    // Fractional IDR rounding: 33.333/kg * 500g = 16.666,5 -> 16.667
+    expect(
+      calculateLineTotal({
+        pricingMode: "WEIGHT",
+        basePriceIdr: 33_333,
+        weightUnit: "KG",
+        weightGrams: 500,
+        selectedOptions: [],
+        qty: 1,
+      }),
+    ).toBe(16_667);
+
+    // Per 100g (ons): 250g * Rp 8.000/100g = Rp 20.000
+    expect(
+      calculateLineTotal({
+        pricingMode: "WEIGHT",
+        basePriceIdr: 8_000,
+        weightUnit: "ONS_100G",
+        weightGrams: 250,
+        selectedOptions: [],
+        qty: 1,
+      }),
+    ).toBe(20_000);
+
+    // Per g: 120g * Rp 250/g = Rp 30.000
+    expect(
+      calculateLineTotal({
+        pricingMode: "WEIGHT",
+        basePriceIdr: 250,
+        weightUnit: "GRAM",
+        weightGrams: 120,
+        selectedOptions: [],
+        qty: 1,
+      }),
+    ).toBe(30_000);
+
+    // Mixed UNIT + WEIGHT order breakdown
+    const breakdown = calculateOrderBreakdown({
+      items: [
+        { unitPriceIdr: 25_000, qty: 2, lineTotalIdr: 50_000 },
+        { unitPriceIdr: 45_000, qty: 1, lineTotalIdr: 36_750 },
+      ],
+      discountIdr: 6_750,
+      charges,
+      appliedChargeIds: ["pb1"],
+      openChargeAmounts: {},
+    });
+
+    expect(breakdown.itemCount).toBe(3);
+    expect(breakdown.subtotalIdr).toBe(86_750);
+    expect(breakdown.taxableBaseIdr).toBe(80_000);
+    expect(breakdown.chargesTotalIdr).toBe(8_000);
+    expect(breakdown.grandTotalIdr).toBe(88_000);
+  });
 });
 
 describe("INT4 money bounds & createOrderSchema", () => {
@@ -243,6 +324,45 @@ describe("INT4 money bounds & createOrderSchema", () => {
     expect(
       createOrderSchema.safeParse({ ...base, discountIdr: MAX_INT4 + 1 })
         .success,
+    ).toBe(false);
+    expect(
+      createOrderSchema.safeParse({
+        ...base,
+        items: [
+          {
+            menuItemId: "item-weight",
+            selectedOptionIds: [],
+            qty: 1,
+            weightGrams: 750,
+          },
+        ],
+      }).success,
+    ).toBe(true);
+    expect(
+      createOrderSchema.safeParse({
+        ...base,
+        items: [
+          {
+            menuItemId: "item-weight",
+            selectedOptionIds: [],
+            qty: 1,
+            weightGrams: 0,
+          },
+        ],
+      }).success,
+    ).toBe(false);
+    expect(
+      createOrderSchema.safeParse({
+        ...base,
+        items: [
+          {
+            menuItemId: "item-weight",
+            selectedOptionIds: [],
+            qty: 1,
+            weightGrams: 1_000_001,
+          },
+        ],
+      }).success,
     ).toBe(false);
     expect(
       createOrderSchema.safeParse({

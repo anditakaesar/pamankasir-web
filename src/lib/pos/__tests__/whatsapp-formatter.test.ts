@@ -109,6 +109,37 @@ describe("formatOrderForWhatsApp", () => {
     );
   });
 
+  test("formats weight-based items with weight and unit rate", () => {
+    const text = formatOrderForWhatsApp({
+      store: { name: "Toko Buah Segar" },
+      isSettled: true,
+      orderNumber: "#ORD-030",
+      createdAt: sampleTimestamp,
+      items: [
+        {
+          qty: 1,
+          name: "Apel Fuji",
+          pricingMode: "WEIGHT",
+          weightUnit: "KG",
+          weightGrams: 750,
+          unitPriceIdr: 45000,
+          variantSummary: "Box Kemasan",
+          lineTotalIdr: 36750,
+        },
+      ],
+      subtotalIdr: 36750,
+      discountIdr: 0,
+      appliedCharges: [],
+      grandTotalIdr: 36750,
+      paymentMethod: "CASH",
+    });
+
+    expect(text).toContain(
+      "* Apel Fuji (0,75 kg @ Rp 45.000/kg) — Rp 36.750",
+    );
+    expect(text).toContain("  Box Kemasan");
+  });
+
   test("encodes wa.me URL properly", () => {
     const url = buildWhatsappWebUrl("Kopi & Co.\nTotal: Rp 10.000");
     expect(url).toBe(

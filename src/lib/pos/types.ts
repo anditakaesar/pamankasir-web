@@ -11,6 +11,10 @@ export type AppLanguage = "ID" | "EN";
 
 export type PrintMode = "BROWSER_58MM" | "WEB_BLUETOOTH" | "WEB_USB";
 
+export type PosPricingMode = "UNIT" | "WEIGHT";
+
+export type PosWeightUnit = "KG" | "ONS_100G" | "GRAM";
+
 export interface PosStoreInfo {
   id: string;
   name: string;
@@ -55,6 +59,8 @@ export interface PosMenuItem {
   name: string;
   description: string;
   priceIdr: number;
+  pricingMode: PosPricingMode;
+  weightUnit: PosWeightUnit | null;
   imageUrl: string | null;
   isActive: boolean;
   sortOrder: number;
@@ -92,6 +98,10 @@ export interface CartLine {
   name: string;
   basePriceIdr: number;
   unitPriceIdr: number;
+  pricingMode: PosPricingMode;
+  weightUnit: PosWeightUnit | null;
+  weightGrams: number | null;
+  lineTotalIdr: number;
   categoryName: string;
   categoryIconKey: string;
   categoryColorTone: string;
@@ -141,6 +151,9 @@ export interface OrderItemDto {
   menuItemId: string | null;
   itemName: string;
   unitPriceIdr: number;
+  pricingMode: PosPricingMode;
+  weightUnit: PosWeightUnit | null;
+  weightGrams: number | null;
   variantSummary: string;
   itemNote: string;
   qty: number;

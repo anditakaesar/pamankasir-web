@@ -1,5 +1,9 @@
 import type { CategoryIconKey, CategoryToneKey } from "@/lib/pos/category-tone";
-import type { PosSelectionRule } from "@/lib/pos/types";
+import type {
+  PosPricingMode,
+  PosSelectionRule,
+  PosWeightUnit,
+} from "@/lib/pos/types";
 
 export interface MenuCategoryRefDto {
   id: string;
@@ -27,6 +31,8 @@ export interface MenuItemAdminDto {
   name: string;
   description: string;
   priceIdr: number;
+  pricingMode: PosPricingMode;
+  weightUnit: PosWeightUnit | null;
   imageUrl: string | null;
   isActive: boolean;
   sortOrder: number;
@@ -47,6 +53,8 @@ export interface CategoryLinkedMenuDto {
   id: string;
   name: string;
   priceIdr: number;
+  pricingMode: PosPricingMode;
+  weightUnit: PosWeightUnit | null;
   isActive: boolean;
 }
 

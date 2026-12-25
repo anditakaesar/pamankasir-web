@@ -7,6 +7,7 @@ import { useToast } from "@/components/ui/toast";
 import { formatIdr } from "@/lib/format";
 import { useI18n } from "@/lib/i18n/i18n-provider";
 import { formatChargeRowLabel } from "@/lib/pos/pricing";
+import { formatMenuPrice, formatWeightGrams } from "@/lib/pos/weight";
 import {
   getOrderTypeLabel,
   getPaymentMethodLabel,
@@ -66,6 +67,10 @@ export function OrderDetailPane({
       items: order.items.map((item) => ({
         qty: item.qty,
         name: item.itemName,
+        pricingMode: item.pricingMode,
+        weightUnit: item.weightUnit,
+        weightGrams: item.weightGrams,
+        unitPriceIdr: item.unitPriceIdr,
         variantSummary: item.variantSummary,
         itemNote: item.itemNote,
         lineTotalIdr: item.lineTotalIdr,
@@ -170,12 +175,29 @@ export function OrderDetailPane({
           >
             <div className="flex min-w-0 items-start gap-2.5">
               <span className="inline-flex h-7 min-w-7 shrink-0 items-center justify-center rounded-lg bg-active-pill px-1.5 text-xs font-bold text-on-primary-container tabular-nums">
-                {item.qty}×
+                {item.pricingMode === "WEIGHT" &&
+                item.weightGrams &&
+                item.weightUnit
+                  ? formatWeightGrams(
+                      item.weightGrams,
+                      item.weightUnit,
+                      language,
+                    )
+                  : `${item.qty}×`}
               </span>
               <div className="min-w-0">
                 <p className="text-sm font-semibold text-ink-primary">
                   {item.itemName}
                 </p>
+                {item.pricingMode === "WEIGHT" && item.weightUnit ? (
+                  <p className="mt-0.5 text-xs text-ink-secondary tabular-nums">
+                    {formatMenuPrice(
+                      item.unitPriceIdr,
+                      "WEIGHT",
+                      item.weightUnit,
+                    )}
+                  </p>
+                ) : null}
                 {item.variantSummary ? (
                   <p className="mt-0.5 text-xs text-ink-secondary">
                     {item.variantSummary}

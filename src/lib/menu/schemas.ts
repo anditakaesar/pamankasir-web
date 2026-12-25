@@ -20,32 +20,44 @@ export function dedupeIds(ids: string[]): string[] {
   return [...new Set(ids)];
 }
 
-export const createMenuItemSchema = z.object({
-  name: z
-    .string()
-    .trim()
-    .min(1, "Nama menu wajib diisi.")
-    .max(100, "Nama menu maksimal 100 karakter."),
-  description: z
-    .string()
-    .trim()
-    .max(300, "Deskripsi maksimal 300 karakter.")
-    .optional()
-    .default(""),
-  priceIdr: z
-    .number()
-    .int("Harga harus berupa bilangan bulat.")
-    .min(0, "Harga tidak boleh negatif.")
-    .max(MAX_PRICE_IDR, "Harga terlalu besar."),
-  categoryId: z.string().trim().min(1, "Kategori wajib dipilih."),
-  variantGroupIds: z
-    .array(z.string().trim().min(1))
-    .max(50, "Maksimal 50 grup varian per menu.")
-    .optional()
-    .default([]),
-  imageUrl: z.string().trim().max(512).nullable().optional(),
-  isActive: z.boolean().optional().default(true),
-});
+export const pricingModeSchema = z.enum(["UNIT", "WEIGHT"]);
+
+export const weightUnitSchema = z.enum(["KG", "ONS_100G", "GRAM"]);
+
+export const createMenuItemSchema = z
+  .object({
+    name: z
+      .string()
+      .trim()
+      .min(1, "Nama menu wajib diisi.")
+      .max(100, "Nama menu maksimal 100 karakter."),
+    description: z
+      .string()
+      .trim()
+      .max(300, "Deskripsi maksimal 300 karakter.")
+      .optional()
+      .default(""),
+    priceIdr: z
+      .number()
+      .int("Harga harus berupa bilangan bulat.")
+      .min(0, "Harga tidak boleh negatif.")
+      .max(MAX_PRICE_IDR, "Harga terlalu besar."),
+    pricingMode: pricingModeSchema.optional().default("UNIT"),
+    weightUnit: weightUnitSchema.nullable().optional(),
+    categoryId: z.string().trim().min(1, "Kategori wajib dipilih."),
+    variantGroupIds: z
+      .array(z.string().trim().min(1))
+      .max(50, "Maksimal 50 grup varian per menu.")
+      .optional()
+      .default([]),
+    imageUrl: z.string().trim().max(512).nullable().optional(),
+    isActive: z.boolean().optional().default(true),
+  })
+  .transform((data) => ({
+    ...data,
+    weightUnit:
+      data.pricingMode === "WEIGHT" ? (data.weightUnit ?? "KG") : null,
+  }));
 
 export type CreateMenuItemInput = z.infer<typeof createMenuItemSchema>;
 
@@ -68,6 +80,8 @@ export const updateMenuItemSchema = z
       .min(0, "Harga tidak boleh negatif.")
       .max(MAX_PRICE_IDR, "Harga terlalu besar.")
       .optional(),
+    pricingMode: pricingModeSchema.optional(),
+    weightUnit: weightUnitSchema.nullable().optional(),
     categoryId: z.string().trim().min(1, "Kategori wajib dipilih.").optional(),
     variantGroupIds: z
       .array(z.string().trim().min(1))
@@ -78,6 +92,22 @@ export const updateMenuItemSchema = z
   })
   .refine((data) => Object.keys(data).length > 0, {
     message: "Tidak ada perubahan yang dikirim.",
+  })
+  .superRefine((data, ctx) => {
+    if (data.pricingMode === "UNIT" && data.weightUnit) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["weightUnit"],
+        message: "Satuan berat tidak berlaku untuk menu per satuan.",
+      });
+    }
+    if (data.pricingMode === "WEIGHT" && data.weightUnit === null) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["weightUnit"],
+        message: "Satuan berat wajib dipilih untuk menu timbangan.",
+      });
+    }
   });
 
 export type UpdateMenuItemInput = z.infer<typeof updateMenuItemSchema>;

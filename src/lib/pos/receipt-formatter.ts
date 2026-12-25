@@ -5,8 +5,11 @@ import type {
   AppliedChargeLine,
   PosOrderType,
   PosPaymentMethod,
+  PosPricingMode,
+  PosWeightUnit,
   WhatsappChannel,
 } from "./types";
+import { formatWeightRateLine } from "./weight";
 import { formatWibReceiptDateTime } from "./wib-date";
 
 export const RECEIPT_COLS = 32;
@@ -21,6 +24,10 @@ export interface ReceiptTextLine {
 export interface ReceiptFormatItem {
   qty: number;
   name: string;
+  pricingMode?: PosPricingMode;
+  weightUnit?: PosWeightUnit | null;
+  weightGrams?: number | null;
+  unitPriceIdr?: number;
   variantSummary?: string;
   itemNote?: string;
   lineTotalIdr: number;
@@ -353,13 +360,37 @@ export function formatThermalReceipt(
   const noteWord = isEn ? "Note" : "Catatan";
   const itemLines: ReceiptTextLine[] = [];
   for (const item of input.items) {
+    const isWeight =
+      item.pricingMode === "WEIGHT" &&
+      typeof item.weightGrams === "number" &&
+      item.weightGrams > 0 &&
+      item.weightUnit != null;
+
     itemLines.push(
       ...twoColWrapped(
-        `${item.qty}x ${item.name}`,
+        isWeight ? item.name : `${item.qty}x ${item.name}`,
         formatIdr(item.lineTotalIdr),
         "normal",
       ),
     );
+    if (
+      isWeight &&
+      item.weightUnit &&
+      typeof item.weightGrams === "number" &&
+      typeof item.unitPriceIdr === "number"
+    ) {
+      pushIndentedWrapped(
+        itemLines,
+        formatWeightRateLine(
+          item.weightGrams,
+          item.weightUnit,
+          item.unitPriceIdr,
+          lang,
+        ),
+        "  ",
+        "muted",
+      );
+    }
     if (item.variantSummary?.trim()) {
       pushIndentedWrapped(itemLines, item.variantSummary, "  ", "muted");
     }

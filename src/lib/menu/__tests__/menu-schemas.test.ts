@@ -11,6 +11,7 @@ import {
   isValidStoreImageUrl,
   normalizeSelectionBounds,
   reorderMenuItemsSchema,
+  updateMenuItemSchema,
   upsertVariantGroupSchema,
 } from "@/lib/menu/schemas";
 import { LocalDiskStorageProvider } from "@/lib/storage/local-disk";
@@ -201,6 +202,55 @@ describe("variant group rules & schema", () => {
       imageUrl: `/api/uploads/store/${"a".repeat(520)}.webp`,
     });
     expect(longUrl.success).toBe(false);
+  });
+
+  test("validates pricingMode and weightUnit on menu item schemas", () => {
+    const defaultUnit = createMenuItemSchema.safeParse({
+      name: "Kopi Susu",
+      priceIdr: 22000,
+      categoryId: "cat-1",
+    });
+    expect(defaultUnit.success).toBe(true);
+    if (defaultUnit.success) {
+      expect(defaultUnit.data.pricingMode).toBe("UNIT");
+      expect(defaultUnit.data.weightUnit).toBeNull();
+    }
+
+    const weightDefaultKg = createMenuItemSchema.safeParse({
+      name: "Apel Fuji",
+      priceIdr: 45000,
+      categoryId: "cat-1",
+      pricingMode: "WEIGHT",
+    });
+    expect(weightDefaultKg.success).toBe(true);
+    if (weightDefaultKg.success) {
+      expect(weightDefaultKg.data.pricingMode).toBe("WEIGHT");
+      expect(weightDefaultKg.data.weightUnit).toBe("KG");
+    }
+
+    const weightOns = createMenuItemSchema.safeParse({
+      name: "Kacang Mete",
+      priceIdr: 18000,
+      categoryId: "cat-1",
+      pricingMode: "WEIGHT",
+      weightUnit: "ONS_100G",
+    });
+    expect(weightOns.success).toBe(true);
+    if (weightOns.success) {
+      expect(weightOns.data.weightUnit).toBe("ONS_100G");
+    }
+
+    const invalidUpdateUnitWithWeight = updateMenuItemSchema.safeParse({
+      pricingMode: "UNIT",
+      weightUnit: "KG",
+    });
+    expect(invalidUpdateUnitWithWeight.success).toBe(false);
+
+    const invalidUpdateWeightNullUnit = updateMenuItemSchema.safeParse({
+      pricingMode: "WEIGHT",
+      weightUnit: null,
+    });
+    expect(invalidUpdateWeightNullUnit.success).toBe(false);
   });
 
   test("accepts CUSTOM with null maxSelect (unlimited)", () => {

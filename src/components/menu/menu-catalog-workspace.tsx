@@ -37,8 +37,9 @@ import { Chip } from "@/components/ui/chip";
 import { SearchInput } from "@/components/ui/search-input";
 import { Switch } from "@/components/ui/switch";
 import { useToast } from "@/components/ui/toast";
-import { cn, formatIdr } from "@/lib/format";
+import { cn } from "@/lib/format";
 import { useI18n } from "@/lib/i18n/i18n-provider";
+import { formatMenuPrice } from "@/lib/pos/weight";
 import type {
   MenuCatalogAdminData,
   MenuCategoryRefDto,
@@ -164,8 +165,14 @@ function SortableMenuCard({
               item.isActive ? "text-primary" : "text-ink-primary",
             )}
           >
-            {formatIdr(item.priceIdr)}
+            {formatMenuPrice(item.priceIdr, item.pricingMode, item.weightUnit)}
           </span>
+          {item.pricingMode === "WEIGHT" ? (
+            <>
+              {" • "}
+              {isEn ? "By weight" : "Timbangan"}
+            </>
+          ) : null}
           {" • "}
           {item.variantGroupCount > 0
             ? isEn
@@ -334,7 +341,16 @@ function SortableMenuRow({
           item.isActive ? "text-primary" : "text-ink-primary",
         )}
       >
-        {formatIdr(item.priceIdr)}
+        <div className="flex items-center gap-1.5">
+          <span>
+            {formatMenuPrice(item.priceIdr, item.pricingMode, item.weightUnit)}
+          </span>
+          {item.pricingMode === "WEIGHT" ? (
+            <Badge variant="neutral">
+              {isEn ? "Weight" : "Timbangan"}
+            </Badge>
+          ) : null}
+        </div>
       </td>
       <td className="px-4 py-3.5 text-sm whitespace-nowrap text-ink-secondary">
         {item.variantGroupCount > 0

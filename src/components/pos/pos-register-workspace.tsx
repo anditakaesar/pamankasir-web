@@ -32,6 +32,7 @@ import type {
   PosRegisterData,
   SelectedVariantOption,
 } from "@/lib/pos/types";
+import { formatWeightGrams } from "@/lib/pos/weight";
 
 const VIEW_MODE_STORAGE_KEY = "paman-kasir-view-mode";
 const VIEW_MODE_CHANGE_EVENT = "paman-kasir-view-mode-change";
@@ -127,8 +128,15 @@ export function PosRegisterWorkspace({ data }: PosRegisterWorkspaceProps) {
   }, []);
 
   const cartSummaryText = useMemo(
-    () => state.items.map((line) => `${line.qty}× ${line.name}`).join(", "),
-    [state.items],
+    () =>
+      state.items
+        .map((line) =>
+          line.pricingMode === "WEIGHT" && line.weightGrams && line.weightUnit
+            ? `${line.name} (${formatWeightGrams(line.weightGrams, line.weightUnit, language)})`
+            : `${line.qty}× ${line.name}`,
+        )
+        .join(", "),
+    [state.items, language],
   );
 
   const menuItemMap = useMemo(
@@ -185,7 +193,7 @@ export function PosRegisterWorkspace({ data }: PosRegisterWorkspaceProps) {
   };
 
   const handleProductSelectOrIncrement = (item: PosMenuItem) => {
-    if (item.variantGroups.length > 0) {
+    if (item.pricingMode === "WEIGHT" || item.variantGroups.length > 0) {
       openAddModal(item);
       return;
     }
@@ -235,6 +243,7 @@ export function PosRegisterWorkspace({ data }: PosRegisterWorkspaceProps) {
     selectedOptions: SelectedVariantOption[];
     itemNote: string;
     qty: number;
+    weightGrams?: number | null;
   }) => {
     upsertConfiguredLine(payload);
     setPickerTarget(null);

@@ -1,10 +1,12 @@
 import type {
   AppliedChargeLine,
-  CartLine,
   PosCharge,
+  PosPricingMode,
+  PosWeightUnit,
   PriceBreakdown,
   SelectedVariantOption,
 } from "./types";
+import { getWeightUnitGrams } from "./weight";
 
 export const MAX_INT4 = 2_147_483_647;
 
@@ -73,19 +75,74 @@ export function findOrderMoneyOverflow(input: {
   return null;
 }
 
+export function calculateVariantDeltaSum(
+  selectedOptions: Pick<SelectedVariantOption, "priceDeltaIdr">[],
+): number {
+  return selectedOptions.reduce(
+    (sum, option) => sum + Math.round(option.priceDeltaIdr),
+    0,
+  );
+}
+
 export function calculateLineUnitPrice(
   basePriceIdr: number,
   selectedOptions: Pick<SelectedVariantOption, "priceDeltaIdr">[],
 ): number {
-  const deltaSum = selectedOptions.reduce(
-    (sum, option) => sum + Math.round(option.priceDeltaIdr),
-    0,
-  );
+  const deltaSum = calculateVariantDeltaSum(selectedOptions);
   return Math.max(0, Math.round(basePriceIdr) + deltaSum);
 }
 
+export interface CalculateLineTotalInput {
+  pricingMode?: PosPricingMode;
+  basePriceIdr: number;
+  selectedOptions: Pick<SelectedVariantOption, "priceDeltaIdr">[];
+  qty: number;
+  weightUnit?: PosWeightUnit | null;
+  weightGrams?: number | null;
+}
+
+/**
+ * Computes the exact integer-IDR line total.
+ * - `UNIT`: `(basePriceIdr + variantDeltaSum) * qty`
+ * - `WEIGHT`: `Math.round((basePriceIdr * weightGrams) / unitGrams) + variantDeltaSum` (flat variant delta per line)
+ */
+export function calculateLineTotal({
+  pricingMode = "UNIT",
+  basePriceIdr,
+  selectedOptions,
+  qty,
+  weightUnit,
+  weightGrams,
+}: CalculateLineTotalInput): number {
+  if (pricingMode === "WEIGHT") {
+    if (
+      !weightUnit ||
+      typeof weightGrams !== "number" ||
+      !Number.isFinite(weightGrams) ||
+      weightGrams <= 0
+    ) {
+      return 0;
+    }
+    const unitGrams = getWeightUnitGrams(weightUnit);
+    const weightBaseIdr = Math.round(
+      (Math.round(basePriceIdr) * Math.round(weightGrams)) / unitGrams,
+    );
+    const deltaSum = calculateVariantDeltaSum(selectedOptions);
+    return Math.max(0, weightBaseIdr + deltaSum);
+  }
+
+  const unitPriceIdr = calculateLineUnitPrice(basePriceIdr, selectedOptions);
+  return Math.max(0, unitPriceIdr * Math.max(0, Math.round(qty)));
+}
+
+export interface OrderBreakdownLineInput {
+  unitPriceIdr: number;
+  qty: number;
+  lineTotalIdr?: number;
+}
+
 export interface CalculateOrderBreakdownInput {
-  items: Pick<CartLine, "unitPriceIdr" | "qty">[];
+  items: OrderBreakdownLineInput[];
   discountIdr: number;
   charges: PosCharge[];
   appliedChargeIds: string[];
@@ -113,7 +170,11 @@ export function calculateOrderBreakdown({
 
   const itemCount = items.reduce((sum, item) => sum + item.qty, 0);
   const subtotalIdr = items.reduce(
-    (sum, item) => sum + Math.round(item.unitPriceIdr) * item.qty,
+    (sum, item) =>
+      sum +
+      (typeof item.lineTotalIdr === "number"
+        ? Math.round(item.lineTotalIdr)
+        : Math.round(item.unitPriceIdr) * item.qty),
     0,
   );
   const safeDiscount = Number.isFinite(discountIdr)

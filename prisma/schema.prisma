@@ -55,6 +55,17 @@ enum AppLanguage {
   EN
 }
 
+enum PricingMode {
+  UNIT
+  WEIGHT
+}
+
+enum WeightUnit {
+  KG
+  ONS_100G
+  GRAM
+}
+
 // --- Tenancy & Auth.js Models ---
 
 model Store {
@@ -222,6 +233,8 @@ model MenuItem {
   name          String
   description   String                 @default("")
   priceIdr      Int
+  pricingMode   PricingMode            @default(UNIT)
+  weightUnit    WeightUnit?
   imageUrl      String?
   isActive      Boolean                @default(true)
   sortOrder     Int                    @default(0)
@@ -329,6 +342,9 @@ model OrderItem {
   menuItemId     String?
   itemName       String
   unitPriceIdr   Int
+  pricingMode    PricingMode @default(UNIT)
+  weightUnit     WeightUnit?
+  weightGrams    Int?
   variantSummary String    @default("")
   itemNote       String    @default("")
   qty            Int

@@ -11,6 +11,7 @@ import {
   type ReactNode,
 } from "react";
 import {
+  calculateLineTotal,
   calculateLineUnitPrice,
   calculateOrderBreakdown,
 } from "@/lib/pos/pricing";
@@ -20,6 +21,8 @@ import type {
   PosCharge,
   PosMenuItem,
   PosOrderType,
+  PosPricingMode,
+  PosWeightUnit,
   PriceBreakdown,
   SelectedVariantOption,
 } from "@/lib/pos/types";
@@ -35,6 +38,7 @@ export interface UpsertConfiguredLinePayload {
   selectedOptions: SelectedVariantOption[];
   itemNote: string;
   qty: number;
+  weightGrams?: number | null;
 }
 
 type CartAction =
@@ -43,6 +47,7 @@ type CartAction =
   | { type: "UPSERT_CONFIGURED_LINE"; payload: UpsertConfiguredLinePayload }
   | { type: "INCREMENT_LINE"; lineKey: string }
   | { type: "DECREMENT_LINE"; lineKey: string }
+  | { type: "REMOVE_LINE"; lineKey: string }
   | { type: "DECREMENT_LATEST_BY_MENU_ITEM"; menuItemId: string }
   | { type: "SET_ORDER_TYPE"; orderType: PosOrderType }
   | { type: "SET_CUSTOMER_NAME"; value: string }
@@ -115,15 +120,72 @@ function sanitizeHydratedState(
     : getDefaultAppliedChargeIds(charges);
 
   return {
-    items: candidate.items.filter(
-      (line): line is CartLine =>
-        Boolean(line) &&
-        typeof line.lineKey === "string" &&
-        typeof line.menuItemId === "string" &&
-        typeof line.qty === "number" &&
-        line.qty > 0 &&
-        typeof line.unitPriceIdr === "number",
-    ),
+    items: candidate.items
+      .filter(
+        (line): line is CartLine =>
+          Boolean(line) &&
+          typeof line.lineKey === "string" &&
+          typeof line.menuItemId === "string" &&
+          typeof line.qty === "number" &&
+          line.qty > 0 &&
+          typeof line.unitPriceIdr === "number",
+      )
+      .map((line) => {
+        const pricingMode: PosPricingMode =
+          line.pricingMode === "WEIGHT" ? "WEIGHT" : "UNIT";
+        const weightUnit: PosWeightUnit | null =
+          pricingMode === "WEIGHT" &&
+          (line.weightUnit === "KG" ||
+            line.weightUnit === "ONS_100G" ||
+            line.weightUnit === "GRAM")
+            ? line.weightUnit
+            : pricingMode === "WEIGHT"
+              ? "KG"
+              : null;
+        const weightGrams =
+          pricingMode === "WEIGHT" &&
+          typeof line.weightGrams === "number" &&
+          Number.isFinite(line.weightGrams) &&
+          line.weightGrams > 0
+            ? Math.round(line.weightGrams)
+            : null;
+        const qty = pricingMode === "WEIGHT" ? 1 : Math.max(1, Math.round(line.qty));
+        const selectedOptions = Array.isArray(line.selectedOptions)
+          ? line.selectedOptions
+          : [];
+        const basePriceIdr =
+          typeof line.basePriceIdr === "number"
+            ? line.basePriceIdr
+            : line.unitPriceIdr;
+        const lineTotalIdr =
+          typeof line.lineTotalIdr === "number" &&
+          Number.isFinite(line.lineTotalIdr) &&
+          line.lineTotalIdr >= 0
+            ? Math.round(line.lineTotalIdr)
+            : calculateLineTotal({
+                pricingMode,
+                basePriceIdr,
+                selectedOptions,
+                qty,
+                weightUnit,
+                weightGrams,
+              });
+        return {
+          ...line,
+          basePriceIdr,
+          pricingMode,
+          weightUnit,
+          weightGrams,
+          qty,
+          selectedOptions,
+          lineTotalIdr,
+        };
+      })
+      .filter(
+        (line) =>
+          line.pricingMode !== "WEIGHT" ||
+          (typeof line.weightGrams === "number" && line.weightGrams > 0),
+      ),
     orderType: candidate.orderType === "TAKEAWAY" ? "TAKEAWAY" : "DINE_IN",
     customerName:
       typeof candidate.customerName === "string" ? candidate.customerName : "",
@@ -140,19 +202,51 @@ function sanitizeHydratedState(
   };
 }
 
+function generateWeightLineKey(menuItemId: string): string {
+  const unique =
+    typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+      ? crypto.randomUUID()
+      : `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+  return `weight:${menuItemId}:${unique}`;
+}
+
 function buildLine(
   item: PosMenuItem,
   selectedOptions: SelectedVariantOption[],
   itemNote: string,
   qty: number,
+  weightGrams?: number | null,
+  existingLineKey?: string,
 ): CartLine {
   const normalizedNote = normalizeItemNote(itemNote);
-  const lineKey = buildCartLineKey(
-    item.id,
-    selectedOptions.map((o) => o.optionId),
-    normalizedNote,
-  );
-  const unitPriceIdr = calculateLineUnitPrice(item.priceIdr, selectedOptions);
+  const isWeight = item.pricingMode === "WEIGHT";
+  const resolvedWeightUnit = isWeight ? (item.weightUnit ?? "KG") : null;
+  const resolvedWeightGrams =
+    isWeight && typeof weightGrams === "number" && weightGrams > 0
+      ? Math.round(weightGrams)
+      : null;
+  const resolvedQty = isWeight ? 1 : Math.max(1, Math.round(qty));
+
+  const lineKey = isWeight
+    ? existingLineKey || generateWeightLineKey(item.id)
+    : buildCartLineKey(
+        item.id,
+        selectedOptions.map((o) => o.optionId),
+        normalizedNote,
+      );
+
+  const unitPriceIdr = isWeight
+    ? Math.max(0, Math.round(item.priceIdr))
+    : calculateLineUnitPrice(item.priceIdr, selectedOptions);
+
+  const lineTotalIdr = calculateLineTotal({
+    pricingMode: item.pricingMode,
+    basePriceIdr: item.priceIdr,
+    selectedOptions,
+    qty: resolvedQty,
+    weightUnit: resolvedWeightUnit,
+    weightGrams: resolvedWeightGrams,
+  });
 
   return {
     lineKey,
@@ -160,6 +254,10 @@ function buildLine(
     name: item.name,
     basePriceIdr: item.priceIdr,
     unitPriceIdr,
+    pricingMode: item.pricingMode,
+    weightUnit: resolvedWeightUnit,
+    weightGrams: resolvedWeightGrams,
+    lineTotalIdr,
     categoryName: item.categoryName,
     categoryIconKey: item.categoryIconKey,
     categoryColorTone: item.categoryColorTone,
@@ -167,7 +265,7 @@ function buildLine(
     selectedOptions,
     variantSummary: buildVariantSummary(selectedOptions),
     itemNote: normalizedNote,
-    qty: Math.max(1, Math.round(qty)),
+    qty: resolvedQty,
   };
 }
 
@@ -177,13 +275,18 @@ function cartReducer(state: CartState, action: CartAction): CartState {
       return action.state;
 
     case "ADD_OR_INCREMENT_SIMPLE_ITEM": {
+      if (action.item.pricingMode === "WEIGHT") {
+        return state;
+      }
       const lineKey = buildCartLineKey(action.item.id, [], "");
       const existingIndex = state.items.findIndex((l) => l.lineKey === lineKey);
       if (existingIndex >= 0) {
         const items = [...state.items];
+        const nextQty = items[existingIndex].qty + 1;
         items[existingIndex] = {
           ...items[existingIndex],
-          qty: items[existingIndex].qty + 1,
+          qty: nextQty,
+          lineTotalIdr: items[existingIndex].unitPriceIdr * nextQty,
         };
         return { ...state, items };
       }
@@ -195,9 +298,22 @@ function cartReducer(state: CartState, action: CartAction): CartState {
     }
 
     case "UPSERT_CONFIGURED_LINE": {
-      const { existingLineKey, item, selectedOptions, itemNote, qty } =
-        action.payload;
-      const nextLine = buildLine(item, selectedOptions, itemNote, qty);
+      const {
+        existingLineKey,
+        item,
+        selectedOptions,
+        itemNote,
+        qty,
+        weightGrams,
+      } = action.payload;
+      const nextLine = buildLine(
+        item,
+        selectedOptions,
+        itemNote,
+        qty,
+        weightGrams,
+        existingLineKey,
+      );
 
       if (existingLineKey) {
         const existingIndex = state.items.findIndex(
@@ -207,7 +323,7 @@ function cartReducer(state: CartState, action: CartAction): CartState {
           return { ...state, items: [...state.items, nextLine] };
         }
 
-        if (nextLine.lineKey === existingLineKey) {
+        if (nextLine.pricingMode === "WEIGHT" || nextLine.lineKey === existingLineKey) {
           const items = [...state.items];
           items[existingIndex] = nextLine;
           return { ...state, items };
@@ -218,11 +334,15 @@ function cartReducer(state: CartState, action: CartAction): CartState {
         );
         if (mergeTargetIndex >= 0) {
           const items = state.items
-            .map((line, idx) =>
-              idx === mergeTargetIndex
-                ? { ...nextLine, qty: line.qty + nextLine.qty }
-                : line,
-            )
+            .map((line, idx) => {
+              if (idx !== mergeTargetIndex) return line;
+              const mergedQty = line.qty + nextLine.qty;
+              return {
+                ...nextLine,
+                qty: mergedQty,
+                lineTotalIdr: nextLine.unitPriceIdr * mergedQty,
+              };
+            })
             .filter((line) => line.lineKey !== existingLineKey);
           return { ...state, items };
         }
@@ -232,14 +352,20 @@ function cartReducer(state: CartState, action: CartAction): CartState {
         return { ...state, items };
       }
 
+      if (nextLine.pricingMode === "WEIGHT") {
+        return { ...state, items: [...state.items, nextLine] };
+      }
+
       const mergeIndex = state.items.findIndex(
         (l) => l.lineKey === nextLine.lineKey,
       );
       if (mergeIndex >= 0) {
         const items = [...state.items];
+        const mergedQty = items[mergeIndex].qty + nextLine.qty;
         items[mergeIndex] = {
           ...nextLine,
-          qty: items[mergeIndex].qty + nextLine.qty,
+          qty: mergedQty,
+          lineTotalIdr: nextLine.unitPriceIdr * mergedQty,
         };
         return { ...state, items };
       }
@@ -250,11 +376,17 @@ function cartReducer(state: CartState, action: CartAction): CartState {
     case "INCREMENT_LINE": {
       return {
         ...state,
-        items: state.items.map((line) =>
-          line.lineKey === action.lineKey
-            ? { ...line, qty: line.qty + 1 }
-            : line,
-        ),
+        items: state.items.map((line) => {
+          if (line.lineKey !== action.lineKey || line.pricingMode === "WEIGHT") {
+            return line;
+          }
+          const nextQty = line.qty + 1;
+          return {
+            ...line,
+            qty: nextQty,
+            lineTotalIdr: line.unitPriceIdr * nextQty,
+          };
+        }),
       };
     }
 
@@ -262,12 +394,26 @@ function cartReducer(state: CartState, action: CartAction): CartState {
       return {
         ...state,
         items: state.items
-          .map((line) =>
-            line.lineKey === action.lineKey
-              ? { ...line, qty: line.qty - 1 }
-              : line,
-          )
+          .map((line) => {
+            if (line.lineKey !== action.lineKey) return line;
+            if (line.pricingMode === "WEIGHT") {
+              return { ...line, qty: 0 };
+            }
+            const nextQty = line.qty - 1;
+            return {
+              ...line,
+              qty: nextQty,
+              lineTotalIdr: line.unitPriceIdr * nextQty,
+            };
+          })
           .filter((line) => line.qty > 0),
+      };
+    }
+
+    case "REMOVE_LINE": {
+      return {
+        ...state,
+        items: state.items.filter((line) => line.lineKey !== action.lineKey),
       };
     }
 
@@ -282,12 +428,14 @@ function cartReducer(state: CartState, action: CartAction): CartState {
       if (targetIndex === -1) return state;
 
       const items = [...state.items];
-      if (items[targetIndex].qty <= 1) {
+      if (items[targetIndex].pricingMode === "WEIGHT" || items[targetIndex].qty <= 1) {
         items.splice(targetIndex, 1);
       } else {
+        const nextQty = items[targetIndex].qty - 1;
         items[targetIndex] = {
           ...items[targetIndex],
-          qty: items[targetIndex].qty - 1,
+          qty: nextQty,
+          lineTotalIdr: items[targetIndex].unitPriceIdr * nextQty,
         };
       }
       return { ...state, items };
@@ -388,6 +536,7 @@ export interface CartContextValue {
   upsertConfiguredLine: (payload: UpsertConfiguredLinePayload) => void;
   incrementLine: (lineKey: string) => void;
   decrementLine: (lineKey: string) => void;
+  removeLine: (lineKey: string) => void;
   decrementLatestByMenuItem: (menuItemId: string) => void;
   setOrderType: (orderType: PosOrderType) => void;
   setCustomerName: (value: string) => void;
@@ -495,6 +644,10 @@ export function CartProvider({
     dispatch({ type: "DECREMENT_LINE", lineKey });
   }, []);
 
+  const removeLine = useCallback((lineKey: string) => {
+    dispatch({ type: "REMOVE_LINE", lineKey });
+  }, []);
+
   const decrementLatestByMenuItem = useCallback((menuItemId: string) => {
     dispatch({ type: "DECREMENT_LATEST_BY_MENU_ITEM", menuItemId });
   }, []);
@@ -541,6 +694,7 @@ export function CartProvider({
       upsertConfiguredLine,
       incrementLine,
       decrementLine,
+      removeLine,
       decrementLatestByMenuItem,
       setOrderType,
       setCustomerName,
@@ -559,6 +713,7 @@ export function CartProvider({
       upsertConfiguredLine,
       incrementLine,
       decrementLine,
+      removeLine,
       decrementLatestByMenuItem,
       setOrderType,
       setCustomerName,

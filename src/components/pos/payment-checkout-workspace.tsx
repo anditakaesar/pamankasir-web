@@ -29,6 +29,7 @@ import { useToast } from "@/components/ui/toast";
 import { cn, formatIdr, generateUuidV4 } from "@/lib/format";
 import { useI18n } from "@/lib/i18n/i18n-provider";
 import { formatChargeRowLabel } from "@/lib/pos/pricing";
+import { formatMenuPrice, formatWeightGrams } from "@/lib/pos/weight";
 import { getQuickCashOptions } from "@/lib/pos/quick-cash";
 import {
   getOrderTypeLabel,
@@ -205,6 +206,7 @@ export function PaymentCheckoutWorkspace({
         selectedOptionIds: line.selectedOptions.map((opt) => opt.optionId),
         itemNote: line.itemNote,
         qty: line.qty,
+        weightGrams: line.pricingMode === "WEIGHT" ? line.weightGrams : null,
       })),
       appliedChargeIds: state.appliedChargeIds,
       openChargeAmounts: state.openChargeAmounts,
@@ -262,9 +264,13 @@ export function PaymentCheckoutWorkspace({
       items: state.items.map((line) => ({
         qty: line.qty,
         name: line.name,
+        pricingMode: line.pricingMode,
+        weightUnit: line.weightUnit,
+        weightGrams: line.weightGrams,
+        unitPriceIdr: line.unitPriceIdr,
         variantSummary: line.variantSummary,
         itemNote: line.itemNote,
-        lineTotalIdr: line.unitPriceIdr * line.qty,
+        lineTotalIdr: line.lineTotalIdr,
       })),
       subtotalIdr: breakdown.subtotalIdr,
       discountIdr: breakdown.discountIdr,
@@ -296,6 +302,10 @@ export function PaymentCheckoutWorkspace({
       items: completedOrder.items.map((item) => ({
         qty: item.qty,
         name: item.itemName,
+        pricingMode: item.pricingMode,
+        weightUnit: item.weightUnit,
+        weightGrams: item.weightGrams,
+        unitPriceIdr: item.unitPriceIdr,
         variantSummary: item.variantSummary,
         itemNote: item.itemNote,
         lineTotalIdr: item.lineTotalIdr,
@@ -454,13 +464,30 @@ export function PaymentCheckoutWorkspace({
                       className="flex items-start justify-between gap-3 rounded-xl border border-border-subtle bg-surface-subtle p-2.5"
                     >
                       <div className="flex min-w-0 items-start gap-2">
-                        <span className="inline-flex h-6 min-w-6 shrink-0 items-center justify-center rounded-md bg-active-pill px-1 text-xs font-bold text-on-primary-container tabular-nums">
-                          {line.qty}×
+                        <span className="inline-flex h-6 min-w-6 shrink-0 items-center justify-center rounded-md bg-active-pill px-1.5 text-xs font-bold text-on-primary-container tabular-nums">
+                          {line.pricingMode === "WEIGHT" &&
+                          line.weightGrams &&
+                          line.weightUnit
+                            ? formatWeightGrams(
+                                line.weightGrams,
+                                line.weightUnit,
+                                language,
+                              )
+                            : `${line.qty}×`}
                         </span>
                         <div className="min-w-0">
                           <p className="text-sm font-semibold text-ink-primary">
                             {line.name}
                           </p>
+                          {line.pricingMode === "WEIGHT" && line.weightUnit ? (
+                            <p className="mt-0.5 text-xs text-ink-secondary tabular-nums">
+                              {formatMenuPrice(
+                                line.unitPriceIdr,
+                                "WEIGHT",
+                                line.weightUnit,
+                              )}
+                            </p>
+                          ) : null}
                           {line.variantSummary ? (
                             <p className="mt-0.5 text-xs text-ink-secondary">
                               {line.variantSummary}
@@ -474,7 +501,7 @@ export function PaymentCheckoutWorkspace({
                         </div>
                       </div>
                       <span className="shrink-0 text-sm font-semibold text-ink-primary tabular-nums">
-                        {formatIdr(line.unitPriceIdr * line.qty)}
+                        {formatIdr(line.lineTotalIdr)}
                       </span>
                     </div>
                   ))}
@@ -560,12 +587,29 @@ export function PaymentCheckoutWorkspace({
                 >
                   <div className="flex min-w-0 items-start gap-2.5">
                     <span className="inline-flex h-7 min-w-7 shrink-0 items-center justify-center rounded-lg bg-active-pill px-1.5 text-xs font-bold text-on-primary-container tabular-nums">
-                      {line.qty}×
+                      {line.pricingMode === "WEIGHT" &&
+                      line.weightGrams &&
+                      line.weightUnit
+                        ? formatWeightGrams(
+                            line.weightGrams,
+                            line.weightUnit,
+                            language,
+                          )
+                        : `${line.qty}×`}
                     </span>
                     <div className="min-w-0">
                       <p className="text-sm font-semibold text-ink-primary">
                         {line.name}
                       </p>
+                      {line.pricingMode === "WEIGHT" && line.weightUnit ? (
+                        <p className="mt-0.5 text-xs text-ink-secondary tabular-nums">
+                          {formatMenuPrice(
+                            line.unitPriceIdr,
+                            "WEIGHT",
+                            line.weightUnit,
+                          )}
+                        </p>
+                      ) : null}
                       {line.variantSummary ? (
                         <p className="mt-0.5 text-xs text-ink-secondary">
                           {line.variantSummary}
@@ -579,7 +623,7 @@ export function PaymentCheckoutWorkspace({
                     </div>
                   </div>
                   <span className="shrink-0 text-sm font-semibold text-ink-primary tabular-nums">
-                    {formatIdr(line.unitPriceIdr * line.qty)}
+                    {formatIdr(line.lineTotalIdr)}
                   </span>
                 </div>
               ))}

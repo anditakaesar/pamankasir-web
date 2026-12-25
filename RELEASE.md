@@ -1,8 +1,41 @@
 # Release Notes — Paman Kasir Web
 
-Current app version: **`v2.0.2`** (sourced from `package.json`).
+Current app version: **`v2.1.0`** (sourced from `package.json`).
 
 Releases are triggered manually when a `v*.*.*` tag is pushed to GitHub (see `.github/workflows/release.yml`), which runs verification checks, builds and pushes GHCR container images (`runner` and `migrate`), packages the VPS deploy bundle, and creates a GitHub Release.
+
+---
+
+## `v2.1.0` (2026-12-25)
+
+Feature release introducing **Per-Category Menu Ordering**, **Weight-Based Pricing**, **Predefined Store Themes (Light & Dark)**, and **Unpaid Open Bills & Order Voiding**.
+
+### Upgrade Notes & Migrations
+
+Run `bunx prisma migrate deploy` (or `bun run db:migrate` locally) to apply 4 additive, non-destructive migrations:
+- `20261225165000_add_menu_item_sort_order` — adds `MenuItem.sortOrder` and composite index `(storeId, categoryId, sortOrder)`.
+- `20261225171000_add_weight_based_pricing` — adds `PricingMode` (`UNIT`, `WEIGHT`), `WeightUnit` (`KG`, `ONS_100G`, `GRAM`), `MenuItem.pricingMode`/`weightUnit`, and `OrderItem` weight snapshot fields (`pricingMode`, `weightUnit`, `weightGrams`).
+- `20261225180000_add_store_theme` — adds `AppTheme` enum and `Store.theme` (defaults existing stores to `TEAL`).
+- `20261225190000_add_open_bills_and_order_void` — makes `Order.paymentMethod` nullable for `OPEN` bills, adds `paidAt` (backfilled for existing `PAID` orders), `voidReason`, `voidedAt`, `voidedById`, `OrderItem.selectedOptionIds`, and idempotently seeds the `orders:void` RBAC permission attached to existing `OWNER` roles.
+
+### Added
+
+- **Per-Category Menu Ordering:**
+  - Added `MenuItem.sortOrder`, `PATCH /api/menu-items/reorder`, and grouped per-category display on both POS Register (`/kasir`) and Menu Catalog (`/menu`).
+  - Added `@dnd-kit` drag-and-drop and desktop arrow reordering within each category on `/menu`, plus updated `docs/pos-web.figcraft` layouts.
+- **Weight-Based Pricing:**
+  - Configurable per-item pricing mode (`UNIT` or `WEIGHT`) with selectable billing units (`per kg`, `per 100g / ons`, `per g`), stored internally as exact integer grams (`weightGrams`).
+  - Updated POS `VariantPickerModal` with `kg`/`g` unit toggle, decimal input, quick-weight preset chips, live price preview, flat-per-line variant deltas, and separate weigh-in cart lines with 1-tap remove.
+  - Authoritative server-side weight validation and recalculation in `/api/orders`, plus weight display across Order History, 32-column 58mm thermal receipts, and WhatsApp summaries.
+- **Predefined Store Themes (Light & Dark):**
+  - Added 6 curated F&B/retail palettes (**Light:** Paman Teal, Espresso, Matcha, Terracotta; **Dark:** Midnight Teal, Obsidian Amber) via CSS semantic tokens (`[data-theme="..."]`) and `--color-primary-tint`.
+  - Store-wide persistence (`Store.theme`) synced to the `paman-kasir-theme` cookie for flash-free SSR rendering and dynamic `themeColor` viewport metadata.
+  - Added dedicated **Settings → Appearance (`/pengaturan/tampilan`)** page (`settings:store`) with mini POS visual swatch cards, instant live preview, and Save/Reset controls; 58mm thermal receipt previews remain white paper with dark ink.
+- **Unpaid Open Bills & Order Voiding:**
+  - Cashiers can save unpaid `OPEN` bills from `/kasir` (requiring a customer/table label such as `Meja 4`), immediately clearing the cart for the next customer.
+  - Added status filter chips (`Semua`, `Belum Lunas (N)`, `Lunas`, `Batal`) in `/pesanan` with live `openCount` badge (keeping all `OPEN` bills visible across dates), plus **Bayar Sekarang** (`/kasir/pembayaran?orderId=`), **Edit di Kasir** (`/kasir?editOrderId=`), **Cetak Bill (`BELUM LUNAS`)**, and WhatsApp sharing.
+  - Added `GET`/`PATCH /api/orders/[id]`, `POST /api/orders/[id]/pay` (atomic settlement with optional updated items), and `POST /api/orders/[id]/void` (`pos:access` for `OPEN` bills; new `orders:void` RBAC permission + required reason for `PAID` orders), with full audit trail (`voidReason`, `voidedAt`, `voidedById`) and `PAID`-only KPI exclusion.
+- **Tests:** Expanded unit test suite to **143 pass, 0 fail** (3,274 assertions across 20 files), covering weight helpers, pricing, receipts, WhatsApp formatting, theme registry, settings schemas, Open Bills/Void schemas, and ID/EN i18n parity.
 
 ---
 

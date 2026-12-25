@@ -16,9 +16,15 @@ export function useMediaQuery(query: string): boolean {
         return () => {};
       }
       const mediaQueryList = window.matchMedia(query);
-      mediaQueryList.addEventListener("change", onStoreChange);
+      if (typeof mediaQueryList.addEventListener === "function") {
+        mediaQueryList.addEventListener("change", onStoreChange);
+        return () => {
+          mediaQueryList.removeEventListener("change", onStoreChange);
+        };
+      }
+      mediaQueryList.addListener(onStoreChange);
       return () => {
-        mediaQueryList.removeEventListener("change", onStoreChange);
+        mediaQueryList.removeListener(onStoreChange);
       };
     },
     [query],

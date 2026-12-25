@@ -49,9 +49,11 @@ export function forbiddenResponse(
   return NextResponse.json({ error: message }, { status: 403 });
 }
 
+const getSession = cache(() => auth());
+
 const loadSuperAdminContext = cache(
   async (): Promise<SuperAdminContext | null> => {
-    const session = await auth();
+    const session = await getSession();
     if (!session?.user?.id || session.user.isSuperAdmin !== true) {
       return null;
     }
@@ -82,7 +84,7 @@ const loadSuperAdminContext = cache(
 
 const loadStoreSessionContext = cache(
   async (): Promise<StoreSessionContext | null> => {
-    const session = await auth();
+    const session = await getSession();
     if (
       !session?.user?.id ||
       session.user.isSuperAdmin !== false ||
@@ -117,7 +119,7 @@ export async function requireApiSuperAdminGuard(): Promise<
   | { session: SuperAdminContext; errorResponse: null }
   | { session: null; errorResponse: NextResponse }
 > {
-  const rawSession = await auth();
+  const rawSession = await getSession();
   if (!rawSession?.user?.id) {
     return { session: null, errorResponse: unauthorizedResponse() };
   }
@@ -134,7 +136,7 @@ export async function requireApiSuperAdminGuard(): Promise<
 }
 
 export async function requireSuperAdmin(): Promise<SuperAdminContext> {
-  const rawSession = await auth();
+  const rawSession = await getSession();
   if (!rawSession?.user?.id) {
     redirect("/masuk");
   }
@@ -159,7 +161,7 @@ export async function requireApiPermission(
   | { session: StoreSessionContext; errorResponse: null }
   | { session: null; errorResponse: NextResponse }
 > {
-  const rawSession = await auth();
+  const rawSession = await getSession();
   if (!rawSession?.user?.id) {
     return { session: null, errorResponse: unauthorizedResponse() };
   }
@@ -186,7 +188,7 @@ export async function requireApiPermission(
 }
 
 export async function requireStoreSession(): Promise<StoreSessionContext> {
-  const rawSession = await auth();
+  const rawSession = await getSession();
   if (!rawSession?.user?.id) {
     redirect("/masuk");
   }

@@ -219,6 +219,9 @@ export async function assertNotLastActiveOwner(
   storeId: string,
   targetUserId: string,
 ): Promise<void> {
+  // Serialize concurrent owner removals/deactivations per store under READ COMMITTED.
+  await tx.$executeRaw`SELECT 1 FROM "Store" WHERE "id" = ${storeId} FOR UPDATE`;
+
   const targetOwnerMembership = await tx.storeMembership.findFirst({
     where: {
       storeId,
@@ -265,10 +268,21 @@ export function assertSystemRoleProtected(input: {
   isSystem: boolean;
   systemKey: string | null;
   isDelete?: boolean;
+  currentName?: string;
+  nextName?: string;
   nextPermissionCodes?: readonly PermissionCode[];
 }): void {
   if (input.isDelete && input.isSystem) {
     throw new RbacError(400, "Peran bawaan sistem tidak dapat dihapus.");
+  }
+
+  if (
+    input.isSystem &&
+    input.currentName !== undefined &&
+    input.nextName !== undefined &&
+    input.nextName.trim() !== input.currentName.trim()
+  ) {
+    throw new RbacError(400, "Nama peran bawaan sistem tidak dapat diubah.");
   }
 
   if (
@@ -288,11 +302,30 @@ export function assertSystemRoleProtected(input: {
   }
 }
 
+export function collectRolePermissionCodes(
+  roles: ReadonlyArray<{
+    permissions: ReadonlyArray<{ permission: { code: string } }>;
+  }>,
+): PermissionCode[] {
+  const codes = new Set<PermissionCode>();
+  for (const role of roles) {
+    for (const rp of role.permissions) {
+      if (isPermissionCode(rp.permission.code)) {
+        codes.add(rp.permission.code);
+      }
+    }
+  }
+  return Array.from(codes);
+}
+
 export function assertCanManageMember(input: {
   actorIsOwner: boolean;
+  actorPermissions?: PermissionCollection;
   targetIsOwner?: boolean;
   currentRoleSystemKeys?: ReadonlyArray<string | null>;
   nextRoleSystemKeys?: ReadonlyArray<string | null>;
+  currentRolePermissionCodes?: readonly PermissionCode[];
+  nextRolePermissionCodes?: readonly PermissionCode[];
 }): void {
   if (input.actorIsOwner) {
     return;
@@ -314,6 +347,34 @@ export function assertCanManageMember(input: {
       403,
       "Hanya Owner yang dapat menetapkan atau mencabut peran Owner.",
     );
+  }
+
+  if (input.actorPermissions) {
+    const actorSet = toPermissionSet(input.actorPermissions);
+
+    if (input.currentRolePermissionCodes) {
+      const unheldCurrent = input.currentRolePermissionCodes.filter(
+        (code) => !actorSet.has(code),
+      );
+      if (unheldCurrent.length > 0) {
+        throw new RbacError(
+          403,
+          "Anda tidak dapat mengubah pengguna yang memiliki hak akses di luar izin Anda.",
+        );
+      }
+    }
+
+    if (input.nextRolePermissionCodes) {
+      const unheldNext = input.nextRolePermissionCodes.filter(
+        (code) => !actorSet.has(code),
+      );
+      if (unheldNext.length > 0) {
+        throw new RbacError(
+          403,
+          `Anda tidak dapat memberikan peran dengan hak akses yang tidak Anda miliki: ${unheldNext.join(", ")}.`,
+        );
+      }
+    }
   }
 }
 

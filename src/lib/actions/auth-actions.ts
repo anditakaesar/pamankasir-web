@@ -10,19 +10,37 @@ export interface LoginFormState {
 
 const loginFormSchema = z.object({
   email: z.email("Format email tidak valid."),
-  password: z.string().min(1, "Kata sandi wajib diisi."),
+  password: z
+    .string()
+    .min(1, "Kata sandi wajib diisi.")
+    .max(128, "Kata sandi maksimal 128 karakter."),
   rememberMe: z.boolean(),
   callbackUrl: z.string().optional(),
 });
 
 function sanitizeCallbackUrl(raw?: string): string {
-  if (!raw || !raw.startsWith("/") || raw.startsWith("//")) {
+  if (
+    !raw ||
+    !raw.startsWith("/") ||
+    raw.startsWith("//") ||
+    raw.includes("\\") ||
+    /[\x00-\x1f\x7f]/.test(raw)
+  ) {
     return "/";
   }
-  if (raw === "/masuk" || raw.startsWith("/masuk?")) {
+  try {
+    const parsed = new URL(raw, "http://localhost");
+    if (parsed.origin !== "http://localhost") {
+      return "/";
+    }
+    const normalized = `${parsed.pathname}${parsed.search}${parsed.hash}`;
+    if (normalized === "/masuk" || normalized.startsWith("/masuk?")) {
+      return "/";
+    }
+    return normalized;
+  } catch {
     return "/";
   }
-  return raw;
 }
 
 export async function loginAction(
@@ -52,6 +70,12 @@ export async function loginAction(
   } catch (error) {
     if (error instanceof AuthError) {
       if (error.type === "CredentialsSignin") {
+        if ("code" in error && error.code === "rate_limited") {
+          return {
+            error:
+              "Terlalu banyak percobaan masuk yang gagal. Silakan coba lagi dalam beberapa menit.",
+          };
+        }
         return { error: "Email atau kata sandi tidak sesuai." };
       }
       return { error: "Terjadi gangguan saat masuk. Silakan coba lagi." };

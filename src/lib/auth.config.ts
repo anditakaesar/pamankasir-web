@@ -3,12 +3,11 @@ import type { NextAuthConfig } from "next-auth";
 const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000;
 const TWELVE_HOURS_MS = 12 * 60 * 60 * 1000;
 
-const STORE_PROTECTED_PREFIXES = [
+export const STORE_PROTECTED_PREFIXES = [
   "/kasir",
   "/pesanan",
   "/menu",
   "/pengaturan",
-  "/sales",
   "/no-access",
 ];
 

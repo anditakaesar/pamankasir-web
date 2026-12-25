@@ -15,12 +15,26 @@ export function validateGroupSelection(
   group: Pick<
     PosVariantGroup,
     "name" | "selectionRule" | "minSelect" | "maxSelect"
-  >,
+  > & { options?: ReadonlyArray<Pick<PosVariantOption, "id">> },
   selectedOptionIds: string[],
   language: AppLanguage = "ID",
 ): GroupValidationResult {
   const isEn = language === "EN";
-  const uniqueCount = new Set(selectedOptionIds).size;
+  const uniqueIds = new Set(selectedOptionIds);
+  if (group.options) {
+    const validIds = new Set(group.options.map((opt) => opt.id));
+    for (const id of uniqueIds) {
+      if (!validIds.has(id)) {
+        return {
+          valid: false,
+          error: isEn
+            ? `${group.name}: selected option is invalid.`
+            : `${group.name}: opsi varian yang dipilih tidak valid.`,
+        };
+      }
+    }
+  }
+  const uniqueCount = uniqueIds.size;
 
   switch (group.selectionRule) {
     case "OPTIONAL_SINGLE":

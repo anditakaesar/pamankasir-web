@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { requireApiPermission } from "@/lib/auth-guard";
 import { prisma } from "@/lib/db";
+import { mapPrismaError } from "@/lib/db/prisma-errors";
 import {
   MENU_ITEM_ADMIN_INCLUDE,
   toMenuItemAdminDto,
@@ -13,6 +14,33 @@ import {
 } from "@/lib/menu/schemas";
 import { getStorageProvider } from "@/lib/storage";
 
+class MenuItemRouteError extends Error {
+  readonly status: number;
+
+  constructor(status: number, message: string) {
+    super(message);
+    this.status = status;
+  }
+}
+
+async function deleteImageIfUnreferenced(
+  storeId: string,
+  imageUrl: string,
+): Promise<void> {
+  const remainingRefs = await prisma.menuItem.count({
+    where: { storeId, imageUrl },
+  });
+  if (remainingRefs > 0) {
+    return;
+  }
+
+  const storage = getStorageProvider();
+  const oldKey = storage.keyFromUrl(storeId, imageUrl);
+  if (oldKey) {
+    await storage.delete(oldKey);
+  }
+}
+
 export async function PATCH(
   request: NextRequest,
   context: { params: Promise<{ id: string }> },
@@ -24,17 +52,6 @@ export async function PATCH(
   const { session } = guard;
 
   const { id } = await context.params;
-  const existing = await prisma.menuItem.findFirst({
-    where: { id, storeId: session.storeId },
-    select: { id: true, imageUrl: true },
-  });
-
-  if (!existing) {
-    return NextResponse.json(
-      { error: "Menu tidak ditemukan." },
-      { status: 404 },
-    );
-  }
 
   let body: unknown;
   try {
@@ -72,89 +89,110 @@ export async function PATCH(
     );
   }
 
-  if (input.categoryId !== undefined) {
-    const category = await prisma.category.findFirst({
-      where: { id: input.categoryId, storeId: session.storeId },
-      select: { id: true },
-    });
-    if (!category) {
-      return NextResponse.json(
-        { error: "Kategori tidak ditemukan." },
-        { status: 404 },
-      );
-    }
-  }
-
   const uniqueVariantGroupIds =
     input.variantGroupIds !== undefined
       ? dedupeIds(input.variantGroupIds)
       : undefined;
 
-  if (uniqueVariantGroupIds && uniqueVariantGroupIds.length > 0) {
-    const count = await prisma.variantGroup.count({
-      where: {
-        storeId: session.storeId,
-        id: { in: uniqueVariantGroupIds },
-      },
+  try {
+    const result = await prisma.$transaction(async (tx) => {
+      const existing = await tx.menuItem.findFirst({
+        where: { id, storeId: session.storeId },
+        select: { id: true, imageUrl: true },
+      });
+
+      if (!existing) {
+        throw new MenuItemRouteError(404, "Menu tidak ditemukan.");
+      }
+
+      if (input.categoryId !== undefined) {
+        const category = await tx.category.findFirst({
+          where: { id: input.categoryId, storeId: session.storeId },
+          select: { id: true },
+        });
+        if (!category) {
+          throw new MenuItemRouteError(404, "Kategori tidak ditemukan.");
+        }
+      }
+
+      if (uniqueVariantGroupIds && uniqueVariantGroupIds.length > 0) {
+        const count = await tx.variantGroup.count({
+          where: {
+            storeId: session.storeId,
+            id: { in: uniqueVariantGroupIds },
+          },
+        });
+        if (count !== uniqueVariantGroupIds.length) {
+          throw new MenuItemRouteError(
+            400,
+            "Sebagian grup varian tidak ditemukan.",
+          );
+        }
+      }
+
+      if (uniqueVariantGroupIds !== undefined) {
+        await tx.menuItemVariantGroup.deleteMany({
+          where: { menuItemId: id },
+        });
+        if (uniqueVariantGroupIds.length > 0) {
+          await tx.menuItemVariantGroup.createMany({
+            data: uniqueVariantGroupIds.map((vgId, index) => ({
+              menuItemId: id,
+              variantGroupId: vgId,
+              sortOrder: index + 1,
+            })),
+          });
+        }
+      }
+
+      const updated = await tx.menuItem.update({
+        where: { id },
+        data: {
+          ...(input.name !== undefined ? { name: input.name } : {}),
+          ...(input.description !== undefined
+            ? { description: input.description }
+            : {}),
+          ...(input.priceIdr !== undefined ? { priceIdr: input.priceIdr } : {}),
+          ...(input.categoryId !== undefined
+            ? { categoryId: input.categoryId }
+            : {}),
+          ...(hasImageUpdate ? { imageUrl: nextImageUrl } : {}),
+          ...(input.isActive !== undefined ? { isActive: input.isActive } : {}),
+        },
+        include: MENU_ITEM_ADMIN_INCLUDE,
+      });
+
+      return { updated, previousImageUrl: existing.imageUrl };
     });
-    if (count !== uniqueVariantGroupIds.length) {
+
+    // Best-effort cleanup of replaced/removed image only if no other item uses it
+    if (
+      hasImageUpdate &&
+      result.previousImageUrl &&
+      result.previousImageUrl !== nextImageUrl
+    ) {
+      await deleteImageIfUnreferenced(session.storeId, result.previousImageUrl);
+    }
+
+    revalidateCatalogPaths();
+
+    return NextResponse.json(toMenuItemAdminDto(result.updated), {
+      status: 200,
+    });
+  } catch (error) {
+    if (error instanceof MenuItemRouteError) {
       return NextResponse.json(
-        { error: "Sebagian grup varian tidak ditemukan." },
-        { status: 400 },
+        { error: error.message },
+        { status: error.status },
       );
     }
-  }
-
-  const updated = await prisma.$transaction(async (tx) => {
-    if (uniqueVariantGroupIds !== undefined) {
-      await tx.menuItemVariantGroup.deleteMany({
-        where: { menuItemId: id },
-      });
-      if (uniqueVariantGroupIds.length > 0) {
-        await tx.menuItemVariantGroup.createMany({
-          data: uniqueVariantGroupIds.map((vgId, index) => ({
-            menuItemId: id,
-            variantGroupId: vgId,
-            sortOrder: index + 1,
-          })),
-        });
-      }
-    }
-
-    return tx.menuItem.update({
-      where: { id },
-      data: {
-        ...(input.name !== undefined ? { name: input.name } : {}),
-        ...(input.description !== undefined
-          ? { description: input.description }
-          : {}),
-        ...(input.priceIdr !== undefined ? { priceIdr: input.priceIdr } : {}),
-        ...(input.categoryId !== undefined
-          ? { categoryId: input.categoryId }
-          : {}),
-        ...(hasImageUpdate ? { imageUrl: nextImageUrl } : {}),
-        ...(input.isActive !== undefined ? { isActive: input.isActive } : {}),
-      },
-      include: MENU_ITEM_ADMIN_INCLUDE,
+    const mapped = mapPrismaError(error, {
+      notFound: "Menu tidak ditemukan.",
+      conflict: "Kategori atau grup varian berubah. Muat ulang halaman.",
     });
-  });
-
-  // Best-effort cleanup of replaced/removed image after DB commit
-  if (
-    hasImageUpdate &&
-    existing.imageUrl &&
-    existing.imageUrl !== nextImageUrl
-  ) {
-    const storage = getStorageProvider();
-    const oldKey = storage.keyFromUrl(session.storeId, existing.imageUrl);
-    if (oldKey) {
-      await storage.delete(oldKey);
-    }
+    if (mapped) return mapped;
+    throw error;
   }
-
-  revalidateCatalogPaths();
-
-  return NextResponse.json(toMenuItemAdminDto(updated), { status: 200 });
 }
 
 export async function DELETE(
@@ -168,31 +206,43 @@ export async function DELETE(
   const { session } = guard;
 
   const { id } = await context.params;
-  const existing = await prisma.menuItem.findFirst({
-    where: { id, storeId: session.storeId },
-    select: { id: true, imageUrl: true },
-  });
 
-  if (!existing) {
-    return NextResponse.json(
-      { error: "Menu tidak ditemukan." },
-      { status: 404 },
-    );
-  }
+  try {
+    const deleted = await prisma.$transaction(async (tx) => {
+      const existing = await tx.menuItem.findFirst({
+        where: { id, storeId: session.storeId },
+        select: { id: true, imageUrl: true },
+      });
 
-  await prisma.menuItem.delete({
-    where: { id: existing.id },
-  });
+      if (!existing) {
+        throw new MenuItemRouteError(404, "Menu tidak ditemukan.");
+      }
 
-  if (existing.imageUrl) {
-    const storage = getStorageProvider();
-    const oldKey = storage.keyFromUrl(session.storeId, existing.imageUrl);
-    if (oldKey) {
-      await storage.delete(oldKey);
+      await tx.menuItem.delete({
+        where: { id: existing.id },
+      });
+
+      return existing;
+    });
+
+    if (deleted.imageUrl) {
+      await deleteImageIfUnreferenced(session.storeId, deleted.imageUrl);
     }
+
+    revalidateCatalogPaths();
+
+    return NextResponse.json({ deletedId: deleted.id }, { status: 200 });
+  } catch (error) {
+    if (error instanceof MenuItemRouteError) {
+      return NextResponse.json(
+        { error: error.message },
+        { status: error.status },
+      );
+    }
+    const mapped = mapPrismaError(error, {
+      notFound: "Menu tidak ditemukan.",
+    });
+    if (mapped) return mapped;
+    throw error;
   }
-
-  revalidateCatalogPaths();
-
-  return NextResponse.json({ deletedId: existing.id }, { status: 200 });
 }

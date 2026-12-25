@@ -74,6 +74,7 @@ export function MobileCartSheet({
       open={open}
       onClose={onClose}
       mobileSheet
+      ariaLabel={t("pos.ticketTitle")}
       headerContent={headerContent}
       footer={footer}
       className="md:hidden"

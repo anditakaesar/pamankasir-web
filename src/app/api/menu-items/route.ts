@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { requireApiPermission } from "@/lib/auth-guard";
 import { prisma } from "@/lib/db";
+import { mapPrismaError } from "@/lib/db/prisma-errors";
 import {
   MENU_ITEM_ADMIN_INCLUDE,
   toMenuItemAdminDto,
@@ -11,6 +12,15 @@ import {
   dedupeIds,
   isValidStoreImageUrl,
 } from "@/lib/menu/schemas";
+
+class MenuItemCreateError extends Error {
+  readonly status: number;
+
+  constructor(status: number, message: string) {
+    super(message);
+    this.status = status;
+  }
+}
 
 export async function GET() {
   const guard = await requireApiPermission(["menu:read", "pos:access"]);
@@ -67,60 +77,71 @@ export async function POST(request: NextRequest) {
 
   const uniqueVariantGroupIds = dedupeIds(input.variantGroupIds);
 
-  const [category, variantGroupsCount] = await Promise.all([
-    prisma.category.findFirst({
-      where: { id: input.categoryId, storeId: session.storeId },
-      select: { id: true },
-    }),
-    uniqueVariantGroupIds.length > 0
-      ? prisma.variantGroup.count({
-          where: {
-            storeId: session.storeId,
-            id: { in: uniqueVariantGroupIds },
-          },
-        })
-      : Promise.resolve(0),
-  ]);
+  try {
+    const created = await prisma.$transaction(async (tx) => {
+      const [category, variantGroupsCount] = await Promise.all([
+        tx.category.findFirst({
+          where: { id: input.categoryId, storeId: session.storeId },
+          select: { id: true },
+        }),
+        uniqueVariantGroupIds.length > 0
+          ? tx.variantGroup.count({
+              where: {
+                storeId: session.storeId,
+                id: { in: uniqueVariantGroupIds },
+              },
+            })
+          : Promise.resolve(0),
+      ]);
 
-  if (!category) {
-    return NextResponse.json(
-      { error: "Kategori tidak ditemukan." },
-      { status: 404 },
-    );
-  }
+      if (!category) {
+        throw new MenuItemCreateError(404, "Kategori tidak ditemukan.");
+      }
 
-  if (variantGroupsCount !== uniqueVariantGroupIds.length) {
-    return NextResponse.json(
-      { error: "Sebagian grup varian tidak ditemukan." },
-      { status: 400 },
-    );
-  }
+      if (variantGroupsCount !== uniqueVariantGroupIds.length) {
+        throw new MenuItemCreateError(
+          400,
+          "Sebagian grup varian tidak ditemukan.",
+        );
+      }
 
-  const created = await prisma.$transaction(async (tx) => {
-    return tx.menuItem.create({
-      data: {
-        storeId: session.storeId,
-        categoryId: input.categoryId,
-        name: input.name,
-        description: input.description,
-        priceIdr: input.priceIdr,
-        imageUrl,
-        isActive: input.isActive,
-        variantGroups:
-          uniqueVariantGroupIds.length > 0
-            ? {
-                create: uniqueVariantGroupIds.map((vgId, index) => ({
-                  variantGroupId: vgId,
-                  sortOrder: index + 1,
-                })),
-              }
-            : undefined,
-      },
-      include: MENU_ITEM_ADMIN_INCLUDE,
+      return tx.menuItem.create({
+        data: {
+          storeId: session.storeId,
+          categoryId: input.categoryId,
+          name: input.name,
+          description: input.description,
+          priceIdr: input.priceIdr,
+          imageUrl,
+          isActive: input.isActive,
+          variantGroups:
+            uniqueVariantGroupIds.length > 0
+              ? {
+                  create: uniqueVariantGroupIds.map((vgId, index) => ({
+                    variantGroupId: vgId,
+                    sortOrder: index + 1,
+                  })),
+                }
+              : undefined,
+        },
+        include: MENU_ITEM_ADMIN_INCLUDE,
+      });
     });
-  });
 
-  revalidateCatalogPaths();
+    revalidateCatalogPaths();
 
-  return NextResponse.json(toMenuItemAdminDto(created), { status: 201 });
+    return NextResponse.json(toMenuItemAdminDto(created), { status: 201 });
+  } catch (error) {
+    if (error instanceof MenuItemCreateError) {
+      return NextResponse.json(
+        { error: error.message },
+        { status: error.status },
+      );
+    }
+    const mapped = mapPrismaError(error, {
+      conflict: "Kategori atau grup varian berubah. Muat ulang halaman.",
+    });
+    if (mapped) return mapped;
+    throw error;
+  }
 }

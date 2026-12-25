@@ -2,6 +2,7 @@ import { revalidatePath } from "next/cache";
 import { NextResponse, type NextRequest } from "next/server";
 import { requireApiPermission } from "@/lib/auth-guard";
 import { prisma } from "@/lib/db";
+import { mapPrismaError } from "@/lib/db/prisma-errors";
 import { getStoreProfile } from "@/lib/settings/queries";
 import { updateStoreProfileSchema } from "@/lib/settings/schemas";
 
@@ -45,23 +46,31 @@ export async function PATCH(request: NextRequest) {
     );
   }
 
-  const updated = await prisma.store.update({
-    where: { id: session.storeId },
-    data: {
-      name: parsed.data.name,
-      address: parsed.data.address,
-      phone: parsed.data.phone,
-    },
-    select: {
-      id: true,
-      name: true,
-      address: true,
-      phone: true,
-    },
-  });
+  try {
+    const updated = await prisma.store.update({
+      where: { id: session.storeId },
+      data: {
+        name: parsed.data.name,
+        address: parsed.data.address,
+        phone: parsed.data.phone,
+      },
+      select: {
+        id: true,
+        name: true,
+        address: true,
+        phone: true,
+      },
+    });
 
-  // Update NavRail initials, /kasir header, settings sidebar footer, and receipt headers
-  revalidatePath("/", "layout");
+    // Update NavRail initials, /kasir header, settings sidebar footer, and receipt headers
+    revalidatePath("/", "layout");
 
-  return NextResponse.json(updated, { status: 200 });
+    return NextResponse.json(updated, { status: 200 });
+  } catch (error) {
+    const mapped = mapPrismaError(error, {
+      notFound: "Toko tidak ditemukan.",
+    });
+    if (mapped) return mapped;
+    throw error;
+  }
 }

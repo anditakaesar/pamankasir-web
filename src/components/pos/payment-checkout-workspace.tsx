@@ -223,8 +223,11 @@ export function PaymentCheckoutWorkspace({
         | null;
 
       if (!response.ok) {
-        // Known client/conflict failure -> rotate idempotency key for next attempt
-        idempotencyKeyRef.current = null;
+        if (response.status >= 400 && response.status < 500) {
+          // Definite client/conflict rejection -> rotate key for the next attempt
+          idempotencyKeyRef.current = null;
+        }
+        // Keep idempotencyKeyRef on 5xx responses so retrying cannot duplicate orders
         const message =
           body && "error" in body && typeof body.error === "string"
             ? body.error

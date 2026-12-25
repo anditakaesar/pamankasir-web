@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { formatIdrCompact } from "@/lib/format";
+import { formatIdr, formatIdrCompact } from "@/lib/format";
 
 describe("formatIdrCompact", () => {
   it("formats zero and amounts under 1.000", () => {
@@ -29,5 +29,11 @@ describe("formatIdrCompact", () => {
     expect(formatIdrCompact(-500)).toBe("-Rp 500");
     expect(formatIdrCompact(-12_500)).toBe("-Rp 12,5 rb");
     expect(formatIdrCompact(-1_840_000)).toBe("-Rp 1,84 jt");
+  });
+
+  it("handles non-finite values safely", () => {
+    expect(formatIdr(Number.NaN)).toBe("Rp 0");
+    expect(formatIdr(Number.POSITIVE_INFINITY)).toBe("Rp 0");
+    expect(formatIdrCompact(Number.NaN)).toBe("Rp 0");
   });
 });

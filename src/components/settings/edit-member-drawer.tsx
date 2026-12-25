@@ -1,13 +1,13 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useMemo, useState, type FormEvent } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { SlideOverDrawer } from "@/components/ui/slide-over-drawer";
 import { Switch } from "@/components/ui/switch";
 import { useI18n } from "@/lib/i18n/i18n-provider";
-import { SYSTEM_ROLE_KEYS } from "@/lib/rbac/permissions";
+import { SYSTEM_ROLE_KEYS, type PermissionCode } from "@/lib/rbac/permissions";
 import type {
   StoreMemberDto,
   StoreRoleDto,
@@ -19,6 +19,7 @@ export interface EditMemberDrawerProps {
   member: StoreMemberDto | null;
   roles: StoreRoleDto[];
   actorIsOwner: boolean;
+  actorPermissions: readonly PermissionCode[];
   onClose: () => void;
   onSaved: (member: StoreMemberDto, mode: "create" | "edit") => void;
 }
@@ -29,11 +30,22 @@ export function EditMemberDrawer({
   member,
   roles,
   actorIsOwner,
+  actorPermissions,
   onClose,
   onSaved,
 }: EditMemberDrawerProps) {
   const { t } = useI18n();
   const isEdit = mode === "edit" && member !== null;
+  const actorPermSet = useMemo(
+    () => new Set<PermissionCode>(actorPermissions),
+    [actorPermissions],
+  );
+
+  const isRoleLocked = (role: StoreRoleDto) => {
+    if (actorIsOwner) return false;
+    if (role.systemKey === SYSTEM_ROLE_KEYS.OWNER) return true;
+    return role.permissionCodes.some((code) => !actorPermSet.has(code));
+  };
 
   const [name, setName] = useState(() => (isEdit ? (member.name ?? "") : ""));
   const [email, setEmail] = useState(() => (isEdit ? member.email : ""));
@@ -41,7 +53,7 @@ export function EditMemberDrawer({
   const [selectedRoleIds, setSelectedRoleIds] = useState<string[]>(() => {
     if (isEdit) return member.roles.map((r) => r.id);
     const cashierRole = roles.find(
-      (r) => r.systemKey === SYSTEM_ROLE_KEYS.CASHIER,
+      (r) => r.systemKey === SYSTEM_ROLE_KEYS.CASHIER && !isRoleLocked(r),
     );
     return cashierRole ? [cashierRole.id] : [];
   });
@@ -51,12 +63,12 @@ export function EditMemberDrawer({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
-  const toggleRole = (roleId: string, systemKey: string | null) => {
-    if (!actorIsOwner && systemKey === SYSTEM_ROLE_KEYS.OWNER) return;
+  const toggleRole = (role: StoreRoleDto) => {
+    if (isRoleLocked(role)) return;
     setSelectedRoleIds((prev) =>
-      prev.includes(roleId)
-        ? prev.filter((id) => id !== roleId)
-        : [...prev, roleId],
+      prev.includes(role.id)
+        ? prev.filter((id) => id !== role.id)
+        : [...prev, role.id],
     );
   };
 
@@ -134,7 +146,7 @@ export function EditMemberDrawer({
 
         {!actorIsOwner ? (
           <p className="rounded-xl border border-border-subtle bg-surface-subtle px-3.5 py-2.5 text-xs text-ink-secondary">
-            {t("members.ownerLockedHint")}
+            {t("members.ownerLockedHint")} {t("members.unheldRoleLockedHint")}
           </p>
         ) : null}
 
@@ -145,6 +157,7 @@ export function EditMemberDrawer({
           onChange={(e) => setName(e.target.value)}
           required
           minLength={2}
+          maxLength={100}
           disabled={isSubmitting}
         />
 
@@ -155,6 +168,7 @@ export function EditMemberDrawer({
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           required
+          maxLength={254}
           disabled={isEdit || isSubmitting}
         />
 
@@ -169,6 +183,7 @@ export function EditMemberDrawer({
           onChange={(e) => setPassword(e.target.value)}
           required={!isEdit}
           minLength={!isEdit ? 8 : undefined}
+          maxLength={128}
           disabled={isSubmitting}
         />
 
@@ -179,8 +194,7 @@ export function EditMemberDrawer({
           <div className="divide-y divide-border-subtle overflow-hidden rounded-2xl border border-border-subtle bg-surface">
             {roles.map((role) => {
               const checked = selectedRoleIds.includes(role.id);
-              const lockedOwnerRole =
-                !actorIsOwner && role.systemKey === SYSTEM_ROLE_KEYS.OWNER;
+              const lockedRole = isRoleLocked(role);
               return (
                 <label
                   key={role.id}
@@ -189,8 +203,8 @@ export function EditMemberDrawer({
                   <input
                     type="checkbox"
                     checked={checked}
-                    disabled={isSubmitting || lockedOwnerRole}
-                    onChange={() => toggleRole(role.id, role.systemKey)}
+                    disabled={isSubmitting || lockedRole}
+                    onChange={() => toggleRole(role)}
                     className="size-4 shrink-0 cursor-pointer rounded border-border-strong accent-primary disabled:cursor-not-allowed"
                   />
                   <span className="flex-1 font-medium text-ink-primary">

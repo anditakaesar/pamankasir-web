@@ -1,12 +1,14 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { requireApiPermission } from "@/lib/auth-guard";
 import { prisma } from "@/lib/db";
+import { mapPrismaError } from "@/lib/db/prisma-errors";
 import { hashPassword } from "@/lib/password";
-import { SYSTEM_ROLE_KEYS } from "@/lib/rbac/permissions";
+import { isPermissionCode, SYSTEM_ROLE_KEYS } from "@/lib/rbac/permissions";
 import { updateMemberSchema } from "@/lib/rbac/schemas";
 import {
   assertCanManageMember,
   assertNotLastActiveOwner,
+  collectRolePermissionCodes,
   RbacError,
 } from "@/lib/rbac/service";
 
@@ -21,34 +23,6 @@ export async function PATCH(
   const { session } = guard;
 
   const { userId } = await context.params;
-  const targetMembership = await prisma.storeMembership.findFirst({
-    where: {
-      storeId: session.storeId,
-      userId,
-      user: { isSuperAdmin: false },
-    },
-    select: {
-      userId: true,
-      isActive: true,
-      roles: {
-        select: {
-          role: {
-            select: {
-              id: true,
-              systemKey: true,
-            },
-          },
-        },
-      },
-    },
-  });
-
-  if (!targetMembership) {
-    return NextResponse.json(
-      { error: "Pengguna toko tidak ditemukan." },
-      { status: 404 },
-    );
-  }
 
   let body: unknown;
   try {
@@ -72,52 +46,100 @@ export async function PATCH(
   }
 
   const input = parsed.data;
-  const currentRoleSystemKeys = targetMembership.roles.map(
-    (r) => r.role.systemKey,
-  );
-  const targetIsOwner = currentRoleSystemKeys.includes(SYSTEM_ROLE_KEYS.OWNER);
-
-  const nextRoles =
-    input.roleIds !== undefined
-      ? await prisma.role.findMany({
-          where: {
-            storeId: session.storeId,
-            id: { in: input.roleIds },
-          },
-          select: { id: true, name: true, isSystem: true, systemKey: true },
-        })
-      : undefined;
-
-  if (nextRoles && input.roleIds && nextRoles.length !== input.roleIds.length) {
-    return NextResponse.json(
-      { error: "Sebagian peran tidak valid untuk toko ini." },
-      { status: 400 },
-    );
-  }
-
-  try {
-    assertCanManageMember({
-      actorIsOwner: session.isOwner,
-      targetIsOwner,
-      currentRoleSystemKeys,
-      nextRoleSystemKeys: nextRoles?.map((r) => r.systemKey),
-    });
-  } catch (error) {
-    if (error instanceof RbacError) {
-      return NextResponse.json(
-        { error: error.message },
-        { status: error.status },
-      );
-    }
-    throw error;
-  }
-
   const passwordHash = input.password
     ? await hashPassword(input.password)
     : undefined;
 
   try {
     const updated = await prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT 1 FROM "Store" WHERE "id" = ${session.storeId} FOR UPDATE`;
+
+      const targetMembership = await tx.storeMembership.findFirst({
+        where: {
+          storeId: session.storeId,
+          userId,
+          user: { isSuperAdmin: false },
+        },
+        select: {
+          userId: true,
+          isActive: true,
+          roles: {
+            select: {
+              role: {
+                select: {
+                  id: true,
+                  systemKey: true,
+                  permissions: {
+                    select: {
+                      permission: {
+                        select: { code: true },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      });
+
+      if (!targetMembership) {
+        throw new RbacError(404, "Pengguna toko tidak ditemukan.");
+      }
+
+      const currentRoleSystemKeys = targetMembership.roles.map(
+        (r) => r.role.systemKey,
+      );
+      const currentRolePermissionCodes = collectRolePermissionCodes(
+        targetMembership.roles.map((r) => r.role),
+      );
+      const targetIsOwner = currentRoleSystemKeys.includes(
+        SYSTEM_ROLE_KEYS.OWNER,
+      );
+
+      const nextRoles =
+        input.roleIds !== undefined
+          ? await tx.role.findMany({
+              where: {
+                storeId: session.storeId,
+                id: { in: input.roleIds },
+              },
+              select: {
+                id: true,
+                name: true,
+                isSystem: true,
+                systemKey: true,
+                permissions: {
+                  select: {
+                    permission: {
+                      select: { code: true },
+                    },
+                  },
+                },
+              },
+            })
+          : undefined;
+
+      if (
+        nextRoles &&
+        input.roleIds &&
+        nextRoles.length !== input.roleIds.length
+      ) {
+        throw new RbacError(400, "Sebagian peran tidak valid untuk toko ini.");
+      }
+
+      assertCanManageMember({
+        actorIsOwner: session.isOwner,
+        actorPermissions: session.permissions,
+        targetIsOwner,
+        currentRoleSystemKeys,
+        nextRoleSystemKeys: nextRoles?.map((r) => r.systemKey),
+        currentRolePermissionCodes,
+        nextRolePermissionCodes: nextRoles
+          ? collectRolePermissionCodes(nextRoles)
+          : undefined,
+      });
+
       const deactivating = input.isActive === false;
       const removingOwnerRole =
         nextRoles !== undefined &&
@@ -182,6 +204,13 @@ export async function PATCH(
                   name: true,
                   isSystem: true,
                   systemKey: true,
+                  permissions: {
+                    select: {
+                      permission: {
+                        select: { code: true },
+                      },
+                    },
+                  },
                 },
               },
             },
@@ -195,7 +224,15 @@ export async function PATCH(
         email: membership.user.email,
         userIsActive: membership.user.isActive,
         membershipIsActive: membership.isActive,
-        roles: membership.roles.map((r) => r.role),
+        roles: membership.roles.map((r) => ({
+          id: r.role.id,
+          name: r.role.name,
+          isSystem: r.role.isSystem,
+          systemKey: r.role.systemKey,
+          permissionCodes: r.role.permissions
+            .map((rp) => rp.permission.code)
+            .filter(isPermissionCode),
+        })),
         createdAt: membership.createdAt.toISOString(),
       };
     });
@@ -208,6 +245,10 @@ export async function PATCH(
         { status: error.status },
       );
     }
+    const mapped = mapPrismaError(error, {
+      notFound: "Pengguna toko tidak ditemukan.",
+    });
+    if (mapped) return mapped;
     throw error;
   }
 }

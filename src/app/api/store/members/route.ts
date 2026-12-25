@@ -3,8 +3,13 @@ import { NextResponse, type NextRequest } from "next/server";
 import { requireApiPermission } from "@/lib/auth-guard";
 import { prisma } from "@/lib/db";
 import { hashPassword } from "@/lib/password";
+import { isPermissionCode } from "@/lib/rbac/permissions";
 import { createMemberSchema } from "@/lib/rbac/schemas";
-import { assertCanManageMember, RbacError } from "@/lib/rbac/service";
+import {
+  assertCanManageMember,
+  collectRolePermissionCodes,
+  RbacError,
+} from "@/lib/rbac/service";
 import { listStoreMembers } from "@/lib/settings/store-rbac-queries";
 
 export async function GET() {
@@ -53,7 +58,19 @@ export async function POST(request: NextRequest) {
         storeId: session.storeId,
         id: { in: input.roleIds },
       },
-      select: { id: true, name: true, isSystem: true, systemKey: true },
+      select: {
+        id: true,
+        name: true,
+        isSystem: true,
+        systemKey: true,
+        permissions: {
+          select: {
+            permission: {
+              select: { code: true },
+            },
+          },
+        },
+      },
     }),
     prisma.user.findUnique({
       where: { email: input.email },
@@ -77,7 +94,9 @@ export async function POST(request: NextRequest) {
   try {
     assertCanManageMember({
       actorIsOwner: session.isOwner,
+      actorPermissions: session.permissions,
       nextRoleSystemKeys: roles.map((r) => r.systemKey),
+      nextRolePermissionCodes: collectRolePermissionCodes(roles),
     });
   } catch (error) {
     if (error instanceof RbacError) {
@@ -132,7 +151,15 @@ export async function POST(request: NextRequest) {
         email: user.email,
         userIsActive: user.isActive,
         membershipIsActive: true,
-        roles,
+        roles: roles.map((r) => ({
+          id: r.id,
+          name: r.name,
+          isSystem: r.isSystem,
+          systemKey: r.systemKey,
+          permissionCodes: r.permissions
+            .map((rp) => rp.permission.code)
+            .filter(isPermissionCode),
+        })),
         createdAt: membership.createdAt.toISOString(),
       };
     });

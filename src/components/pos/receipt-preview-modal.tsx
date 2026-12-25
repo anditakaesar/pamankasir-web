@@ -168,6 +168,7 @@ export function ReceiptPreviewModal({
       <Modal
         open={open}
         onClose={onClose}
+        ariaLabel={t("receipt.previewAria")}
         headerContent={headerContent}
         className="max-w-[416px]"
         bodyClassName="p-0"

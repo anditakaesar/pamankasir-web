@@ -105,6 +105,13 @@ export function OrdersHistoryWorkspace({
 
   const hasMountedRef = useRef(false);
   const requestSeqRef = useRef(0);
+  const loadMoreAbortRef = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    return () => {
+      loadMoreAbortRef.current?.abort();
+    };
+  }, []);
 
   // Auto-close portrait/mobile detail drawer when rotating back to landscape (lg+)
   useEffect(() => {
@@ -181,6 +188,7 @@ export function OrdersHistoryWorkspace({
         }
       } catch (err) {
         if ((err as { name?: string })?.name === "AbortError") return;
+        if (seq !== requestSeqRef.current) return;
         showToast(t("orders.loadError"), "error");
       } finally {
         if (seq === requestSeqRef.current) {
@@ -200,6 +208,8 @@ export function OrdersHistoryWorkspace({
     }
 
     const controller = new AbortController();
+    loadMoreAbortRef.current?.abort();
+    loadMoreAbortRef.current = null;
     void fetchOrders(
       {
         datePreset,
@@ -244,6 +254,9 @@ export function OrdersHistoryWorkspace({
 
   const handleLoadMore = () => {
     if (!nextCursor || isLoadingMore) return;
+    loadMoreAbortRef.current?.abort();
+    const controller = new AbortController();
+    loadMoreAbortRef.current = controller;
     void fetchOrders(
       {
         datePreset,
@@ -253,6 +266,7 @@ export function OrdersHistoryWorkspace({
         cursor: nextCursor,
       },
       true,
+      controller.signal,
     );
   };
 

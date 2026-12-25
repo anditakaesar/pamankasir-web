@@ -329,6 +329,7 @@ export function StoreProfileWorkspace({
                   {renderPreviewLines(receiptPreview.statusLines, "sts")}
                   {renderPreviewLines(receiptPreview.metaLines, "meta")}
                   {renderPreviewLines(receiptPreview.itemLines, "itm")}
+                  {renderPreviewLines(receiptPreview.totalLines, "tot")}
                   {renderPreviewLines(receiptPreview.footerLines, "ftr")}
                 </div>
               </div>

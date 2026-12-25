@@ -7,6 +7,22 @@ export const ALLOWED_IMAGE_MIME_TYPES = [
 export type AllowedImageMimeType = (typeof ALLOWED_IMAGE_MIME_TYPES)[number];
 
 export const MAX_MENU_IMAGE_BYTES = 5 * 1024 * 1024; // 5 MB
+export const MAX_MENU_IMAGE_MULTIPART_BYTES = MAX_MENU_IMAGE_BYTES + 256 * 1024; // 5.25 MB including multipart overhead
+
+export const MAX_IMAGE_INPUT_PIXELS = 25_000_000; // 25 MP decompression cap
+export const MAX_IMAGE_INPUT_DIMENSION = 10_000; // 10,000 px max width/height
+
+export const DEFAULT_MAX_STORE_UPLOAD_BYTES = 200 * 1024 * 1024; // 200 MB per store
+
+export function resolveMaxStoreUploadBytes(): number {
+  const raw = process.env.MAX_STORE_UPLOAD_BYTES;
+  if (!raw) return DEFAULT_MAX_STORE_UPLOAD_BYTES;
+  const parsed = Number.parseInt(raw, 10);
+  if (!Number.isFinite(parsed) || parsed <= 0) {
+    return DEFAULT_MAX_STORE_UPLOAD_BYTES;
+  }
+  return parsed;
+}
 
 export const MENU_IMAGE_DIMENSION = 512;
 

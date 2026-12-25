@@ -99,10 +99,7 @@ export const updateMemberSchema = z
   .object({
     name: personNameSchema.optional(),
     password: optionalPasswordSchema,
-    roleIds: z
-      .array(z.string().trim().min(1))
-      .transform((ids) => [...new Set(ids)])
-      .optional(),
+    roleIds: roleIdsSchema.optional(),
     isActive: z.boolean().optional(),
   })
   .refine(
@@ -118,7 +115,23 @@ export const adminCreateUserSchema = createMemberSchema.extend({
   storeId: z.string().trim().min(1, "Pilih toko terlebih dahulu."),
 });
 
-export const adminUpdateUserSchema = updateMemberSchema;
+export const adminUpdateUserSchema = z
+  .object({
+    name: personNameSchema.optional(),
+    password: optionalPasswordSchema,
+    roleIds: roleIdsSchema.optional(),
+    isActive: z.boolean().optional(),
+    membershipIsActive: z.boolean().optional(),
+  })
+  .refine(
+    (data) =>
+      data.name !== undefined ||
+      data.password !== undefined ||
+      data.roleIds !== undefined ||
+      data.isActive !== undefined ||
+      data.membershipIsActive !== undefined,
+    { message: "Tidak ada perubahan yang dikirim." },
+  );
 
 // --- Roles ---
 

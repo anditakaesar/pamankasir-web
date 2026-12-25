@@ -35,6 +35,7 @@ export interface ReceiptFormatInput {
     whatsappTemplate?: string;
   };
   isSettled: boolean;
+  orderStatus?: "OPEN" | "PAID" | "VOID";
   orderNumber?: string;
   createdAt: Date | string;
   orderType: PosOrderType;
@@ -89,48 +90,80 @@ export function getPaymentMethodLabel(
   }
 }
 
+/**
+ * Strips ASCII control characters (including ESC/GS sequences) and collapses
+ * whitespace so both HTML previews and downstream ESC/POS printers stay clean.
+ */
+export function sanitizeReceiptText(text: string): string {
+  return text
+    .replace(/[\x00-\x1f\x7f]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function toCodePoints(text: string): string[] {
+  return Array.from(text);
+}
+
+function sliceCodePoints(text: string, start: number, end?: number): string {
+  return toCodePoints(text).slice(start, end).join("");
+}
+
+function codePointLength(text: string): number {
+  return toCodePoints(text).length;
+}
+
 export function repeatChar(char: string, width = RECEIPT_COLS): string {
   return char.repeat(Math.max(0, width));
 }
 
 export function centerLine(text: string, width = RECEIPT_COLS): string {
-  const clean = text.trim();
-  if (clean.length >= width) {
-    return clean.slice(0, width);
+  const clean = sanitizeReceiptText(text);
+  const len = codePointLength(clean);
+  if (len >= width) {
+    return sliceCodePoints(clean, 0, width);
   }
-  const leftPad = Math.floor((width - clean.length) / 2);
-  const rightPad = width - clean.length - leftPad;
+  const leftPad = Math.floor((width - len) / 2);
+  const rightPad = width - len - leftPad;
   return `${" ".repeat(leftPad)}${clean}${" ".repeat(rightPad)}`;
 }
 
 export function wrapLines(text: string, width = RECEIPT_COLS): string[] {
   const safeWidth = Math.max(1, width);
-  const normalized = text.trim().replace(/\s+/g, " ");
+  const normalized = sanitizeReceiptText(text);
   if (!normalized) return [];
 
   const words = normalized.split(" ");
   const lines: string[] = [];
   let current = "";
+  let currentLen = 0;
 
   for (const word of words) {
-    if (word.length > safeWidth) {
+    const wordPoints = toCodePoints(word);
+    const wordLen = wordPoints.length;
+
+    if (wordLen > safeWidth) {
       if (current) {
         lines.push(current);
         current = "";
+        currentLen = 0;
       }
-      for (let i = 0; i < word.length; i += safeWidth) {
-        lines.push(word.slice(i, i + safeWidth));
+      for (let i = 0; i < wordLen; i += safeWidth) {
+        lines.push(wordPoints.slice(i, i + safeWidth).join(""));
       }
       continue;
     }
 
     if (!current) {
       current = word;
-    } else if (current.length + 1 + word.length <= safeWidth) {
+      currentLen = wordLen;
+    } else if (currentLen + 1 + wordLen <= safeWidth) {
       current = `${current} ${word}`;
+      currentLen += 1 + wordLen;
     } else {
       lines.push(current);
       current = word;
+      currentLen = wordLen;
     }
   }
 
@@ -150,17 +183,20 @@ export function twoColLine(
   right: string,
   width = RECEIPT_COLS,
 ): string {
-  const safeRight = right.trim().slice(0, width);
-  const maxLeft = width - safeRight.length - 1;
+  const safeRight = sliceCodePoints(sanitizeReceiptText(right), 0, width);
+  const rightLen = codePointLength(safeRight);
+  const maxLeft = width - rightLen - 1;
 
   if (maxLeft <= 0) {
     return safeRight;
   }
 
-  const cleanLeft = left.trim().replace(/\s+/g, " ");
+  const cleanLeft = sanitizeReceiptText(left);
   const truncatedLeft =
-    cleanLeft.length > maxLeft ? cleanLeft.slice(0, maxLeft) : cleanLeft;
-  const gap = width - truncatedLeft.length - safeRight.length;
+    codePointLength(cleanLeft) > maxLeft
+      ? sliceCodePoints(cleanLeft, 0, maxLeft)
+      : cleanLeft;
+  const gap = width - codePointLength(truncatedLeft) - rightLen;
 
   return `${truncatedLeft}${" ".repeat(Math.max(1, gap))}${safeRight}`;
 }
@@ -171,24 +207,34 @@ function twoColWrapped(
   tone: ReceiptLineTone = "normal",
   width = RECEIPT_COLS,
 ): ReceiptTextLine[] {
-  const safeRight = right.trim();
-  const maxFirstLeft = width - safeRight.length - 1;
-  const cleanLeft = left.trim().replace(/\s+/g, " ");
+  const safeRight = sanitizeReceiptText(right);
+  const rightLen = codePointLength(safeRight);
+  const maxFirstLeft = width - rightLen - 1;
+  const cleanLeft = sanitizeReceiptText(left);
 
   if (maxFirstLeft <= 0) {
+    const truncatedRight = sliceCodePoints(safeRight, 0, width);
     return [
       ...wrapLines(cleanLeft, width).map((text) => ({ text, tone })),
-      { text: safeRight.slice(0, width).padStart(width), tone },
+      {
+        text: `${" ".repeat(Math.max(0, width - codePointLength(truncatedRight)))}${truncatedRight}`,
+        tone,
+      },
     ];
   }
 
-  if (cleanLeft.length <= maxFirstLeft) {
+  if (codePointLength(cleanLeft) <= maxFirstLeft) {
     return [{ text: twoColLine(cleanLeft, safeRight, width), tone }];
   }
 
   const wrappedLeft = wrapLines(cleanLeft, width);
   if (wrappedLeft.length === 0) {
-    return [{ text: safeRight.padStart(width), tone }];
+    return [
+      {
+        text: `${" ".repeat(Math.max(0, width - rightLen))}${safeRight}`,
+        tone,
+      },
+    ];
   }
 
   const lines: ReceiptTextLine[] = wrappedLeft.slice(0, -1).map((text) => ({
@@ -197,11 +243,14 @@ function twoColWrapped(
   }));
   const lastLeft = wrappedLeft[wrappedLeft.length - 1];
 
-  if (lastLeft.length + 1 + safeRight.length <= width) {
+  if (codePointLength(lastLeft) + 1 + rightLen <= width) {
     lines.push({ text: twoColLine(lastLeft, safeRight, width), tone });
   } else {
     lines.push({ text: lastLeft, tone });
-    lines.push({ text: safeRight.padStart(width), tone });
+    lines.push({
+      text: `${" ".repeat(Math.max(0, width - rightLen))}${safeRight}`,
+      tone,
+    });
   }
 
   return lines;
@@ -246,11 +295,16 @@ export function formatThermalReceipt(
   }
 
   // Status banner
-  const statusText = input.isSettled
-    ? `${isEn ? "PAID" : "LUNAS"} • ${getPaymentMethodLabel(input.paymentMethod ?? "CASH", lang)}`
-    : isEn
-      ? "*** UNSETTLED ***"
-      : "*** BELUM LUNAS ***";
+  const statusText =
+    input.orderStatus === "VOID"
+      ? isEn
+        ? "*** VOID ***"
+        : "*** DIBATALKAN ***"
+      : input.isSettled
+        ? `${isEn ? "PAID" : "LUNAS"} • ${getPaymentMethodLabel(input.paymentMethod ?? "CASH", lang)}`
+        : isEn
+          ? "*** UNSETTLED ***"
+          : "*** BELUM LUNAS ***";
   const statusLines: ReceiptTextLine[] = [
     { text: dividerEq, tone: "normal" },
     { text: centerLine(statusText, RECEIPT_COLS), tone: "bold" },

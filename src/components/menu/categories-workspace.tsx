@@ -133,7 +133,7 @@ function SortableCategoryRow({
 
       {/* Right Controls */}
       <div className="flex shrink-0 items-center gap-1.5">
-        <Badge variant="neutral" className="hidden tabular-nums sm:inline-flex">
+        <Badge variant="neutral" className="hidden tabular-nums md:inline-flex">
           Urutan #{category.sortOrder}
         </Badge>
 

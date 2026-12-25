@@ -27,6 +27,7 @@ export default async function PenggunaPage() {
       initialMembers={members}
       roles={roles}
       actorIsOwner={session.isOwner}
+      actorPermissions={Array.from(session.permissions)}
     />
   );
 }

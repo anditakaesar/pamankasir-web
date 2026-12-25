@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { requireApiSuperAdminGuard } from "@/lib/auth-guard";
 import { prisma } from "@/lib/db";
+import { mapPrismaError } from "@/lib/db/prisma-errors";
 import { SYSTEM_ROLE_KEYS } from "@/lib/rbac/permissions";
 import { updateStoreSchema } from "@/lib/rbac/schemas";
 
@@ -47,56 +48,64 @@ export async function PATCH(
   }
 
   const input = parsed.data;
-  const updated = await prisma.store.update({
-    where: { id: existing.id },
-    data: {
-      ...(input.name !== undefined ? { name: input.name } : {}),
-      ...(input.address !== undefined ? { address: input.address } : {}),
-      ...(input.phone !== undefined ? { phone: input.phone } : {}),
-      ...(input.isActive !== undefined ? { isActive: input.isActive } : {}),
-    },
-    select: {
-      id: true,
-      name: true,
-      address: true,
-      phone: true,
-      isActive: true,
-      createdAt: true,
-      _count: {
-        select: {
-          memberships: true,
-          roles: true,
-        },
+  try {
+    const updated = await prisma.store.update({
+      where: { id: existing.id },
+      data: {
+        ...(input.name !== undefined ? { name: input.name } : {}),
+        ...(input.address !== undefined ? { address: input.address } : {}),
+        ...(input.phone !== undefined ? { phone: input.phone } : {}),
+        ...(input.isActive !== undefined ? { isActive: input.isActive } : {}),
       },
-      memberships: {
-        where: {
-          isActive: true,
-          user: { isActive: true, isSuperAdmin: false },
-          roles: {
-            some: {
-              role: {
-                systemKey: SYSTEM_ROLE_KEYS.OWNER,
+      select: {
+        id: true,
+        name: true,
+        address: true,
+        phone: true,
+        isActive: true,
+        createdAt: true,
+        _count: {
+          select: {
+            memberships: true,
+            roles: true,
+          },
+        },
+        memberships: {
+          where: {
+            isActive: true,
+            user: { isActive: true, isSuperAdmin: false },
+            roles: {
+              some: {
+                role: {
+                  systemKey: SYSTEM_ROLE_KEYS.OWNER,
+                },
               },
             },
           },
+          select: { userId: true },
         },
-        select: { userId: true },
       },
-    },
-  });
+    });
 
-  return NextResponse.json(
-    {
-      id: updated.id,
-      name: updated.name,
-      address: updated.address,
-      phone: updated.phone,
-      isActive: updated.isActive,
-      memberCount: updated._count.memberships,
-      activeOwnerCount: updated.memberships.length,
-      roleCount: updated._count.roles,
-      createdAt: updated.createdAt.toISOString(),
-    },
-    { status: 200 },
-  );
+    return NextResponse.json(
+      {
+        id: updated.id,
+        name: updated.name,
+        address: updated.address,
+        phone: updated.phone,
+        isActive: updated.isActive,
+        memberCount: updated._count.memberships,
+        activeOwnerCount: updated.memberships.length,
+        roleCount: updated._count.roles,
+        createdAt: updated.createdAt.toISOString(),
+      },
+      { status: 200 },
+    );
+  } catch (error) {
+    const mapped = mapPrismaError(error, {
+      notFound: "Toko tidak ditemukan.",
+    });
+    if (mapped) return mapped;
+    throw error;
+  }
 }

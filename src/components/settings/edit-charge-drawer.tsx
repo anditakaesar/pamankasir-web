@@ -305,7 +305,11 @@ function EditChargeDrawerContent({
           {pricingType === "PERCENTAGE" ? (
             <Input
               id="charge-value-pct"
-              label="Persentase (% dari subtotal item)"
+              label={
+                language === "EN"
+                  ? "Percentage (% of subtotal after discount)"
+                  : "Persentase (% dari subtotal setelah diskon)"
+              }
               prefix="%"
               inputMode="numeric"
               placeholder="0"

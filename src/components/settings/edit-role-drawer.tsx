@@ -5,6 +5,7 @@ import { useMemo, useState, type FormEvent } from "react";
 import { PermissionMatrixField } from "@/components/rbac/permission-matrix-field";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Modal } from "@/components/ui/modal";
 import { SlideOverDrawer } from "@/components/ui/slide-over-drawer";
 import { useI18n } from "@/lib/i18n/i18n-provider";
 import { SYSTEM_ROLE_KEYS, type PermissionCode } from "@/lib/rbac/permissions";
@@ -49,6 +50,7 @@ export function EditRoleDrawer({
   );
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+  const [deleteModalOpen, setDeleteModalOpen] = useState(false);
 
   const isLockedOwnerRole =
     isEdit && role.systemKey === SYSTEM_ROLE_KEYS.OWNER && !actorIsOwner;
@@ -90,12 +92,8 @@ export function EditRoleDrawer({
     }
   };
 
-  const handleDelete = async () => {
+  const handleConfirmDelete = async () => {
     if (!isEdit || role.isSystem || isSubmitting || formLocked) return;
-    const confirmed = window.confirm(
-      t("roles.deleteConfirm", { name: role.name }),
-    );
-    if (!confirmed) return;
 
     setFormError(null);
     setIsSubmitting(true);
@@ -108,12 +106,15 @@ export function EditRoleDrawer({
       } | null;
 
       if (!res.ok || data?.error) {
+        setDeleteModalOpen(false);
         setFormError(data?.error ?? t("common.networkError"));
         return;
       }
 
+      setDeleteModalOpen(false);
       onDeleted(role.id);
     } catch {
+      setDeleteModalOpen(false);
       setFormError(t("common.networkError"));
     } finally {
       setIsSubmitting(false);
@@ -121,87 +122,127 @@ export function EditRoleDrawer({
   };
 
   return (
-    <SlideOverDrawer
-      open={open}
-      onClose={onClose}
-      title={isEdit ? t("roles.edit") : t("roles.add")}
-      headerActions={
-        isEdit && !role.isSystem && !formLocked ? (
-          <button
-            type="button"
-            onClick={handleDelete}
-            disabled={isSubmitting}
-            aria-label={t("common.delete")}
-            className="inline-flex size-11 cursor-pointer items-center justify-center rounded-xl text-danger transition-colors hover:bg-danger-bg disabled:opacity-50"
-          >
-            <Trash2 className="size-4" aria-hidden="true" />
-          </button>
-        ) : undefined
-      }
-      footer={
-        <>
-          <Button variant="outlined" onClick={onClose} disabled={isSubmitting}>
-            {t("common.cancel")}
-          </Button>
-          {!formLocked ? (
+    <>
+      <SlideOverDrawer
+        open={open}
+        onClose={onClose}
+        title={isEdit ? t("roles.edit") : t("roles.add")}
+        headerActions={
+          isEdit && !role.isSystem && !formLocked ? (
+            <button
+              type="button"
+              onClick={() => setDeleteModalOpen(true)}
+              disabled={isSubmitting}
+              aria-label={t("common.delete")}
+              className="inline-flex size-11 cursor-pointer items-center justify-center rounded-xl text-danger transition-colors hover:bg-danger-bg disabled:opacity-50"
+            >
+              <Trash2 className="size-4" aria-hidden="true" />
+            </button>
+          ) : undefined
+        }
+        footer={
+          <>
             <Button
-              type="submit"
-              form="store-role-form"
+              variant="outlined"
+              onClick={onClose}
               disabled={isSubmitting}
             >
-              {isSubmitting ? t("common.saving") : t("common.save")}
+              {t("common.cancel")}
             </Button>
-          ) : null}
-        </>
-      }
-    >
-      <form
-        id="store-role-form"
-        onSubmit={handleSubmit}
-        className="flex flex-col gap-4"
+            {!formLocked ? (
+              <Button
+                type="submit"
+                form="store-role-form"
+                disabled={isSubmitting}
+              >
+                {isSubmitting ? t("common.saving") : t("common.save")}
+              </Button>
+            ) : null}
+          </>
+        }
       >
-        {formError ? (
-          <div
-            role="alert"
-            className="rounded-xl border border-danger/25 bg-danger-bg px-3.5 py-2.5 text-sm font-medium text-danger"
-          >
-            {formError}
-          </div>
-        ) : null}
+        <form
+          id="store-role-form"
+          onSubmit={handleSubmit}
+          className="flex flex-col gap-4"
+        >
+          {formError ? (
+            <div
+              role="alert"
+              className="rounded-xl border border-danger/25 bg-danger-bg px-3.5 py-2.5 text-sm font-medium text-danger"
+            >
+              {formError}
+            </div>
+          ) : null}
 
-        {isLockedOwnerRole ? (
-          <p className="rounded-xl border border-border-subtle bg-surface-subtle px-3.5 py-2.5 text-xs text-ink-secondary">
-            {t("roles.ownerRoleLockedHint")}
-          </p>
-        ) : !actorIsOwner ? (
-          <p className="rounded-xl border border-border-subtle bg-surface-subtle px-3.5 py-2.5 text-xs text-ink-secondary">
-            {t("roles.unheldPermHint")}
-          </p>
-        ) : null}
+          {isLockedOwnerRole ? (
+            <p className="rounded-xl border border-border-subtle bg-surface-subtle px-3.5 py-2.5 text-xs text-ink-secondary">
+              {t("roles.ownerRoleLockedHint")}
+            </p>
+          ) : !actorIsOwner ? (
+            <p className="rounded-xl border border-border-subtle bg-surface-subtle px-3.5 py-2.5 text-xs text-ink-secondary">
+              {t("roles.unheldPermHint")}
+            </p>
+          ) : null}
 
-        <Input
-          id="store-role-name"
-          label={t("roles.name")}
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          required
-          minLength={2}
-          disabled={isSubmitting || formLocked}
-        />
-
-        <div className="flex flex-col gap-2">
-          <p className="text-sm font-medium text-ink-primary">
-            {t("roles.permissions")}
-          </p>
-          <PermissionMatrixField
-            selectedCodes={permissionCodes}
-            onChange={setPermissionCodes}
-            targetSystemKey={isEdit ? role.systemKey : null}
-            disabled={isSubmitting || formLocked}
-            actorPermissionSet={actorIsOwner ? undefined : actorPermSet}
+          <Input
+            id="store-role-name"
+            label={t("roles.name")}
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            required
+            minLength={2}
+            maxLength={60}
+            disabled={isSubmitting || formLocked || (isEdit && role.isSystem)}
           />
-        </div>
-      </form>
-    </SlideOverDrawer>
+
+          <div className="flex flex-col gap-2">
+            <p className="text-sm font-medium text-ink-primary">
+              {t("roles.permissions")}
+            </p>
+            <PermissionMatrixField
+              selectedCodes={permissionCodes}
+              onChange={setPermissionCodes}
+              targetSystemKey={isEdit ? role.systemKey : null}
+              disabled={isSubmitting || formLocked}
+              actorPermissionSet={actorIsOwner ? undefined : actorPermSet}
+            />
+          </div>
+        </form>
+      </SlideOverDrawer>
+
+      <Modal
+        open={deleteModalOpen && isEdit}
+        onClose={() => {
+          if (!isSubmitting) setDeleteModalOpen(false);
+        }}
+        title={t("common.delete")}
+        description={
+          isEdit ? t("roles.deleteConfirm", { name: role.name }) : undefined
+        }
+        footer={
+          <>
+            <Button
+              variant="outlined"
+              onClick={() => setDeleteModalOpen(false)}
+              disabled={isSubmitting}
+            >
+              {t("common.cancel")}
+            </Button>
+            <Button
+              variant="destructive"
+              onClick={handleConfirmDelete}
+              disabled={isSubmitting}
+            >
+              {isSubmitting ? t("common.saving") : t("common.delete")}
+            </Button>
+          </>
+        }
+      >
+        <p className="text-sm text-ink-secondary">
+          {isEdit ? t("roles.deleteConfirm", { name: role.name }) : ""}
+        </p>
+      </Modal>
+    </>
   );
 }

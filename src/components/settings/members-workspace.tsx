@@ -11,7 +11,7 @@ import { SearchInput } from "@/components/ui/search-input";
 import { useToast } from "@/components/ui/toast";
 import { cn } from "@/lib/format";
 import { useI18n } from "@/lib/i18n/i18n-provider";
-import { SYSTEM_ROLE_KEYS } from "@/lib/rbac/permissions";
+import { SYSTEM_ROLE_KEYS, type PermissionCode } from "@/lib/rbac/permissions";
 import type {
   StoreMemberDto,
   StoreRoleDto,
@@ -21,16 +21,22 @@ export interface MembersWorkspaceProps {
   initialMembers: StoreMemberDto[];
   roles: StoreRoleDto[];
   actorIsOwner: boolean;
+  actorPermissions: readonly PermissionCode[];
 }
 
 export function MembersWorkspace({
   initialMembers,
   roles,
   actorIsOwner,
+  actorPermissions,
 }: MembersWorkspaceProps) {
   const router = useRouter();
   const { showToast } = useToast();
   const { t } = useI18n();
+  const actorPermSet = useMemo(
+    () => new Set<PermissionCode>(actorPermissions),
+    [actorPermissions],
+  );
 
   const [members, setMembers] = useState<StoreMemberDto[]>(initialMembers);
   const [search, setSearch] = useState("");
@@ -139,7 +145,12 @@ export function MembersWorkspace({
             const targetIsOwner = member.roles.some(
               (r) => r.systemKey === SYSTEM_ROLE_KEYS.OWNER,
             );
-            const canEdit = actorIsOwner || !targetIsOwner;
+            const hasUnheldRole =
+              !actorIsOwner &&
+              member.roles.some((r) =>
+                r.permissionCodes.some((code) => !actorPermSet.has(code)),
+              );
+            const canEdit = actorIsOwner || (!targetIsOwner && !hasUnheldRole);
 
             return (
               <article
@@ -155,7 +166,11 @@ export function MembersWorkspace({
                       {member.name || "—"}
                     </h2>
                     <Badge variant={isActive ? "success" : "danger"}>
-                      {isActive ? t("common.active") : t("common.inactive")}
+                      {!member.userIsActive
+                        ? t("members.statusPlatformSuspended")
+                        : !member.membershipIsActive
+                          ? t("members.statusStoreInactive")
+                          : t("common.active")}
                     </Badge>
                   </div>
                   <p className="mt-0.5 truncate text-xs text-ink-muted">
@@ -204,6 +219,7 @@ export function MembersWorkspace({
         member={editingMember}
         roles={roles}
         actorIsOwner={actorIsOwner}
+        actorPermissions={actorPermissions}
         onClose={() => setDrawerOpen(false)}
         onSaved={handleSaved}
       />

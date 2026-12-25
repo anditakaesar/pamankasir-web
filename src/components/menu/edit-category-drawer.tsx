@@ -11,7 +11,11 @@ import { SlideOverDrawer } from "@/components/ui/slide-over-drawer";
 import { useToast } from "@/components/ui/toast";
 import { cn, formatIdr } from "@/lib/format";
 import { useI18n } from "@/lib/i18n/i18n-provider";
-import { formatIntegerInput } from "@/lib/menu/schemas";
+import {
+  createCategorySchema,
+  formatIntegerInput,
+  updateCategorySchema,
+} from "@/lib/menu/schemas";
 import type { CategoryAdminDto } from "@/lib/menu/types";
 import {
   CATEGORY_ICON_OPTIONS,
@@ -77,12 +81,22 @@ function EditCategoryDrawerContent({
   const handleSave = async () => {
     setFormError(null);
     const trimmedName = name.trim();
-    if (!trimmedName) {
-      setFormError("Nama kategori wajib diisi.");
+    const normalizedOrder = Math.max(1, sortOrder || 1);
+    const candidate = {
+      name: trimmedName,
+      sortOrder: normalizedOrder,
+      iconKey,
+      colorTone,
+    };
+    const schema = isEdit ? updateCategorySchema : createCategorySchema;
+    const precheck = schema.safeParse(candidate);
+    if (!precheck.success) {
+      setFormError(
+        precheck.error.issues[0]?.message ?? "Data kategori tidak valid.",
+      );
       return;
     }
 
-    const normalizedOrder = Math.max(1, sortOrder || 1);
     setIsSaving(true);
     try {
       if (isEdit) {

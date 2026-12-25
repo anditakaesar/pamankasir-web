@@ -106,7 +106,7 @@ describe("charge schemas & rules", () => {
         value: 10,
         autoApply: true,
       }),
-    ).toBe("Persentase • 10% dari subtotal • Otomatis");
+    ).toBe("Persentase • 10% dari subtotal setelah diskon • Otomatis");
 
     expect(
       formatChargeAdminSubtitle({

@@ -80,6 +80,8 @@ export const messagesId = {
   "auth.showPassword": "Tampilkan kata sandi",
   "auth.hidePassword": "Sembunyikan kata sandi",
   "auth.errorInvalid": "Email atau kata sandi tidak valid.",
+  "auth.rateLimited":
+    "Terlalu banyak percobaan masuk yang gagal. Silakan coba lagi dalam beberapa menit.",
   "auth.demoTitle": "Akun Demo",
   "auth.footerNote": "Akses lokal & cloud • Struk Thermal 58mm",
   "auth.accessDeniedTitle": "Akses Ditolak",
@@ -144,6 +146,8 @@ export const messagesId = {
   "pos.proceedPay": "Lanjut Bayar",
   "pos.pay": "Bayar",
   "pos.removedFromCart": "{name} dihapus dari pesanan.",
+  "pos.itemUnavailableEdit":
+    "{name} sudah tidak tersedia atau dinonaktifkan. Hapus item ini dari pesanan.",
   "pos.cartCleared": "Pesanan dikosongkan.",
   "pos.clearCartTitle": "Kosongkan pesanan?",
   "pos.clearCartDesc":
@@ -283,7 +287,7 @@ export const messagesId = {
   // Settings Hub & Sub-pages
   "settings.activeSession": "Sesi aktif",
   "settings.activeSessionWithEmail": "{email} • Sesi aktif",
-  "settings.chargesSubtitle": "{count} aturan dikonfigurasi",
+  "settings.chargesSubtitle": "{count} aturan aktif",
   "settings.printerSubtitle": "Cetak Browser aktif",
   "settings.printerSubtitleBluetooth": "Web Bluetooth (ESC/POS)",
   "settings.printerSubtitleUsb": "WebUSB (ESC/POS)",
@@ -548,10 +552,15 @@ export const messagesId = {
   "members.passwordEditHint": "Kosongkan jika tidak ingin mengubah kata sandi.",
   "members.roles": "Peran yang Diberikan",
   "members.statusActive": "Akun Aktif",
+  "members.membershipActive": "Keanggotaan Toko Aktif",
+  "members.statusStoreInactive": "Nonaktif Toko",
+  "members.statusPlatformSuspended": "Ditangguhkan Platform",
   "members.saved": "Data pengguna berhasil disimpan.",
   "members.created": "Pengguna baru berhasil ditambahkan.",
   "members.ownerLockedHint":
     "Hanya Owner yang dapat mengubah akun Owner atau menetapkan peran Owner.",
+  "members.unheldRoleLockedHint":
+    "Anda hanya dapat mengelola pengguna dan menetapkan peran dengan hak akses yang Anda miliki.",
   "members.empty": "Belum ada pengguna terdaftar di toko ini.",
   "roles.title": "Peran & Hak Akses",
   "roles.subtitle":

@@ -64,4 +64,11 @@ describe("wib-date", () => {
       "23 Dec 2026 • 09:30 WIB",
     );
   });
+
+  test("returns fallback for invalid date strings", () => {
+    expect(formatWibTime("invalid")).toBe("-");
+    expect(formatWibIsoMinutes("invalid")).toBe("-");
+    expect(formatWibReceiptDateTime("invalid")).toBe("-");
+    expect(formatWibDisplayDateTime("invalid")).toBe("-");
+  });
 });

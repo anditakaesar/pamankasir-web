@@ -341,6 +341,7 @@ export function StoresWorkspace({ initialStores }: StoresWorkspaceProps) {
             onChange={(e) => setName(e.target.value)}
             required
             minLength={2}
+            maxLength={100}
             disabled={isSubmitting}
           />
 
@@ -349,6 +350,7 @@ export function StoresWorkspace({ initialStores }: StoresWorkspaceProps) {
             label={t("admin.storeAddress")}
             value={address}
             onChange={(e) => setAddress(e.target.value)}
+            maxLength={240}
             disabled={isSubmitting}
           />
 
@@ -357,6 +359,7 @@ export function StoresWorkspace({ initialStores }: StoresWorkspaceProps) {
             label={t("admin.storePhone")}
             value={phone}
             onChange={(e) => setPhone(e.target.value)}
+            maxLength={40}
             disabled={isSubmitting}
           />
 
@@ -373,6 +376,7 @@ export function StoresWorkspace({ initialStores }: StoresWorkspaceProps) {
                 onChange={(e) => setOwnerName(e.target.value)}
                 required
                 minLength={2}
+                maxLength={100}
                 disabled={isSubmitting}
               />
 
@@ -383,6 +387,7 @@ export function StoresWorkspace({ initialStores }: StoresWorkspaceProps) {
                 value={ownerEmail}
                 onChange={(e) => setOwnerEmail(e.target.value)}
                 required
+                maxLength={254}
                 disabled={isSubmitting}
               />
 
@@ -395,6 +400,7 @@ export function StoresWorkspace({ initialStores }: StoresWorkspaceProps) {
                 onChange={(e) => setOwnerPassword(e.target.value)}
                 required
                 minLength={8}
+                maxLength={128}
                 disabled={isSubmitting}
               />
             </div>

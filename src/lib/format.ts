@@ -6,7 +6,8 @@ export function cn(...inputs: ClassValue[]) {
 }
 
 export function formatIdr(amount: number): string {
-  const rounded = Math.round(amount);
+  const safe = Number.isFinite(amount) ? amount : 0;
+  const rounded = Math.round(safe);
   const absFormatted = Math.abs(rounded)
     .toString()
     .replace(/\B(?=(\d{3})+(?!\d))/g, ".");
@@ -14,7 +15,8 @@ export function formatIdr(amount: number): string {
 }
 
 export function formatIdrCompact(amount: number): string {
-  const rounded = Math.round(amount);
+  const safe = Number.isFinite(amount) ? amount : 0;
+  const rounded = Math.round(safe);
   const sign = rounded < 0 ? "-" : "";
   const abs = Math.abs(rounded);
 
@@ -66,7 +68,16 @@ export function generateUuidV4(): string {
   }
 
   const bytes = new Uint8Array(16);
-  globalThis.crypto.getRandomValues(bytes);
+  if (
+    typeof globalThis.crypto !== "undefined" &&
+    typeof globalThis.crypto.getRandomValues === "function"
+  ) {
+    globalThis.crypto.getRandomValues(bytes);
+  } else {
+    for (let i = 0; i < 16; i += 1) {
+      bytes[i] = Math.floor(Math.random() * 256);
+    }
+  }
   bytes[6] = (bytes[6] & 0x0f) | 0x40; // version 4
   bytes[8] = (bytes[8] & 0x3f) | 0x80; // variant 10
 

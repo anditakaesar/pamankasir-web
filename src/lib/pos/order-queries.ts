@@ -104,6 +104,13 @@ export async function getOrdersListAndKpis({
 
   const safeTake = Math.min(Math.max(1, take), 50);
 
+  const validCursor = cursor
+    ? await prisma.order.findFirst({
+        where: { id: cursor, storeId },
+        select: { id: true },
+      })
+    : null;
+
   const [kpiAgg, rawOrders] = await Promise.all([
     prisma.order.aggregate({
       where: kpiWhere,
@@ -118,7 +125,7 @@ export async function getOrdersListAndKpis({
       },
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
       take: safeTake + 1,
-      ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
+      ...(validCursor ? { cursor: { id: validCursor.id }, skip: 1 } : {}),
     }),
   ]);
 

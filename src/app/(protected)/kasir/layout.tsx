@@ -21,7 +21,11 @@ export default async function KasirLayout({
   const charges = await getPosCharges(session.storeId);
 
   return (
-    <CartProvider storeId={session.storeId} charges={charges}>
+    <CartProvider
+      key={session.storeId}
+      storeId={session.storeId}
+      charges={charges}
+    >
       {children}
     </CartProvider>
   );

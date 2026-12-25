@@ -1,5 +1,12 @@
 import { describe, expect, test } from "bun:test";
-import { calculateLineUnitPrice, calculateOrderBreakdown } from "../pricing";
+import { createOrderSchema, MAX_OPEN_CHARGE_ENTRIES } from "../order-schemas";
+import {
+  calculateLineUnitPrice,
+  calculateOrderBreakdown,
+  findOrderMoneyOverflow,
+  isValidInt4Money,
+  MAX_INT4,
+} from "../pricing";
 import type { PosCharge } from "../types";
 
 const charges: PosCharge[] = [
@@ -129,6 +136,37 @@ describe("calculateOrderBreakdown", () => {
     expect(withOpen.grandTotalIdr).toBe(42000);
   });
 
+  test("clamps out-of-range PERCENTAGE charge rate to 0..100", () => {
+    const result = calculateOrderBreakdown({
+      items: [{ unitPriceIdr: 10000, qty: 1 }],
+      discountIdr: 0,
+      charges: [
+        {
+          id: "over",
+          name: "Over",
+          pricingType: "PERCENTAGE",
+          value: 250,
+          autoApply: true,
+          isActive: true,
+          sortOrder: 1,
+        },
+        {
+          id: "under",
+          name: "Under",
+          pricingType: "PERCENTAGE",
+          value: -20,
+          autoApply: true,
+          isActive: true,
+          sortOrder: 2,
+        },
+      ],
+      appliedChargeIds: ["over", "under"],
+      openChargeAmounts: {},
+    });
+    expect(result.appliedCharges.map((c) => c.amountIdr)).toEqual([10000, 0]);
+    expect(result.grandTotalIdr).toBe(20000);
+  });
+
   test("returns all zeros for empty cart even if fixed charges are selected", () => {
     const result = calculateOrderBreakdown({
       items: [],
@@ -147,5 +185,87 @@ describe("calculateOrderBreakdown", () => {
       chargesTotalIdr: 0,
       grandTotalIdr: 0,
     });
+  });
+});
+
+describe("INT4 money bounds & createOrderSchema", () => {
+  test("isValidInt4Money accepts 0..MAX_INT4 integers and rejects overflow", () => {
+    expect(isValidInt4Money(0)).toBe(true);
+    expect(isValidInt4Money(MAX_INT4)).toBe(true);
+    expect(isValidInt4Money(MAX_INT4 + 1)).toBe(false);
+    expect(isValidInt4Money(-1)).toBe(false);
+    expect(isValidInt4Money(Number.NaN)).toBe(false);
+    expect(isValidInt4Money(100.5)).toBe(false);
+  });
+
+  test("findOrderMoneyOverflow detects line and grand total overflow", () => {
+    const lineOverflow = findOrderMoneyOverflow({
+      lines: [{ unitPriceIdr: 100_000_000, lineTotalIdr: 99_900_000_000 }],
+      breakdown: {
+        subtotalIdr: 99_900_000_000,
+        discountIdr: 0,
+        chargesTotalIdr: 0,
+        grandTotalIdr: 99_900_000_000,
+        appliedCharges: [],
+      },
+    });
+    expect(lineOverflow).not.toBeNull();
+
+    const valid = findOrderMoneyOverflow({
+      lines: [{ unitPriceIdr: 25_000, lineTotalIdr: 50_000 }],
+      breakdown: {
+        subtotalIdr: 50_000,
+        discountIdr: 50_000,
+        chargesTotalIdr: 0,
+        grandTotalIdr: 0,
+        appliedCharges: [],
+      },
+      cashReceivedIdr: 0,
+      changeDueIdr: 0,
+    });
+    expect(valid).toBeNull();
+  });
+
+  test("createOrderSchema enforces MAX_INT4 and openChargeAmounts key cap", () => {
+    const base = {
+      idempotencyKey: "11111111-1111-4111-8111-111111111111",
+      orderType: "DINE_IN" as const,
+      discountIdr: 0,
+      paymentMethod: "CASH" as const,
+      cashReceivedIdr: 0,
+      expectedGrandTotalIdr: 0,
+      items: [{ menuItemId: "item-1", selectedOptionIds: [], qty: 1 }],
+      appliedChargeIds: [],
+      openChargeAmounts: {},
+    };
+
+    expect(createOrderSchema.safeParse(base).success).toBe(true);
+    expect(
+      createOrderSchema.safeParse({ ...base, discountIdr: MAX_INT4 + 1 })
+        .success,
+    ).toBe(false);
+    expect(
+      createOrderSchema.safeParse({
+        ...base,
+        cashReceivedIdr: MAX_INT4 + 1,
+      }).success,
+    ).toBe(false);
+    expect(
+      createOrderSchema.safeParse({
+        ...base,
+        expectedGrandTotalIdr: MAX_INT4 + 1,
+      }).success,
+    ).toBe(false);
+
+    const tooManyKeys = Object.fromEntries(
+      Array.from({ length: MAX_OPEN_CHARGE_ENTRIES + 1 }, (_, i) => [
+        `chg-${i}`,
+        1000,
+      ]),
+    );
+    expect(
+      createOrderSchema.safeParse({ ...base, openChargeAmounts: tooManyKeys })
+        .success,
+    ).toBe(false);
   });
 });

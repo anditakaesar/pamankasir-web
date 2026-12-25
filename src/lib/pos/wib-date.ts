@@ -4,8 +4,9 @@ export const WIB_TIMEZONE = "Asia/Jakarta";
 const WIB_OFFSET_MS = 7 * 60 * 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-function toDate(value: Date | string): Date {
-  return value instanceof Date ? value : new Date(value);
+function toDate(value: Date | string): Date | null {
+  const parsed = value instanceof Date ? value : new Date(value);
+  return Number.isNaN(parsed.getTime()) ? null : parsed;
 }
 
 /**
@@ -115,7 +116,9 @@ const EN_SHORT_MONTHS = [
  * Formats timestamp as "09:30" in WIB.
  */
 export function formatWibTime(value: Date | string): string {
-  const { hours, minutes } = getWibDateTimeParts(toDate(value));
+  const date = toDate(value);
+  if (!date) return "-";
+  const { hours, minutes } = getWibDateTimeParts(date);
   return `${pad2(hours)}:${pad2(minutes)}`;
 }
 
@@ -123,9 +126,9 @@ export function formatWibTime(value: Date | string): string {
  * Formats timestamp as "2026-12-23 09:30" in WIB (used in WhatsApp summaries).
  */
 export function formatWibIsoMinutes(value: Date | string): string {
-  const { year, month, day, hours, minutes } = getWibDateTimeParts(
-    toDate(value),
-  );
+  const date = toDate(value);
+  if (!date) return "-";
+  const { year, month, day, hours, minutes } = getWibDateTimeParts(date);
   return `${year}-${pad2(month)}-${pad2(day)} ${pad2(hours)}:${pad2(minutes)}`;
 }
 
@@ -133,9 +136,9 @@ export function formatWibIsoMinutes(value: Date | string): string {
  * Formats timestamp as "23/12/2026 09:30" in WIB (compact for 32-col thermal receipts).
  */
 export function formatWibReceiptDateTime(value: Date | string): string {
-  const { year, month, day, hours, minutes } = getWibDateTimeParts(
-    toDate(value),
-  );
+  const date = toDate(value);
+  if (!date) return "-";
+  const { year, month, day, hours, minutes } = getWibDateTimeParts(date);
   return `${pad2(day)}/${pad2(month)}/${year} ${pad2(hours)}:${pad2(minutes)}`;
 }
 
@@ -146,9 +149,9 @@ export function formatWibDisplayDateTime(
   value: Date | string,
   language: AppLanguage = "ID",
 ): string {
-  const { year, month, day, hours, minutes } = getWibDateTimeParts(
-    toDate(value),
-  );
+  const date = toDate(value);
+  if (!date) return "-";
+  const { year, month, day, hours, minutes } = getWibDateTimeParts(date);
   const months = language === "EN" ? EN_SHORT_MONTHS : ID_SHORT_MONTHS;
   const monthLabel = months[month - 1] ?? pad2(month);
   return `${day} ${monthLabel} ${year} • ${pad2(hours)}:${pad2(minutes)} WIB`;

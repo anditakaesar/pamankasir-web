@@ -43,7 +43,7 @@ export const createMenuItemSchema = z.object({
     .max(50, "Maksimal 50 grup varian per menu.")
     .optional()
     .default([]),
-  imageUrl: z.string().trim().nullable().optional(),
+  imageUrl: z.string().trim().max(512).nullable().optional(),
   isActive: z.boolean().optional().default(true),
 });
 
@@ -73,7 +73,7 @@ export const updateMenuItemSchema = z
       .array(z.string().trim().min(1))
       .max(50, "Maksimal 50 grup varian per menu.")
       .optional(),
-    imageUrl: z.string().trim().nullable().optional(),
+    imageUrl: z.string().trim().max(512).nullable().optional(),
     isActive: z.boolean().optional(),
   })
   .refine((data) => Object.keys(data).length > 0, {
@@ -212,9 +212,30 @@ export const upsertVariantGroupSchema = z
       .max(100, "Maksimal 100 opsi per grup varian."),
   })
   .superRefine((data, ctx) => {
+    const seenOptionIds = new Set<string>();
+    for (const [index, opt] of data.options.entries()) {
+      if (opt.id) {
+        if (seenOptionIds.has(opt.id)) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: ["options", index, "id"],
+            message: "Opsi varian mengandung ID duplikat.",
+          });
+        }
+        seenOptionIds.add(opt.id);
+      }
+    }
+
     if (data.selectionRule === "CUSTOM") {
       const min = data.minSelect ?? 0;
       const max = data.maxSelect ?? null;
+      if (min > data.options.length) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["minSelect"],
+          message: "Min Pilih tidak boleh melebihi jumlah opsi.",
+        });
+      }
       if (max !== null && max < min) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
@@ -260,8 +281,8 @@ export function getVariantRuleSummaryBadge(group: {
   return `${ruleText} • ${group.menuItemCount} menu`;
 }
 
-export function formatIntegerInput(value: string): number {
-  const digits = value.replace(/[^\d]/g, "");
+export function formatIntegerInput(value: string, maxDigits = 12): number {
+  const digits = value.replace(/[^\d]/g, "").slice(0, maxDigits);
   if (!digits) return 0;
   return Number.parseInt(digits, 10);
 }

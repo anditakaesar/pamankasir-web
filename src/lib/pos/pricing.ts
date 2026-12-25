@@ -6,6 +6,73 @@ import type {
   SelectedVariantOption,
 } from "./types";
 
+export const MAX_INT4 = 2_147_483_647;
+
+export function isValidInt4Money(value: number): boolean {
+  return Number.isSafeInteger(value) && value >= 0 && value <= MAX_INT4;
+}
+
+export function findOrderMoneyOverflow(input: {
+  lines: ReadonlyArray<{ unitPriceIdr: number; lineTotalIdr: number }>;
+  breakdown: Pick<
+    PriceBreakdown,
+    | "subtotalIdr"
+    | "discountIdr"
+    | "chargesTotalIdr"
+    | "grandTotalIdr"
+    | "appliedCharges"
+  >;
+  cashReceivedIdr?: number | null;
+  changeDueIdr?: number | null;
+}): string | null {
+  for (const line of input.lines) {
+    if (!isValidInt4Money(line.unitPriceIdr)) {
+      return "Harga satuan item melebihi batas maksimum sistem.";
+    }
+    if (!isValidInt4Money(line.lineTotalIdr)) {
+      return "Total harga baris pesanan melebihi batas maksimum sistem.";
+    }
+  }
+
+  if (!isValidInt4Money(input.breakdown.subtotalIdr)) {
+    return "Subtotal pesanan melebihi batas maksimum sistem.";
+  }
+  if (!isValidInt4Money(input.breakdown.discountIdr)) {
+    return "Diskon pesanan melebihi batas maksimum sistem.";
+  }
+  for (const chg of input.breakdown.appliedCharges) {
+    if (
+      !isValidInt4Money(chg.amountIdr) ||
+      !isValidInt4Money(chg.rateOrValue)
+    ) {
+      return `Nominal biaya tambahan "${chg.name}" melebihi batas maksimum sistem.`;
+    }
+  }
+  if (!isValidInt4Money(input.breakdown.chargesTotalIdr)) {
+    return "Total biaya tambahan melebihi batas maksimum sistem.";
+  }
+  if (!isValidInt4Money(input.breakdown.grandTotalIdr)) {
+    return "Total tagihan melebihi batas maksimum sistem.";
+  }
+
+  if (
+    input.cashReceivedIdr !== null &&
+    input.cashReceivedIdr !== undefined &&
+    !isValidInt4Money(input.cashReceivedIdr)
+  ) {
+    return "Nominal uang tunai diterima melebihi batas maksimum sistem.";
+  }
+  if (
+    input.changeDueIdr !== null &&
+    input.changeDueIdr !== undefined &&
+    !isValidInt4Money(input.changeDueIdr)
+  ) {
+    return "Nominal kembalian melebihi batas maksimum sistem.";
+  }
+
+  return null;
+}
+
 export function calculateLineUnitPrice(
   basePriceIdr: number,
   selectedOptions: Pick<SelectedVariantOption, "priceDeltaIdr">[],
@@ -65,7 +132,12 @@ export function calculateOrderBreakdown({
     let rateOrValue = Math.round(charge.value);
 
     if (charge.pricingType === "PERCENTAGE") {
-      amountIdr = Math.round((taxableBaseIdr * charge.value) / 100);
+      const clampedRate = Math.min(
+        100,
+        Math.max(0, Number.isFinite(charge.value) ? charge.value : 0),
+      );
+      rateOrValue = Math.round(clampedRate);
+      amountIdr = Math.round((taxableBaseIdr * clampedRate) / 100);
     } else if (charge.pricingType === "FIXED") {
       amountIdr = Math.max(0, Math.round(charge.value));
     } else if (charge.pricingType === "OPEN") {

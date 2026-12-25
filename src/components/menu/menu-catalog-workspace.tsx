@@ -123,15 +123,25 @@ export function MenuCatalogWorkspace({
             row.id === item.id ? { ...row, isActive: item.isActive } : row,
           ),
         );
-        showToast(data?.error ?? "Gagal mengubah status menu.", "error");
+        showToast(
+          data?.error ??
+            (isEn
+              ? "Failed to update item status."
+              : "Gagal mengubah status menu."),
+          "error",
+        );
         return;
       }
 
       setItems((prev) => prev.map((row) => (row.id === data.id ? data : row)));
       showToast(
         nextActive
-          ? `"${item.name}" aktif di Kasir.`
-          : `"${item.name}" disembunyikan dari Kasir.`,
+          ? isEn
+            ? `"${item.name}" is now active in Register.`
+            : `"${item.name}" aktif di Kasir.`
+          : isEn
+            ? `"${item.name}" is now hidden from Register.`
+            : `"${item.name}" disembunyikan dari Kasir.`,
         "success",
       );
       router.refresh();
@@ -141,7 +151,12 @@ export function MenuCatalogWorkspace({
           row.id === item.id ? { ...row, isActive: item.isActive } : row,
         ),
       );
-      showToast("Terjadi gangguan jaringan. Status dikembalikan.", "error");
+      showToast(
+        isEn
+          ? "Network error. Status reverted."
+          : "Terjadi gangguan jaringan. Status dikembalikan.",
+        "error",
+      );
     } finally {
       setPendingToggleIds((prev) => {
         const next = new Set(prev);
@@ -331,8 +346,12 @@ export function MenuCatalogWorkspace({
                         </span>
                         {" • "}
                         {item.variantGroupCount > 0
-                          ? `${item.variantGroupCount} varian`
-                          : "Tanpa varian"}
+                          ? isEn
+                            ? `${item.variantGroupCount} variant(s)`
+                            : `${item.variantGroupCount} varian`
+                          : isEn
+                            ? "No variants"
+                            : "Tanpa varian"}
                       </p>
                     </div>
 
@@ -343,13 +362,19 @@ export function MenuCatalogWorkspace({
                           handleToggleActive(item, checked)
                         }
                         disabled={!canToggleStatus || isToggling}
-                        aria-label={`Aktifkan ${item.name} di Kasir`}
+                        aria-label={
+                          isEn
+                            ? `Enable ${item.name} in Register`
+                            : `Aktifkan ${item.name} di Kasir`
+                        }
                       />
                       {canManageMenu ? (
                         <button
                           type="button"
                           onClick={() => openEditDrawer(item)}
-                          aria-label={`Ubah ${item.name}`}
+                          aria-label={
+                            isEn ? `Edit ${item.name}` : `Ubah ${item.name}`
+                          }
                           className="inline-flex size-11 cursor-pointer items-center justify-center rounded-full bg-surface-subtle text-ink-secondary transition-colors hover:bg-active-pill hover:text-on-primary-container focus-visible:outline-2 focus-visible:outline-primary"
                         >
                           <Pencil className="size-4" aria-hidden="true" />
@@ -430,7 +455,10 @@ export function MenuCatalogWorkspace({
                                   {item.name}
                                 </p>
                                 <p className="max-w-xs truncate text-xs text-ink-secondary">
-                                  {item.description || "Tanpa deskripsi"}
+                                  {item.description ||
+                                    (isEn
+                                      ? "No description"
+                                      : "Tanpa deskripsi")}
                                 </p>
                               </div>
                             </div>
@@ -450,8 +478,12 @@ export function MenuCatalogWorkspace({
                           </td>
                           <td className="px-4 py-3.5 text-sm whitespace-nowrap text-ink-secondary">
                             {item.variantGroupCount > 0
-                              ? `${item.variantGroupCount} grup varian`
-                              : "Tanpa varian"}
+                              ? isEn
+                                ? `${item.variantGroupCount} variant group(s)`
+                                : `${item.variantGroupCount} grup varian`
+                              : isEn
+                                ? "No variants"
+                                : "Tanpa varian"}
                           </td>
                           <td className="px-4 py-3.5">
                             <Badge
@@ -470,7 +502,11 @@ export function MenuCatalogWorkspace({
                                   handleToggleActive(item, checked)
                                 }
                                 disabled={!canToggleStatus || isToggling}
-                                aria-label={`Aktifkan ${item.name} di Kasir`}
+                                aria-label={
+                                  isEn
+                                    ? `Enable ${item.name} in Register`
+                                    : `Aktifkan ${item.name} di Kasir`
+                                }
                               />
                             </div>
                           </td>
@@ -480,7 +516,11 @@ export function MenuCatalogWorkspace({
                                 <button
                                   type="button"
                                   onClick={() => openEditDrawer(item)}
-                                  aria-label={`Ubah ${item.name}`}
+                                  aria-label={
+                                    isEn
+                                      ? `Edit ${item.name}`
+                                      : `Ubah ${item.name}`
+                                  }
                                   className="inline-flex size-11 cursor-pointer items-center justify-center rounded-xl bg-surface-subtle text-ink-secondary transition-colors hover:bg-active-pill hover:text-on-primary-container focus-visible:outline-2 focus-visible:outline-primary"
                                 >
                                   <Pencil

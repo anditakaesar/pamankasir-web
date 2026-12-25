@@ -417,7 +417,7 @@ export function CartProvider({
     charges,
     createInitialCartState,
   );
-  const hydratedRef = useRef(false);
+  const hydratedKeyRef = useRef<string | null>(null);
 
   useEffect(() => {
     try {
@@ -432,12 +432,12 @@ export function CartProvider({
     } catch {
       // Ignore corrupt sessionStorage entries
     } finally {
-      hydratedRef.current = true;
+      hydratedKeyRef.current = storageKey;
     }
   }, [storageKey, charges]);
 
   useEffect(() => {
-    if (!hydratedRef.current) return;
+    if (hydratedKeyRef.current !== storageKey) return;
     try {
       window.sessionStorage.setItem(storageKey, JSON.stringify(state));
     } catch {

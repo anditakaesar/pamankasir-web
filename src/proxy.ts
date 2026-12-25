@@ -1,30 +1,30 @@
 import NextAuth from "next-auth";
 import { NextResponse } from "next/server";
-import { authConfig } from "@/lib/auth.config";
+import { authConfig, STORE_PROTECTED_PREFIXES } from "@/lib/auth.config";
+import { isSameOriginMutation } from "@/lib/security/csrf";
 
 const { auth } = NextAuth(authConfig);
-
-const STORE_PREFIXES = [
-  "/kasir",
-  "/pesanan",
-  "/menu",
-  "/pengaturan",
-  "/sales",
-  "/no-access",
-];
 
 function isAdminPath(pathname: string): boolean {
   return pathname === "/admin" || pathname.startsWith("/admin/");
 }
 
 function isStorePath(pathname: string): boolean {
-  return STORE_PREFIXES.some(
+  return STORE_PROTECTED_PREFIXES.some(
     (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
   );
 }
 
 export const proxy = auth((request) => {
   const { pathname, search } = request.nextUrl;
+
+  if (pathname.startsWith("/api/") && !isSameOriginMutation(request)) {
+    return NextResponse.json(
+      { error: "Permintaan lintas situs ditolak." },
+      { status: 403 },
+    );
+  }
+
   const user = request.auth?.user;
   const isSuperAdmin = Boolean(user?.id && user.isSuperAdmin === true);
   const isStoreUser = Boolean(

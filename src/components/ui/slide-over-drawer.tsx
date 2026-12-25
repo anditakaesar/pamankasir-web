@@ -1,9 +1,16 @@
 "use client";
 
 import { ArrowLeft, X } from "lucide-react";
-import { useEffect, useId, type ReactNode } from "react";
+import { useEffect, useId, useRef, type ReactNode } from "react";
 import { cn } from "@/lib/format";
 import { useI18n } from "@/lib/i18n/i18n-provider";
+import {
+  focusInitialOverlayElement,
+  isTopOverlay,
+  popOverlay,
+  pushOverlay,
+  trapFocusInContainer,
+} from "./overlay-stack";
 
 export interface SlideOverDrawerProps {
   open: boolean;
@@ -45,21 +52,36 @@ export function SlideOverDrawer({
   const { t } = useI18n();
   const titleId = useId();
   const descId = useId();
+  const panelRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
     if (!open) return;
 
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
+    const overlayId = Symbol("drawer");
+    const previouslyFocused =
+      document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null;
+    pushOverlay(overlayId);
+    focusInitialOverlayElement(panelRef.current);
 
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (!isTopOverlay(overlayId)) return;
+      if (e.key === "Escape") {
+        e.stopPropagation();
+        onClose();
+      } else if (e.key === "Tab") {
+        trapFocusInContainer(e, panelRef.current);
+      }
     };
     window.addEventListener("keydown", handleKeyDown);
 
     return () => {
-      document.body.style.overflow = prevOverflow;
+      popOverlay(overlayId);
       window.removeEventListener("keydown", handleKeyDown);
+      if (previouslyFocused && previouslyFocused.isConnected) {
+        previouslyFocused.focus();
+      }
     };
   }, [open, onClose]);
 
@@ -86,8 +108,10 @@ export function SlideOverDrawer({
         aria-hidden="true"
       />
       <aside
+        ref={panelRef}
+        tabIndex={-1}
         className={cn(
-          "relative z-10 flex w-full flex-col overflow-hidden bg-surface",
+          "relative z-10 flex w-full flex-col overflow-hidden bg-surface focus:outline-none",
           isSheet
             ? "max-h-[92dvh] rounded-t-3xl border-t border-border-subtle shadow-2xl md:h-full md:max-h-none md:rounded-none md:border-t-0 md:border-l"
             : "h-dvh border-0 shadow-none md:h-full md:border-l md:border-border-subtle md:shadow-2xl",

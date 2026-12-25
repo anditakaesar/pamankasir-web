@@ -9,7 +9,10 @@ import { Modal } from "@/components/ui/modal";
 import { SlideOverDrawer } from "@/components/ui/slide-over-drawer";
 import { useToast } from "@/components/ui/toast";
 import { useI18n } from "@/lib/i18n/i18n-provider";
-import { formatIntegerInput } from "@/lib/menu/schemas";
+import {
+  formatIntegerInput,
+  upsertVariantGroupSchema,
+} from "@/lib/menu/schemas";
 import type { VariantGroupAdminDto } from "@/lib/menu/types";
 import type { PosSelectionRule } from "@/lib/pos/types";
 
@@ -169,12 +172,22 @@ function EditVariantDrawerContent({
           );
           return;
         }
-        if (parsedMax < resolvedMin) {
-          setFormError("Maks Pilih tidak boleh lebih kecil dari Min Pilih.");
-          return;
-        }
         resolvedMax = parsedMax;
       }
+    }
+
+    const precheck = upsertVariantGroupSchema.safeParse({
+      name: name.trim(),
+      selectionRule,
+      minSelect: selectionRule === "CUSTOM" ? resolvedMin : 0,
+      maxSelect: selectionRule === "CUSTOM" ? resolvedMax : null,
+      options: cleanedOptions,
+    });
+    if (!precheck.success) {
+      setFormError(
+        precheck.error.issues[0]?.message ?? "Data grup varian tidak valid.",
+      );
+      return;
     }
 
     setIsSaving(true);
@@ -380,7 +393,7 @@ function EditVariantDrawerContent({
                 type="button"
                 onClick={handleAddOption}
                 disabled={isSaving}
-                className="inline-flex min-h-9 cursor-pointer items-center gap-1 rounded-full bg-active-pill px-3.5 text-xs font-semibold text-on-primary-container transition-colors hover:bg-primary-container focus-visible:outline-2 focus-visible:outline-primary disabled:opacity-50"
+                className="inline-flex min-h-11 cursor-pointer items-center gap-1 rounded-full bg-active-pill px-3.5 text-xs font-semibold text-on-primary-container transition-colors hover:bg-primary-container focus-visible:outline-2 focus-visible:outline-primary disabled:opacity-50"
               >
                 <Plus className="size-3.5" aria-hidden="true" />
                 {isEn ? "Add Option" : "Tambah Opsi"}

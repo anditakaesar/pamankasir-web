@@ -80,7 +80,8 @@ export async function POST(request: NextRequest) {
     });
   });
 
-  revalidatePath("/kasir");
+  revalidatePath("/kasir", "layout");
+  revalidatePath("/pengaturan");
   revalidatePath("/pengaturan/biaya-tambahan");
 
   return NextResponse.json(toChargeAdminDto(created), { status: 201 });

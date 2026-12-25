@@ -1,12 +1,22 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { requireApiPermission } from "@/lib/auth-guard";
 import { prisma } from "@/lib/db";
+import { mapPrismaError } from "@/lib/db/prisma-errors";
 import { CATEGORY_ADMIN_INCLUDE, toCategoryAdminDto } from "@/lib/menu/queries";
 import { revalidateCatalogPaths } from "@/lib/menu/revalidate";
 import {
   computeNormalizedCategoryOrder,
   updateCategorySchema,
 } from "@/lib/menu/schemas";
+
+class CategoryRouteError extends Error {
+  readonly status: number;
+
+  constructor(status: number, message: string) {
+    super(message);
+    this.status = status;
+  }
+}
 
 export async function PATCH(
   request: NextRequest,
@@ -19,17 +29,6 @@ export async function PATCH(
   const { session } = guard;
 
   const { id } = await context.params;
-  const existing = await prisma.category.findFirst({
-    where: { id, storeId: session.storeId },
-    select: { id: true, sortOrder: true },
-  });
-
-  if (!existing) {
-    return NextResponse.json(
-      { error: "Kategori tidak ditemukan." },
-      { status: 404 },
-    );
-  }
 
   let body: unknown;
   try {
@@ -54,53 +53,78 @@ export async function PATCH(
 
   const input = parsed.data;
 
-  const updatedCategories = await prisma.$transaction(async (tx) => {
-    await tx.category.update({
-      where: { id },
-      data: {
-        ...(input.name !== undefined ? { name: input.name } : {}),
-        ...(input.iconKey !== undefined ? { iconKey: input.iconKey } : {}),
-        ...(input.colorTone !== undefined
-          ? { colorTone: input.colorTone }
-          : {}),
-      },
-    });
+  try {
+    const updatedCategories = await prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT 1 FROM "Store" WHERE "id" = ${session.storeId} FOR UPDATE`;
 
-    if (input.sortOrder !== undefined) {
-      const all = await tx.category.findMany({
-        where: { storeId: session.storeId },
-        orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
+      const existing = await tx.category.findFirst({
+        where: { id, storeId: session.storeId },
         select: { id: true },
       });
 
-      const normalizedIds = computeNormalizedCategoryOrder(
-        all.map((c) => c.id),
-        id,
-        input.sortOrder,
-      );
+      if (!existing) {
+        throw new CategoryRouteError(404, "Kategori tidak ditemukan.");
+      }
 
-      await Promise.all(
-        normalizedIds.map((catId, index) =>
-          tx.category.update({
-            where: { id: catId },
-            data: { sortOrder: index + 1 },
-          }),
-        ),
+      await tx.category.update({
+        where: { id },
+        data: {
+          ...(input.name !== undefined ? { name: input.name } : {}),
+          ...(input.iconKey !== undefined ? { iconKey: input.iconKey } : {}),
+          ...(input.colorTone !== undefined
+            ? { colorTone: input.colorTone }
+            : {}),
+        },
+      });
+
+      if (input.sortOrder !== undefined) {
+        const all = await tx.category.findMany({
+          where: { storeId: session.storeId },
+          orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
+          select: { id: true },
+        });
+
+        const normalizedIds = computeNormalizedCategoryOrder(
+          all.map((c) => c.id),
+          id,
+          input.sortOrder,
+        );
+
+        await Promise.all(
+          normalizedIds.map((catId, index) =>
+            tx.category.update({
+              where: { id: catId },
+              data: { sortOrder: index + 1 },
+            }),
+          ),
+        );
+      }
+
+      return tx.category.findMany({
+        where: { storeId: session.storeId },
+        orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
+        include: CATEGORY_ADMIN_INCLUDE,
+      });
+    });
+
+    revalidateCatalogPaths();
+
+    return NextResponse.json(updatedCategories.map(toCategoryAdminDto), {
+      status: 200,
+    });
+  } catch (error) {
+    if (error instanceof CategoryRouteError) {
+      return NextResponse.json(
+        { error: error.message },
+        { status: error.status },
       );
     }
-
-    return tx.category.findMany({
-      where: { storeId: session.storeId },
-      orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
-      include: CATEGORY_ADMIN_INCLUDE,
+    const mapped = mapPrismaError(error, {
+      notFound: "Kategori tidak ditemukan.",
     });
-  });
-
-  revalidateCatalogPaths();
-
-  return NextResponse.json(updatedCategories.map(toCategoryAdminDto), {
-    status: 200,
-  });
+    if (mapped) return mapped;
+    throw error;
+  }
 }
 
 export async function DELETE(
@@ -114,64 +138,77 @@ export async function DELETE(
   const { session } = guard;
 
   const { id } = await context.params;
-  const existing = await prisma.category.findFirst({
-    where: { id, storeId: session.storeId },
-    select: {
-      id: true,
-      _count: {
-        select: { menuItems: true },
-      },
-    },
-  });
 
-  if (!existing) {
-    return NextResponse.json(
-      { error: "Kategori tidak ditemukan." },
-      { status: 404 },
-    );
-  }
+  try {
+    const remaining = await prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT 1 FROM "Store" WHERE "id" = ${session.storeId} FOR UPDATE`;
 
-  if (existing._count.menuItems > 0) {
+      const existing = await tx.category.findFirst({
+        where: { id, storeId: session.storeId },
+        select: {
+          id: true,
+          _count: {
+            select: { menuItems: true },
+          },
+        },
+      });
+
+      if (!existing) {
+        throw new CategoryRouteError(404, "Kategori tidak ditemukan.");
+      }
+
+      if (existing._count.menuItems > 0) {
+        throw new CategoryRouteError(
+          409,
+          `Kategori masih digunakan oleh ${existing._count.menuItems} menu. Pindahkan menu terlebih dahulu.`,
+        );
+      }
+
+      await tx.category.delete({ where: { id: existing.id } });
+
+      const left = await tx.category.findMany({
+        where: { storeId: session.storeId },
+        orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
+        select: { id: true },
+      });
+
+      await Promise.all(
+        left.map((cat, index) =>
+          tx.category.update({
+            where: { id: cat.id },
+            data: { sortOrder: index + 1 },
+          }),
+        ),
+      );
+
+      return tx.category.findMany({
+        where: { storeId: session.storeId },
+        orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
+        include: CATEGORY_ADMIN_INCLUDE,
+      });
+    });
+
+    revalidateCatalogPaths();
+
     return NextResponse.json(
       {
-        error: `Kategori masih digunakan oleh ${existing._count.menuItems} menu. Pindahkan menu terlebih dahulu.`,
+        deletedId: id,
+        categories: remaining.map(toCategoryAdminDto),
       },
-      { status: 409 },
+      { status: 200 },
     );
+  } catch (error) {
+    if (error instanceof CategoryRouteError) {
+      return NextResponse.json(
+        { error: error.message },
+        { status: error.status },
+      );
+    }
+    const mapped = mapPrismaError(error, {
+      notFound: "Kategori tidak ditemukan.",
+      conflict: "Kategori masih digunakan oleh menu.",
+    });
+    if (mapped) return mapped;
+    throw error;
   }
-
-  const remaining = await prisma.$transaction(async (tx) => {
-    await tx.category.delete({ where: { id: existing.id } });
-
-    const left = await tx.category.findMany({
-      where: { storeId: session.storeId },
-      orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
-      select: { id: true },
-    });
-
-    await Promise.all(
-      left.map((cat, index) =>
-        tx.category.update({
-          where: { id: cat.id },
-          data: { sortOrder: index + 1 },
-        }),
-      ),
-    );
-
-    return tx.category.findMany({
-      where: { storeId: session.storeId },
-      orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
-      include: CATEGORY_ADMIN_INCLUDE,
-    });
-  });
-
-  revalidateCatalogPaths();
-
-  return NextResponse.json(
-    {
-      deletedId: existing.id,
-      categories: remaining.map(toCategoryAdminDto),
-    },
-    { status: 200 },
-  );
 }

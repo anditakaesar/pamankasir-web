@@ -140,6 +140,41 @@ describe("system role protection", () => {
       }),
     ).not.toThrow();
   });
+
+  test("blocks renaming system roles while allowing renaming custom roles", () => {
+    expect(() =>
+      assertSystemRoleProtected({
+        isSystem: true,
+        systemKey: "OWNER",
+        currentName: "Owner",
+        nextName: "Boss",
+      }),
+    ).toThrow(RbacError);
+    expect(() =>
+      assertSystemRoleProtected({
+        isSystem: true,
+        systemKey: "CASHIER",
+        currentName: "Cashier",
+        nextName: "Kasir",
+      }),
+    ).toThrow(RbacError);
+    expect(() =>
+      assertSystemRoleProtected({
+        isSystem: true,
+        systemKey: "CASHIER",
+        currentName: "Cashier",
+        nextName: "Cashier",
+      }),
+    ).not.toThrow();
+    expect(() =>
+      assertSystemRoleProtected({
+        isSystem: false,
+        systemKey: null,
+        currentName: "Supervisor",
+        nextName: "Shift Lead",
+      }),
+    ).not.toThrow();
+  });
 });
 
 describe("anti-escalation guards", () => {
@@ -174,6 +209,47 @@ describe("anti-escalation guards", () => {
         targetIsOwner: true,
         currentRoleSystemKeys: ["OWNER"],
         nextRoleSystemKeys: ["CASHIER"],
+      }),
+    ).not.toThrow();
+  });
+
+  test("non-owner cannot assign or modify members holding unheld permissions", () => {
+    const managerPerms = ["pos:access", "members:manage"] as const;
+
+    // Cannot assign role containing unheld permission (menu:manage)
+    expect(() =>
+      assertCanManageMember({
+        actorIsOwner: false,
+        actorPermissions: managerPerms,
+        targetIsOwner: false,
+        nextRoleSystemKeys: [null],
+        nextRolePermissionCodes: ["pos:access", "menu:manage"],
+      }),
+    ).toThrow(RbacError);
+
+    // Cannot edit existing member holding role with unheld permission (settings:charges)
+    expect(() =>
+      assertCanManageMember({
+        actorIsOwner: false,
+        actorPermissions: managerPerms,
+        targetIsOwner: false,
+        currentRoleSystemKeys: [null],
+        currentRolePermissionCodes: ["settings:charges"],
+        nextRoleSystemKeys: [null],
+        nextRolePermissionCodes: ["pos:access"],
+      }),
+    ).toThrow(RbacError);
+
+    // Allowed when all current and next role permissions are held by actor
+    expect(() =>
+      assertCanManageMember({
+        actorIsOwner: false,
+        actorPermissions: managerPerms,
+        targetIsOwner: false,
+        currentRoleSystemKeys: [null],
+        currentRolePermissionCodes: ["pos:access"],
+        nextRoleSystemKeys: [null],
+        nextRolePermissionCodes: ["pos:access", "members:manage"],
       }),
     ).not.toThrow();
   });

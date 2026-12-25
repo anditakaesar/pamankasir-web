@@ -1,4 +1,7 @@
 import { z } from "zod";
+import { MAX_INT4 } from "@/lib/pos/pricing";
+
+export const MAX_OPEN_CHARGE_ENTRIES = 50;
 
 export const orderLineInputSchema = z.object({
   menuItemId: z.string().min(1),
@@ -12,13 +15,17 @@ export const createOrderSchema = z.object({
   orderType: z.enum(["DINE_IN", "TAKEAWAY"]),
   customerName: z.string().trim().max(120).optional().default(""),
   note: z.string().trim().max(500).optional().default(""),
-  discountIdr: z.number().int().min(0),
+  discountIdr: z.number().int().min(0).max(MAX_INT4),
   paymentMethod: z.enum(["CASH", "QRIS", "CARD"]),
-  cashReceivedIdr: z.number().int().min(0).nullable().optional(),
-  expectedGrandTotalIdr: z.number().int().min(0),
+  cashReceivedIdr: z.number().int().min(0).max(MAX_INT4).nullable().optional(),
+  expectedGrandTotalIdr: z.number().int().min(0).max(MAX_INT4),
   items: z.array(orderLineInputSchema).min(1).max(200),
   appliedChargeIds: z.array(z.string().min(1)).max(50),
-  openChargeAmounts: z.record(z.string(), z.number().int().min(0)),
+  openChargeAmounts: z
+    .record(z.string(), z.number().int().min(0).max(MAX_INT4))
+    .refine((obj) => Object.keys(obj).length <= MAX_OPEN_CHARGE_ENTRIES, {
+      message: "Terlalu banyak biaya bebas dalam satu pesanan.",
+    }),
 });
 
 export type CreateOrderInput = z.infer<typeof createOrderSchema>;

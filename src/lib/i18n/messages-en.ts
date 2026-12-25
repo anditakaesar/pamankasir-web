@@ -82,6 +82,8 @@ export const messagesEn: Record<TranslationKey, string> = {
   "auth.showPassword": "Show password",
   "auth.hidePassword": "Hide password",
   "auth.errorInvalid": "Invalid email or password.",
+  "auth.rateLimited":
+    "Too many failed sign-in attempts. Please try again in a few minutes.",
   "auth.demoTitle": "Demo Account",
   "auth.footerNote": "Local & cloud access • 58mm Thermal Receipt",
   "auth.accessDeniedTitle": "Access Denied",
@@ -146,6 +148,8 @@ export const messagesEn: Record<TranslationKey, string> = {
   "pos.proceedPay": "Proceed to Pay",
   "pos.pay": "Pay",
   "pos.removedFromCart": "{name} removed from order.",
+  "pos.itemUnavailableEdit":
+    "{name} is no longer available or has been deactivated. Remove it from the order.",
   "pos.cartCleared": "Order cleared.",
   "pos.clearCartTitle": "Clear order?",
   "pos.clearCartDesc":
@@ -287,7 +291,7 @@ export const messagesEn: Record<TranslationKey, string> = {
   // Settings Hub & Sub-pages
   "settings.activeSession": "Active session",
   "settings.activeSessionWithEmail": "{email} • Active session",
-  "settings.chargesSubtitle": "{count} rules configured",
+  "settings.chargesSubtitle": "{count} active rules",
   "settings.printerSubtitle": "Browser Print active",
   "settings.printerSubtitleBluetooth": "Web Bluetooth (ESC/POS)",
   "settings.printerSubtitleUsb": "WebUSB (ESC/POS)",
@@ -549,10 +553,15 @@ export const messagesEn: Record<TranslationKey, string> = {
   "members.passwordEditHint": "Leave blank to keep the current password.",
   "members.roles": "Assigned Roles",
   "members.statusActive": "Active Account",
+  "members.membershipActive": "Store Membership Active",
+  "members.statusStoreInactive": "Store Inactive",
+  "members.statusPlatformSuspended": "Platform Suspended",
   "members.saved": "User saved successfully.",
   "members.created": "New user added successfully.",
   "members.ownerLockedHint":
     "Only an Owner can edit an Owner account or assign the Owner role.",
+  "members.unheldRoleLockedHint":
+    "You can only manage users and assign roles whose permissions you hold.",
   "members.empty": "No users registered in this store yet.",
   "roles.title": "Roles & Permissions",
   "roles.subtitle": "Configure default and custom roles for your store team.",

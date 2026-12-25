@@ -6,6 +6,7 @@ export interface StoreMemberRoleDto {
   name: string;
   isSystem: boolean;
   systemKey: string | null;
+  permissionCodes: PermissionCode[];
 }
 
 export interface StoreMemberDto {
@@ -57,6 +58,13 @@ export async function listStoreMembers(
               name: true,
               isSystem: true,
               systemKey: true,
+              permissions: {
+                select: {
+                  permission: {
+                    select: { code: true },
+                  },
+                },
+              },
             },
           },
         },
@@ -70,7 +78,15 @@ export async function listStoreMembers(
     email: m.user.email,
     userIsActive: m.user.isActive,
     membershipIsActive: m.isActive,
-    roles: m.roles.map((r) => r.role),
+    roles: m.roles.map((r) => ({
+      id: r.role.id,
+      name: r.role.name,
+      isSystem: r.role.isSystem,
+      systemKey: r.role.systemKey,
+      permissionCodes: r.role.permissions
+        .map((rp) => rp.permission.code)
+        .filter(isPermissionCode),
+    })),
     createdAt: m.createdAt.toISOString(),
   }));
 }

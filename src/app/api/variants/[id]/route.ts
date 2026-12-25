@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { requireApiPermission } from "@/lib/auth-guard";
 import { prisma } from "@/lib/db";
+import { mapPrismaError } from "@/lib/db/prisma-errors";
 import {
   toVariantGroupAdminDto,
   VARIANT_GROUP_ADMIN_INCLUDE,
@@ -10,6 +11,15 @@ import {
   normalizeSelectionBounds,
   upsertVariantGroupSchema,
 } from "@/lib/menu/schemas";
+
+class VariantRouteError extends Error {
+  readonly status: number;
+
+  constructor(status: number, message: string) {
+    super(message);
+    this.status = status;
+  }
+}
 
 export async function PATCH(
   request: NextRequest,
@@ -22,22 +32,6 @@ export async function PATCH(
   const { session } = guard;
 
   const { id } = await context.params;
-  const existing = await prisma.variantGroup.findFirst({
-    where: { id, storeId: session.storeId },
-    select: {
-      id: true,
-      options: {
-        select: { id: true },
-      },
-    },
-  });
-
-  if (!existing) {
-    return NextResponse.json(
-      { error: "Grup varian tidak ditemukan." },
-      { status: 404 },
-    );
-  }
 
   let body: unknown;
   try {
@@ -61,83 +55,112 @@ export async function PATCH(
   }
 
   const input = parsed.data;
-  const existingOptionIds = new Set(existing.options.map((opt) => opt.id));
-  const incomingExistingIds = new Set<string>();
-
-  for (const opt of input.options) {
-    if (opt.id) {
-      if (!existingOptionIds.has(opt.id)) {
-        return NextResponse.json(
-          { error: "Sebagian opsi varian tidak valid untuk grup ini." },
-          { status: 400 },
-        );
-      }
-      if (incomingExistingIds.has(opt.id)) {
-        return NextResponse.json(
-          { error: "Opsi varian mengandung ID duplikat." },
-          { status: 400 },
-        );
-      }
-      incomingExistingIds.add(opt.id);
-    }
-  }
-
   const bounds = normalizeSelectionBounds(input);
-  const toDeleteIds = existing.options
-    .map((opt) => opt.id)
-    .filter((optId) => !incomingExistingIds.has(optId));
 
-  const updated = await prisma.$transaction(async (tx) => {
-    await tx.variantGroup.update({
-      where: { id },
-      data: {
-        name: input.name,
-        selectionRule: input.selectionRule,
-        minSelect: bounds.minSelect,
-        maxSelect: bounds.maxSelect,
-      },
-    });
-
-    if (toDeleteIds.length > 0) {
-      await tx.variantOption.deleteMany({
-        where: {
-          variantGroupId: id,
-          id: { in: toDeleteIds },
+  try {
+    const updated = await prisma.$transaction(async (tx) => {
+      const existing = await tx.variantGroup.findFirst({
+        where: { id, storeId: session.storeId },
+        select: {
+          id: true,
+          options: {
+            select: { id: true },
+          },
         },
       });
-    }
 
-    for (const [index, opt] of input.options.entries()) {
-      if (opt.id) {
-        await tx.variantOption.update({
-          where: { id: opt.id },
-          data: {
-            name: opt.name,
-            priceDeltaIdr: opt.priceDeltaIdr,
-            sortOrder: index + 1,
-          },
-        });
-      } else {
-        await tx.variantOption.create({
-          data: {
+      if (!existing) {
+        throw new VariantRouteError(404, "Grup varian tidak ditemukan.");
+      }
+
+      const existingOptionIds = new Set(existing.options.map((opt) => opt.id));
+      const incomingExistingIds = new Set<string>();
+
+      for (const opt of input.options) {
+        if (opt.id) {
+          if (!existingOptionIds.has(opt.id)) {
+            throw new VariantRouteError(
+              400,
+              "Sebagian opsi varian tidak valid untuk grup ini.",
+            );
+          }
+          if (incomingExistingIds.has(opt.id)) {
+            throw new VariantRouteError(
+              400,
+              "Opsi varian mengandung ID duplikat.",
+            );
+          }
+          incomingExistingIds.add(opt.id);
+        }
+      }
+
+      const toDeleteIds = existing.options
+        .map((opt) => opt.id)
+        .filter((optId) => !incomingExistingIds.has(optId));
+
+      await tx.variantGroup.update({
+        where: { id },
+        data: {
+          name: input.name,
+          selectionRule: input.selectionRule,
+          minSelect: bounds.minSelect,
+          maxSelect: bounds.maxSelect,
+        },
+      });
+
+      if (toDeleteIds.length > 0) {
+        await tx.variantOption.deleteMany({
+          where: {
             variantGroupId: id,
-            name: opt.name,
-            priceDeltaIdr: opt.priceDeltaIdr,
-            sortOrder: index + 1,
+            id: { in: toDeleteIds },
           },
         });
       }
-    }
 
-    return tx.variantGroup.findUniqueOrThrow({
-      where: { id },
-      include: VARIANT_GROUP_ADMIN_INCLUDE,
+      for (const [index, opt] of input.options.entries()) {
+        if (opt.id) {
+          await tx.variantOption.update({
+            where: { id: opt.id },
+            data: {
+              name: opt.name,
+              priceDeltaIdr: opt.priceDeltaIdr,
+              sortOrder: index + 1,
+            },
+          });
+        } else {
+          await tx.variantOption.create({
+            data: {
+              variantGroupId: id,
+              name: opt.name,
+              priceDeltaIdr: opt.priceDeltaIdr,
+              sortOrder: index + 1,
+            },
+          });
+        }
+      }
+
+      return tx.variantGroup.findUniqueOrThrow({
+        where: { id },
+        include: VARIANT_GROUP_ADMIN_INCLUDE,
+      });
     });
-  });
 
-  revalidateCatalogPaths();
+    revalidateCatalogPaths();
 
-  return NextResponse.json(toVariantGroupAdminDto(updated), { status: 200 });
+    return NextResponse.json(toVariantGroupAdminDto(updated), { status: 200 });
+  } catch (error) {
+    if (error instanceof VariantRouteError) {
+      return NextResponse.json(
+        { error: error.message },
+        { status: error.status },
+      );
+    }
+    const mapped = mapPrismaError(error, {
+      notFound: "Grup varian tidak ditemukan.",
+    });
+    if (mapped) return mapped;
+    throw error;
+  }
 }
 
 export async function DELETE(
@@ -151,35 +174,51 @@ export async function DELETE(
   const { session } = guard;
 
   const { id } = await context.params;
-  const existing = await prisma.variantGroup.findFirst({
-    where: { id, storeId: session.storeId },
-    select: {
-      id: true,
-      _count: {
-        select: { menuItems: true },
-      },
-    },
-  });
 
-  if (!existing) {
-    return NextResponse.json(
-      { error: "Grup varian tidak ditemukan." },
-      { status: 404 },
-    );
+  try {
+    const deletedId = await prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT 1 FROM "Store" WHERE "id" = ${session.storeId} FOR UPDATE`;
+
+      const existing = await tx.variantGroup.findFirst({
+        where: { id, storeId: session.storeId },
+        select: {
+          id: true,
+          _count: {
+            select: { menuItems: true },
+          },
+        },
+      });
+
+      if (!existing) {
+        throw new VariantRouteError(404, "Grup varian tidak ditemukan.");
+      }
+
+      if (existing._count.menuItems > 0) {
+        throw new VariantRouteError(
+          409,
+          `Grup varian masih digunakan oleh ${existing._count.menuItems} menu. Lepaskan tautan menu terlebih dahulu.`,
+        );
+      }
+
+      await tx.variantGroup.delete({ where: { id: existing.id } });
+      return existing.id;
+    });
+
+    revalidateCatalogPaths();
+
+    return NextResponse.json({ deletedId }, { status: 200 });
+  } catch (error) {
+    if (error instanceof VariantRouteError) {
+      return NextResponse.json(
+        { error: error.message },
+        { status: error.status },
+      );
+    }
+    const mapped = mapPrismaError(error, {
+      notFound: "Grup varian tidak ditemukan.",
+      conflict: "Grup varian masih digunakan oleh menu.",
+    });
+    if (mapped) return mapped;
+    throw error;
   }
-
-  if (existing._count.menuItems > 0) {
-    return NextResponse.json(
-      {
-        error: `Grup varian masih digunakan oleh ${existing._count.menuItems} menu. Lepaskan tautan menu terlebih dahulu.`,
-      },
-      { status: 409 },
-    );
-  }
-
-  await prisma.variantGroup.delete({ where: { id: existing.id } });
-
-  revalidateCatalogPaths();
-
-  return NextResponse.json({ deletedId: existing.id }, { status: 200 });
 }

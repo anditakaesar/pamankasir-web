@@ -167,8 +167,8 @@ export function formatChargeAdminSubtitle(
   switch (charge.pricingType) {
     case "PERCENTAGE":
       return isEn
-        ? `Percentage • ${charge.value}% of subtotal • ${applyLabel}`
-        : `Persentase • ${charge.value}% dari subtotal • ${applyLabel}`;
+        ? `Percentage • ${charge.value}% of subtotal after discount • ${applyLabel}`
+        : `Persentase • ${charge.value}% dari subtotal setelah diskon • ${applyLabel}`;
     case "FIXED":
       return isEn
         ? `Fixed Amount • ${formatIdr(charge.value)} • ${applyLabel}`

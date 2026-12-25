@@ -23,6 +23,7 @@ COPY package.json ./
 COPY prisma ./prisma
 COPY src/lib/password.ts ./src/lib/password.ts
 COPY src/lib/rbac/permissions.ts ./src/lib/rbac/permissions.ts
+RUN bunx prisma generate
 
 CMD ["bunx", "prisma", "migrate", "deploy"]
 

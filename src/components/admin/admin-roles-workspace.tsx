@@ -7,6 +7,7 @@ import { PermissionMatrixField } from "@/components/rbac/permission-matrix-field
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Modal } from "@/components/ui/modal";
 import { SlideOverDrawer } from "@/components/ui/slide-over-drawer";
 import { useToast } from "@/components/ui/toast";
 import type { AdminRoleDto } from "@/lib/admin/queries";
@@ -36,6 +37,7 @@ export function AdminRolesWorkspace({
   const [editingRole, setEditingRole] = useState<AdminRoleDto | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+  const [deleteModalOpen, setDeleteModalOpen] = useState(false);
 
   const [storeId, setStoreId] = useState(stores[0]?.id ?? "");
   const [name, setName] = useState("");
@@ -111,12 +113,8 @@ export function AdminRolesWorkspace({
     }
   };
 
-  const handleDelete = async () => {
+  const handleConfirmDelete = async () => {
     if (!editingRole || editingRole.isSystem || isSubmitting) return;
-    const confirmed = window.confirm(
-      t("roles.deleteConfirm", { name: editingRole.name }),
-    );
-    if (!confirmed) return;
 
     setFormError(null);
     setIsSubmitting(true);
@@ -129,15 +127,18 @@ export function AdminRolesWorkspace({
       } | null;
 
       if (!res.ok || data?.error) {
+        setDeleteModalOpen(false);
         setFormError(data?.error ?? t("common.networkError"));
         return;
       }
 
       setRoles((prev) => prev.filter((row) => row.id !== editingRole.id));
+      setDeleteModalOpen(false);
       setDrawerOpen(false);
       showToast(t("admin.roleDeleted"), "success");
       router.refresh();
     } catch {
+      setDeleteModalOpen(false);
       setFormError(t("common.networkError"));
     } finally {
       setIsSubmitting(false);
@@ -253,7 +254,7 @@ export function AdminRolesWorkspace({
           drawerMode === "edit" && editingRole && !editingRole.isSystem ? (
             <button
               type="button"
-              onClick={handleDelete}
+              onClick={() => setDeleteModalOpen(true)}
               disabled={isSubmitting}
               aria-label={t("common.delete")}
               className="inline-flex size-11 cursor-pointer items-center justify-center rounded-xl text-danger transition-colors hover:bg-danger-bg disabled:opacity-50"
@@ -326,7 +327,10 @@ export function AdminRolesWorkspace({
             onChange={(e) => setName(e.target.value)}
             required
             minLength={2}
-            disabled={isSubmitting}
+            maxLength={60}
+            disabled={
+              isSubmitting || (drawerMode === "edit" && editingRole?.isSystem)
+            }
           />
 
           <div className="flex flex-col gap-2">
@@ -342,6 +346,43 @@ export function AdminRolesWorkspace({
           </div>
         </form>
       </SlideOverDrawer>
+
+      <Modal
+        open={deleteModalOpen && editingRole !== null}
+        onClose={() => {
+          if (!isSubmitting) setDeleteModalOpen(false);
+        }}
+        title={t("common.delete")}
+        description={
+          editingRole
+            ? t("roles.deleteConfirm", { name: editingRole.name })
+            : undefined
+        }
+        footer={
+          <>
+            <Button
+              variant="outlined"
+              onClick={() => setDeleteModalOpen(false)}
+              disabled={isSubmitting}
+            >
+              {t("common.cancel")}
+            </Button>
+            <Button
+              variant="destructive"
+              onClick={handleConfirmDelete}
+              disabled={isSubmitting}
+            >
+              {isSubmitting ? t("common.saving") : t("common.delete")}
+            </Button>
+          </>
+        }
+      >
+        <p className="text-sm text-ink-secondary">
+          {editingRole
+            ? t("roles.deleteConfirm", { name: editingRole.name })
+            : ""}
+        </p>
+      </Modal>
     </div>
   );
 }

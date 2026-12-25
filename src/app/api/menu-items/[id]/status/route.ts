@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { requireApiPermission } from "@/lib/auth-guard";
 import { prisma } from "@/lib/db";
+import { mapPrismaError } from "@/lib/db/prisma-errors";
 import {
   MENU_ITEM_ADMIN_INCLUDE,
   toMenuItemAdminDto,
@@ -55,13 +56,21 @@ export async function PATCH(
     );
   }
 
-  const updated = await prisma.menuItem.update({
-    where: { id: existing.id },
-    data: { isActive: parsed.data.isActive },
-    include: MENU_ITEM_ADMIN_INCLUDE,
-  });
+  try {
+    const updated = await prisma.menuItem.update({
+      where: { id: existing.id },
+      data: { isActive: parsed.data.isActive },
+      include: MENU_ITEM_ADMIN_INCLUDE,
+    });
 
-  revalidateCatalogPaths();
+    revalidateCatalogPaths();
 
-  return NextResponse.json(toMenuItemAdminDto(updated), { status: 200 });
+    return NextResponse.json(toMenuItemAdminDto(updated), { status: 200 });
+  } catch (error) {
+    const mapped = mapPrismaError(error, {
+      notFound: "Menu tidak ditemukan.",
+    });
+    if (mapped) return mapped;
+    throw error;
+  }
 }

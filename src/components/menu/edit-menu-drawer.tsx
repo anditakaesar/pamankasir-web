@@ -12,7 +12,11 @@ import { Switch } from "@/components/ui/switch";
 import { useToast } from "@/components/ui/toast";
 import { cn, formatIdr } from "@/lib/format";
 import { useI18n } from "@/lib/i18n/i18n-provider";
-import { formatIntegerInput } from "@/lib/menu/schemas";
+import {
+  createMenuItemSchema,
+  formatIntegerInput,
+  updateMenuItemSchema,
+} from "@/lib/menu/schemas";
 import type {
   MenuCategoryRefDto,
   MenuItemAdminDto,
@@ -160,12 +164,20 @@ function EditMenuDrawerContent({
     setFormError(null);
 
     const trimmedName = name.trim();
-    if (!trimmedName) {
-      setFormError("Nama menu wajib diisi.");
-      return;
-    }
-    if (!categoryId) {
-      setFormError("Pilih kategori menu terlebih dahulu.");
+    const basePayload = {
+      name: trimmedName,
+      description: description.trim(),
+      priceIdr,
+      categoryId,
+      variantGroupIds: selectedVariantGroupIds,
+      isActive,
+    };
+    const schema = isEdit ? updateMenuItemSchema : createMenuItemSchema;
+    const precheck = schema.safeParse(basePayload);
+    if (!precheck.success) {
+      setFormError(
+        precheck.error.issues[0]?.message ?? "Data menu tidak valid.",
+      );
       return;
     }
 
@@ -194,16 +206,14 @@ function EditMenuDrawerContent({
           return;
         }
         resolvedImageUrl = uploadPayload.url;
+        // Persist uploaded URL immediately so retrying a failed save won't upload orphan duplicates
+        setExistingImageUrl(uploadPayload.url);
+        setPendingFile(null);
       }
 
       const payload = {
-        name: trimmedName,
-        description: description.trim(),
-        priceIdr,
-        categoryId,
-        variantGroupIds: selectedVariantGroupIds,
+        ...basePayload,
         imageUrl: resolvedImageUrl,
-        isActive,
       };
 
       const url = isEdit ? `/api/menu-items/${item.id}` : "/api/menu-items";
@@ -401,7 +411,7 @@ function EditMenuDrawerContent({
                       variant="outlined"
                       onClick={() => fileInputRef.current?.click()}
                       disabled={isSaving}
-                      className="min-h-9 rounded-full px-3 text-xs"
+                      className="min-h-11 rounded-full px-3 text-xs"
                     >
                       <Upload className="size-3.5" aria-hidden="true" />
                       Ubah
@@ -410,7 +420,7 @@ function EditMenuDrawerContent({
                       variant="ghost"
                       onClick={handleRemoveImage}
                       disabled={isSaving}
-                      className="min-h-9 rounded-full px-3 text-xs text-danger hover:bg-danger-bg hover:text-danger"
+                      className="min-h-11 rounded-full px-3 text-xs text-danger hover:bg-danger-bg hover:text-danger"
                     >
                       Hapus Foto
                     </Button>

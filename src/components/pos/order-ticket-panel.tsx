@@ -221,6 +221,7 @@ export function OrderTicketPanel({
       <input
         type="text"
         value={state.customerName}
+        maxLength={120}
         onChange={(e) => setCustomerName(e.target.value)}
         placeholder={t("pos.customerNamePlaceholder")}
         aria-label={t("pos.customerNameAria")}
@@ -238,6 +239,7 @@ export function OrderTicketPanel({
       <input
         type="text"
         value={state.orderNote}
+        maxLength={500}
         onChange={(e) => setOrderNote(e.target.value)}
         placeholder={t("pos.orderNotePlaceholder")}
         aria-label={t("pos.orderNoteAria")}
@@ -309,7 +311,7 @@ export function OrderTicketPanel({
     charges.length > 0 ? (
       <div className="flex flex-col gap-2">
         <div
-          className="flex flex-wrap gap-1.5"
+          className="flex max-h-[108px] flex-wrap gap-1.5 overflow-y-auto pr-0.5"
           aria-label={t("pos.additionalCharges")}
         >
           {charges.map((charge) => {
@@ -569,7 +571,7 @@ export function OrderTicketPanel({
       </div>
 
       {/* Middle Scrollable Ticket Items */}
-      <div className="flex min-h-0 flex-1 flex-col px-4 py-3">
+      <div className="flex min-h-[120px] flex-1 flex-col px-4 py-3">
         <div className="mb-2.5 flex shrink-0 items-center justify-between gap-2">
           <span className="text-xs font-semibold tracking-wide text-ink-secondary uppercase tabular-nums">
             {t("pos.orderListHeading", { count: totalQty })}

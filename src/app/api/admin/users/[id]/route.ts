@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { requireApiSuperAdminGuard } from "@/lib/auth-guard";
 import { prisma } from "@/lib/db";
+import { mapPrismaError } from "@/lib/db/prisma-errors";
 import { hashPassword } from "@/lib/password";
 import { SYSTEM_ROLE_KEYS } from "@/lib/rbac/permissions";
 import { adminUpdateUserSchema } from "@/lib/rbac/schemas";
@@ -16,34 +17,6 @@ export async function PATCH(
   }
 
   const { id } = await context.params;
-  const target = await prisma.user.findFirst({
-    where: { id, isSuperAdmin: false },
-    select: {
-      id: true,
-      isActive: true,
-      membership: {
-        select: {
-          storeId: true,
-          isActive: true,
-          store: {
-            select: {
-              name: true,
-              isActive: true,
-            },
-          },
-        },
-      },
-    },
-  });
-
-  if (!target || !target.membership) {
-    return NextResponse.json(
-      { error: "Pengguna toko tidak ditemukan." },
-      { status: 404 },
-    );
-  }
-
-  const storeId = target.membership.storeId;
 
   let body: unknown;
   try {
@@ -67,28 +40,59 @@ export async function PATCH(
   }
 
   const input = parsed.data;
-  const nextRoles =
-    input.roleIds !== undefined
-      ? await prisma.role.findMany({
-          where: { storeId, id: { in: input.roleIds } },
-          select: { id: true, name: true, isSystem: true, systemKey: true },
-        })
-      : undefined;
-
-  if (nextRoles && input.roleIds && nextRoles.length !== input.roleIds.length) {
-    return NextResponse.json(
-      { error: "Sebagian peran tidak valid untuk toko pengguna ini." },
-      { status: 400 },
-    );
-  }
-
   const passwordHash = input.password
     ? await hashPassword(input.password)
     : undefined;
 
   try {
     const updated = await prisma.$transaction(async (tx) => {
-      const deactivating = input.isActive === false;
+      const target = await tx.user.findFirst({
+        where: { id, isSuperAdmin: false },
+        select: {
+          id: true,
+          isActive: true,
+          membership: {
+            select: {
+              storeId: true,
+              isActive: true,
+            },
+          },
+        },
+      });
+
+      if (!target || !target.membership) {
+        throw new RbacError(404, "Pengguna toko tidak ditemukan.");
+      }
+
+      const storeId = target.membership.storeId;
+      await tx.$executeRaw`SELECT 1 FROM "Store" WHERE "id" = ${storeId} FOR UPDATE`;
+
+      const nextRoles =
+        input.roleIds !== undefined
+          ? await tx.role.findMany({
+              where: { storeId, id: { in: input.roleIds } },
+              select: {
+                id: true,
+                name: true,
+                isSystem: true,
+                systemKey: true,
+              },
+            })
+          : undefined;
+
+      if (
+        nextRoles &&
+        input.roleIds &&
+        nextRoles.length !== input.roleIds.length
+      ) {
+        throw new RbacError(
+          400,
+          "Sebagian peran tidak valid untuk toko pengguna ini.",
+        );
+      }
+
+      const deactivating =
+        input.isActive === false || input.membershipIsActive === false;
       const removingOwnerRole =
         nextRoles !== undefined &&
         !nextRoles.some((r) => r.systemKey === SYSTEM_ROLE_KEYS.OWNER);
@@ -110,6 +114,15 @@ export async function PATCH(
             })),
           });
         }
+      }
+
+      if (input.membershipIsActive !== undefined) {
+        await tx.storeMembership.update({
+          where: {
+            storeId_userId: { storeId, userId: target.id },
+          },
+          data: { isActive: input.membershipIsActive },
+        });
       }
 
       const user = await tx.user.update({
@@ -172,6 +185,10 @@ export async function PATCH(
         { status: error.status },
       );
     }
+    const mapped = mapPrismaError(error, {
+      notFound: "Pengguna toko tidak ditemukan.",
+    });
+    if (mapped) return mapped;
     throw error;
   }
 }

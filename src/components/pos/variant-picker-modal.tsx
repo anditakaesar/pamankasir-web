@@ -201,6 +201,7 @@ export function VariantPickerModal({
       open={open}
       onClose={onClose}
       mobileSheet
+      ariaLabel={item.name}
       headerContent={headerContent}
       footer={footer}
       className="max-w-[560px]"
@@ -265,6 +266,7 @@ export function VariantPickerModal({
           placeholder={t("variant.itemNotePlaceholder")}
           leadingIcon={<NotebookPen className="size-4" />}
           value={itemNote}
+          maxLength={240}
           onChange={(e) => setItemNote(e.target.value)}
         />
       </div>

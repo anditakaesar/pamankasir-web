@@ -1,5 +1,12 @@
 import { randomUUID } from "node:crypto";
-import { mkdir, readFile, unlink, writeFile } from "node:fs/promises";
+import {
+  mkdir,
+  readdir,
+  readFile,
+  stat,
+  unlink,
+  writeFile,
+} from "node:fs/promises";
 import path from "node:path";
 import sharp, { type Metadata } from "sharp";
 import {
@@ -7,14 +14,25 @@ import {
   escapeRegex,
   isValidUploadFilename,
   isValidUploadStoreId,
+  MAX_IMAGE_INPUT_DIMENSION,
+  MAX_IMAGE_INPUT_PIXELS,
   MAX_MENU_IMAGE_BYTES,
   MENU_IMAGE_DIMENSION,
+  resolveMaxStoreUploadBytes,
   StorageValidationError,
   type SaveMenuImageInput,
   type SaveMenuImageResult,
   type StorageProvider,
   type StoredFileObject,
 } from "./types";
+
+const SHARP_DECODE_OPTIONS = {
+  limitInputPixels: MAX_IMAGE_INPUT_PIXELS,
+  failOn: "error" as const,
+  animated: false,
+  pages: 1,
+  sequentialRead: true,
+};
 
 const ALLOWED_SHARP_FORMATS = new Set(["jpeg", "png", "webp"]);
 const ALLOWED_MIME_SET = new Set<string>(ALLOWED_IMAGE_MIME_TYPES);
@@ -29,9 +47,38 @@ export function resolveUploadBaseDir(customBaseDir?: string): string {
 
 export class LocalDiskStorageProvider implements StorageProvider {
   private readonly baseDir: string;
+  private readonly maxStoreBytes: number;
 
-  constructor(baseDir?: string) {
+  constructor(baseDir?: string, maxStoreBytes?: number) {
     this.baseDir = resolveUploadBaseDir(baseDir);
+    this.maxStoreBytes = maxStoreBytes ?? resolveMaxStoreUploadBytes();
+  }
+
+  private async getStoreDirectoryBytes(storeDir: string): Promise<number> {
+    let entries: string[];
+    try {
+      entries = await readdir(storeDir);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException)?.code === "ENOENT") {
+        return 0;
+      }
+      throw error;
+    }
+
+    let total = 0;
+    for (const entry of entries) {
+      try {
+        const info = await stat(path.join(storeDir, entry));
+        if (info.isFile()) {
+          total += info.size;
+        }
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException)?.code !== "ENOENT") {
+          throw error;
+        }
+      }
+    }
+    return total;
   }
 
   private resolveSafePath(storeId: string, filename: string): string | null {
@@ -93,7 +140,7 @@ export class LocalDiskStorageProvider implements StorageProvider {
 
     let metadata: Metadata;
     try {
-      metadata = await sharp(input.buffer).metadata();
+      metadata = await sharp(input.buffer, SHARP_DECODE_OPTIONS).metadata();
     } catch {
       throw new StorageValidationError(
         "File tidak dapat dibaca sebagai gambar yang valid.",
@@ -108,10 +155,37 @@ export class LocalDiskStorageProvider implements StorageProvider {
       );
     }
 
+    if (metadata.pages !== undefined && metadata.pages > 1) {
+      throw new StorageValidationError(
+        "Gambar animasi tidak didukung. Gunakan gambar statis JPG, PNG, atau WebP.",
+        415,
+      );
+    }
+
+    if (
+      !metadata.width ||
+      !metadata.height ||
+      metadata.width <= 0 ||
+      metadata.height <= 0
+    ) {
+      throw new StorageValidationError("Dimensi gambar tidak valid.", 415);
+    }
+
+    if (
+      metadata.width > MAX_IMAGE_INPUT_DIMENSION ||
+      metadata.height > MAX_IMAGE_INPUT_DIMENSION ||
+      metadata.width * metadata.height > MAX_IMAGE_INPUT_PIXELS
+    ) {
+      throw new StorageValidationError(
+        "Resolusi gambar terlalu besar (maksimal 25 MP / 10.000px per sisi).",
+        413,
+      );
+    }
+
     let webpBuffer: Buffer;
     try {
       // sharp strips EXIF/metadata by default when keepMetadata() is not called.
-      webpBuffer = await sharp(input.buffer)
+      webpBuffer = await sharp(input.buffer, SHARP_DECODE_OPTIONS)
         .rotate()
         .resize(MENU_IMAGE_DIMENSION, MENU_IMAGE_DIMENSION, { fit: "cover" })
         .webp({ quality: 82 })
@@ -129,7 +203,16 @@ export class LocalDiskStorageProvider implements StorageProvider {
       throw new StorageValidationError("Lokasi penyimpanan tidak valid.", 400);
     }
 
-    await mkdir(path.dirname(filePath), { recursive: true });
+    const storeDir = path.dirname(filePath);
+    const usedBytes = await this.getStoreDirectoryBytes(storeDir);
+    if (usedBytes + webpBuffer.byteLength > this.maxStoreBytes) {
+      throw new StorageValidationError(
+        "Kuota penyimpanan gambar toko telah penuh. Hapus gambar yang tidak digunakan terlebih dahulu.",
+        413,
+      );
+    }
+
+    await mkdir(storeDir, { recursive: true });
     await writeFile(filePath, webpBuffer);
 
     const key = `${input.storeId}/${filename}`;

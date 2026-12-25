@@ -35,22 +35,37 @@ const CHG_SERVICE = "seed-charge-service";
 const CHG_PACKAGING = "seed-charge-packaging";
 const CHG_DELIVERY = "seed-charge-delivery";
 
+const MIN_SEED_PASSWORD_LENGTH = 8;
+
+function assertValidSeedPassword(name: string, password: string): void {
+  if (password.length < MIN_SEED_PASSWORD_LENGTH) {
+    throw new Error(
+      `${name} must be at least ${MIN_SEED_PASSWORD_LENGTH} characters.`,
+    );
+  }
+}
+
 function resolveSeedSuperAdminCredentials() {
   const email = (
     process.env.SEED_SUPERADMIN_EMAIL ?? "admin@pamankasir.id"
   ).toLowerCase();
   const envPassword = process.env.SEED_SUPERADMIN_PASSWORD;
 
-  if (!envPassword && process.env.NODE_ENV === "production") {
+  if (envPassword) {
+    assertValidSeedPassword("SEED_SUPERADMIN_PASSWORD", envPassword);
+    return { email, password: envPassword };
+  }
+
+  if (process.env.NODE_ENV === "production") {
     throw new Error(
       "SEED_SUPERADMIN_PASSWORD must be set when running seed in production.",
     );
   }
 
-  return {
-    email,
-    password: envPassword || "admin123",
-  };
+  console.warn(
+    "[seed] Using default dev password for Super Admin (set SEED_SUPERADMIN_PASSWORD to override).",
+  );
+  return { email, password: "admin123" };
 }
 
 function resolveSeedCashierCredentials() {
@@ -59,15 +74,20 @@ function resolveSeedCashierCredentials() {
   ).toLowerCase();
   const envPassword = process.env.SEED_CASHIER_PASSWORD;
 
+  if (envPassword) {
+    assertValidSeedPassword("SEED_CASHIER_PASSWORD", envPassword);
+    return { email, password: envPassword };
+  }
+
   // Skip sample cashier account in production unless explicitly configured
-  if (!envPassword && process.env.NODE_ENV === "production") {
+  if (process.env.NODE_ENV === "production") {
     return null;
   }
 
-  return {
-    email,
-    password: envPassword || "staff123",
-  };
+  console.warn(
+    "[seed] Using default dev password for sample Cashier (set SEED_CASHIER_PASSWORD to override).",
+  );
+  return { email, password: "staff123" };
 }
 
 function resolveSeedOwnerCredentials() {
@@ -76,16 +96,21 @@ function resolveSeedOwnerCredentials() {
   ).toLowerCase();
   const envPassword = process.env.SEED_OWNER_PASSWORD;
 
-  if (!envPassword && process.env.NODE_ENV === "production") {
+  if (envPassword) {
+    assertValidSeedPassword("SEED_OWNER_PASSWORD", envPassword);
+    return { email, password: envPassword };
+  }
+
+  if (process.env.NODE_ENV === "production") {
     throw new Error(
       "SEED_OWNER_PASSWORD must be set when running seed in production.",
     );
   }
 
-  return {
-    email,
-    password: envPassword || "kopidanco123",
-  };
+  console.warn(
+    "[seed] Using default dev password for sample Owner (set SEED_OWNER_PASSWORD to override).",
+  );
+  return { email, password: "kopidanco123" };
 }
 
 function wibTodayAt(hours: number, minutes: number): Date {
@@ -133,6 +158,15 @@ async function main() {
   }
 
   // 1. Platform Super Admin (zero StoreMembership rows; do not overwrite passwordHash on re-seed)
+  const existingSuperAdmin = await prisma.user.findUnique({
+    where: { email: superAdminCreds.email },
+    select: { id: true, membership: { select: { storeId: true } } },
+  });
+  if (existingSuperAdmin?.membership) {
+    throw new Error(
+      `Cannot seed Super Admin email "${superAdminCreds.email}": already belongs to store "${existingSuperAdmin.membership.storeId}".`,
+    );
+  }
   await prisma.user.upsert({
     where: { email: superAdminCreds.email },
     update: {
@@ -150,14 +184,13 @@ async function main() {
     },
   });
 
-  // 2. Store
+  // 2. Store (omit lastOrderSeq on update so existing order sequences never rewind)
   await prisma.store.upsert({
     where: { id: STORE_ID },
     update: {
       name: "Kopi & Co.",
       address: "Jl. Senopati No. 45, Jakarta Selatan",
       phone: "+62 812-3456-7890",
-      lastOrderSeq: 18,
       isActive: true,
     },
     create: {
@@ -180,7 +213,25 @@ async function main() {
     seedStoreDefaultRoles(tx, STORE_ID),
   );
 
-  // 2c. Owner user + membership + OWNER role (do not overwrite passwordHash on re-seed)
+  // 2c. Owner user + membership + OWNER role (refuse to reassign/demote existing cross-store or superadmin user)
+  const existingOwner = await prisma.user.findUnique({
+    where: { email: ownerCreds.email },
+    select: {
+      id: true,
+      isSuperAdmin: true,
+      membership: { select: { storeId: true } },
+    },
+  });
+  if (
+    existingOwner &&
+    (existingOwner.isSuperAdmin ||
+      (existingOwner.membership &&
+        existingOwner.membership.storeId !== STORE_ID))
+  ) {
+    throw new Error(
+      `Cannot seed Owner email "${ownerCreds.email}": already assigned to another role or store.`,
+    );
+  }
   const owner = await prisma.user.upsert({
     where: { email: ownerCreds.email },
     update: {
@@ -229,6 +280,24 @@ async function main() {
 
   // 2d. Sample Cashier user for QA (dev or when SEED_CASHIER_PASSWORD is provided)
   if (cashierCreds && cashierPasswordHash) {
+    const existingCashier = await prisma.user.findUnique({
+      where: { email: cashierCreds.email },
+      select: {
+        id: true,
+        isSuperAdmin: true,
+        membership: { select: { storeId: true } },
+      },
+    });
+    if (
+      existingCashier &&
+      (existingCashier.isSuperAdmin ||
+        (existingCashier.membership &&
+          existingCashier.membership.storeId !== STORE_ID))
+    ) {
+      throw new Error(
+        `Cannot seed Cashier email "${cashierCreds.email}": already assigned to another role or store.`,
+      );
+    }
     const cashier = await prisma.user.upsert({
       where: { email: cashierCreds.email },
       update: {

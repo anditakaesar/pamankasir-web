@@ -1,14 +1,22 @@
 "use client";
 
 import { X } from "lucide-react";
-import { useEffect, useId, type ReactNode } from "react";
+import { useEffect, useId, useRef, type ReactNode } from "react";
 import { cn } from "@/lib/format";
 import { useI18n } from "@/lib/i18n/i18n-provider";
+import {
+  focusInitialOverlayElement,
+  isTopOverlay,
+  popOverlay,
+  pushOverlay,
+  trapFocusInContainer,
+} from "./overlay-stack";
 
 export interface ModalProps {
   open: boolean;
   onClose: () => void;
   title?: string;
+  ariaLabel?: string;
   description?: string;
   headerContent?: ReactNode;
   mobileSheet?: boolean;
@@ -23,6 +31,7 @@ export function Modal({
   open,
   onClose,
   title,
+  ariaLabel,
   description,
   headerContent,
   mobileSheet = false,
@@ -35,21 +44,36 @@ export function Modal({
   const { t } = useI18n();
   const titleId = useId();
   const descId = useId();
+  const panelRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!open) return;
 
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
+    const overlayId = Symbol("modal");
+    const previouslyFocused =
+      document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null;
+    pushOverlay(overlayId);
+    focusInitialOverlayElement(panelRef.current);
 
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (!isTopOverlay(overlayId)) return;
+      if (e.key === "Escape") {
+        e.stopPropagation();
+        onClose();
+      } else if (e.key === "Tab") {
+        trapFocusInContainer(e, panelRef.current);
+      }
     };
     window.addEventListener("keydown", handleKeyDown);
 
     return () => {
-      document.body.style.overflow = prevOverflow;
+      popOverlay(overlayId);
       window.removeEventListener("keydown", handleKeyDown);
+      if (previouslyFocused && previouslyFocused.isConnected) {
+        previouslyFocused.focus();
+      }
     };
   }, [open, onClose]);
 
@@ -66,6 +90,7 @@ export function Modal({
       role="dialog"
       aria-modal="true"
       aria-labelledby={title ? titleId : undefined}
+      aria-label={!title ? ariaLabel : undefined}
       aria-describedby={description ? descId : undefined}
     >
       <div
@@ -74,8 +99,10 @@ export function Modal({
         aria-hidden="true"
       />
       <div
+        ref={panelRef}
+        tabIndex={-1}
         className={cn(
-          "relative z-10 flex w-full max-w-lg flex-col overflow-hidden border border-border-subtle bg-surface shadow-xl",
+          "relative z-10 flex w-full max-w-lg flex-col overflow-hidden border border-border-subtle bg-surface shadow-xl focus:outline-none",
           mobileSheet
             ? "max-h-[92dvh] rounded-t-3xl border-b-0 md:max-h-[90dvh] md:rounded-2xl md:border-b"
             : "max-h-[90dvh] rounded-2xl",

@@ -51,6 +51,7 @@ export function UsersWorkspace({
   const [password, setPassword] = useState("");
   const [selectedRoleIds, setSelectedRoleIds] = useState<string[]>([]);
   const [isActive, setIsActive] = useState(true);
+  const [membershipIsActive, setMembershipIsActive] = useState(true);
 
   const availableRoles = useMemo(
     () => roles.filter((r) => r.storeId === storeId),
@@ -84,6 +85,7 @@ export function UsersWorkspace({
     setPassword("");
     setSelectedRoleIds(cashierRole ? [cashierRole.id] : []);
     setIsActive(true);
+    setMembershipIsActive(true);
     setFormError(null);
     setDrawerOpen(true);
   };
@@ -97,6 +99,7 @@ export function UsersWorkspace({
     setPassword("");
     setSelectedRoleIds(user.roles.map((r) => r.id));
     setIsActive(user.isActive);
+    setMembershipIsActive(user.membershipIsActive);
     setFormError(null);
     setDrawerOpen(true);
   };
@@ -129,7 +132,13 @@ export function UsersWorkspace({
         : "/api/admin/users";
       const method = isEdit ? "PATCH" : "POST";
       const payload = isEdit
-        ? { name, password, roleIds: selectedRoleIds, isActive }
+        ? {
+            name,
+            password,
+            roleIds: selectedRoleIds,
+            isActive,
+            membershipIsActive,
+          }
         : { storeId, name, email, password, roleIds: selectedRoleIds };
 
       const res = await fetch(url, {
@@ -284,9 +293,11 @@ export function UsersWorkspace({
                             : "danger"
                         }
                       >
-                        {user.isActive && user.membershipIsActive
-                          ? t("common.active")
-                          : t("common.inactive")}
+                        {!user.isActive
+                          ? t("members.statusPlatformSuspended")
+                          : !user.membershipIsActive
+                            ? t("members.statusStoreInactive")
+                            : t("common.active")}
                       </Badge>
                     </td>
                     <td className="px-5 py-3.5 text-right">
@@ -380,6 +391,7 @@ export function UsersWorkspace({
             onChange={(e) => setName(e.target.value)}
             required
             minLength={2}
+            maxLength={100}
             disabled={isSubmitting}
           />
 
@@ -390,6 +402,7 @@ export function UsersWorkspace({
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             required
+            maxLength={254}
             disabled={drawerMode === "edit" || isSubmitting}
           />
 
@@ -406,6 +419,7 @@ export function UsersWorkspace({
             onChange={(e) => setPassword(e.target.value)}
             required={drawerMode === "create"}
             minLength={drawerMode === "create" ? 8 : undefined}
+            maxLength={128}
             disabled={isSubmitting}
           />
 
@@ -443,16 +457,29 @@ export function UsersWorkspace({
           </fieldset>
 
           {drawerMode === "edit" ? (
-            <div className="flex items-center justify-between rounded-2xl border border-border-subtle bg-surface-subtle px-4 py-3">
-              <span className="text-sm font-medium text-ink-primary">
-                {t("members.statusActive")}
-              </span>
-              <Switch
-                checked={isActive}
-                onCheckedChange={setIsActive}
-                disabled={isSubmitting}
-                aria-label={t("members.statusActive")}
-              />
+            <div className="flex flex-col gap-2.5">
+              <div className="flex items-center justify-between rounded-2xl border border-border-subtle bg-surface-subtle px-4 py-3">
+                <span className="text-sm font-medium text-ink-primary">
+                  {t("members.statusActive")}
+                </span>
+                <Switch
+                  checked={isActive}
+                  onCheckedChange={setIsActive}
+                  disabled={isSubmitting}
+                  aria-label={t("members.statusActive")}
+                />
+              </div>
+              <div className="flex items-center justify-between rounded-2xl border border-border-subtle bg-surface-subtle px-4 py-3">
+                <span className="text-sm font-medium text-ink-primary">
+                  {t("members.membershipActive")}
+                </span>
+                <Switch
+                  checked={membershipIsActive}
+                  onCheckedChange={setMembershipIsActive}
+                  disabled={isSubmitting}
+                  aria-label={t("members.membershipActive")}
+                />
+              </div>
             </div>
           ) : null}
         </form>

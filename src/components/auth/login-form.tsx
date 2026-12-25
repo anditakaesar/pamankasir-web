@@ -81,7 +81,6 @@ export function LoginForm({ callbackUrl }: { callbackUrl?: string }) {
           id="rememberMe"
           name="rememberMe"
           type="checkbox"
-          defaultChecked
           disabled={isPending}
           className="size-5 cursor-pointer rounded border-border-strong accent-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
         />

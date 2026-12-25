@@ -4,8 +4,10 @@ import { Button } from "@/components/ui/button";
 import { logoutAction } from "@/lib/actions/auth-actions";
 import { requireStoreSession } from "@/lib/auth-guard";
 import { getFirstAllowedStoreRoute } from "@/lib/rbac/service";
+import { cookies } from "next/headers";
 import { messagesEn } from "@/lib/i18n/messages-en";
 import { messagesId } from "@/lib/i18n/messages-id";
+import { LANGUAGE_COOKIE_NAME, parseAppLanguage } from "@/lib/i18n/types";
 import { prisma } from "@/lib/db";
 
 export default async function NoAccessPage() {
@@ -15,12 +17,18 @@ export default async function NoAccessPage() {
     redirect(firstRoute);
   }
 
-  const store = await prisma.store.findUnique({
-    where: { id: session.storeId },
-    select: { name: true, language: true },
-  });
+  const [store, cookieStore] = await Promise.all([
+    prisma.store.findUnique({
+      where: { id: session.storeId },
+      select: { name: true, language: true },
+    }),
+    cookies(),
+  ]);
 
-  const dict = store?.language === "EN" ? messagesEn : messagesId;
+  const cookieLang = cookieStore.get(LANGUAGE_COOKIE_NAME)?.value;
+  const effectiveLang =
+    store?.language ?? (cookieLang ? parseAppLanguage(cookieLang) : "ID");
+  const dict = effectiveLang === "EN" ? messagesEn : messagesId;
   const storeName = store?.name ?? session.storeName;
 
   return (

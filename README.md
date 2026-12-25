@@ -8,7 +8,7 @@ Touch-friendly **Web & Tablet Point of Sale (POS)** adaptation of **Paman Kasir*
 
 - **Runtime & Framework:** [Next.js 16](https://nextjs.org) (App Router, Turbopack), React 19, TypeScript 5, [Bun](https://bun.sh)
 - **Styling:** Tailwind CSS v4 (M3 Teal light palette, `Inter` + monospace thermal receipt typography)
-- **Planned Fullstack Layer (Phase 1):** PostgreSQL 16, Prisma ORM, Auth.js (NextAuth v5 — Email/Password & Google SSO), `zod`, local-disk `StorageProvider` (`sharp` WebP uploads), and 58mm Browser Print (`@page` 58mm CSS)
+- **Planned Fullstack Layer (Phase 1):** PostgreSQL 18, Prisma ORM, Auth.js (NextAuth v5 — Email/Password & Google SSO), `zod`, local-disk `StorageProvider` (`sharp` WebP uploads), and 58mm Browser Print (`@page` 58mm CSS)
 - **Planned Phase 2 Extras:** List View, WhatsApp Web sharing & templates, ID/EN i18n, Tablet Portrait drawer polish, and optional direct Web Bluetooth / WebUSB ESC/POS 58mm printing
 
 ---

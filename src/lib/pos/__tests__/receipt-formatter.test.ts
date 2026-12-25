@@ -3,6 +3,7 @@ import {
   RECEIPT_COLS,
   centerLine,
   formatThermalReceipt,
+  sanitizeReceiptText,
   twoColLine,
   wrapLines,
 } from "../receipt-formatter";
@@ -30,6 +31,25 @@ describe("receipt-formatter helpers", () => {
     expect(wrapped.length).toBeGreaterThan(1);
     for (const line of wrapped) {
       expect(line.length).toBeLessThanOrEqual(32);
+    }
+  });
+
+  test("strips control characters and avoids splitting surrogate pairs", () => {
+    expect(sanitizeReceiptText("Kopi\x1b[31m\x1d!\nBaru")).toBe(
+      "Kopi [31m ! Baru",
+    );
+
+    const emojiLine = centerLine("☕".repeat(40), 10);
+    expect(Array.from(emojiLine).length).toBe(10);
+    expect(/[\uD800-\uDFFF]/.test(emojiLine)).toBe(false);
+
+    const wrappedEmoji = wrapLines("😀".repeat(12), 5);
+    for (const line of wrappedEmoji) {
+      expect(Array.from(line).length).toBeLessThanOrEqual(5);
+      // Ensure no lone surrogates exist
+      for (const ch of Array.from(line)) {
+        expect(ch).toBe("😀");
+      }
     }
   });
 });
@@ -173,5 +193,22 @@ describe("formatThermalReceipt", () => {
     expect(receipt.plainText).toContain("Cash Received");
     expect(receipt.plainText).toContain("Change");
     expect(receipt.plainText).toContain("Thank you for your visit");
+  });
+
+  test("renders VOID banner when orderStatus is VOID", () => {
+    const receiptId = formatThermalReceipt({
+      ...baseInput,
+      isSettled: false,
+      orderStatus: "VOID",
+    });
+    expect(receiptId.plainText).toContain("*** DIBATALKAN ***");
+
+    const receiptEn = formatThermalReceipt({
+      ...baseInput,
+      isSettled: false,
+      orderStatus: "VOID",
+      language: "EN",
+    });
+    expect(receiptEn.plainText).toContain("*** VOID ***");
   });
 });

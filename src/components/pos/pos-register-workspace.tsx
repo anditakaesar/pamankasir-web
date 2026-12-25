@@ -180,23 +180,14 @@ export function PosRegisterWorkspace({ data }: PosRegisterWorkspaceProps) {
 
   const handleEditTicketLine = (line: CartLine) => {
     const liveItem = menuItemMap.get(line.menuItemId);
-    const fallbackItem: PosMenuItem = liveItem ?? {
-      id: line.menuItemId,
-      categoryId: "",
-      categoryName: line.categoryName,
-      categoryIconKey: line.categoryIconKey,
-      categoryColorTone: line.categoryColorTone,
-      name: line.name,
-      description: "",
-      priceIdr: line.basePriceIdr,
-      imageUrl: line.imageUrl,
-      isActive: true,
-      variantGroups: [],
-    };
+    if (!liveItem) {
+      showToast(t("pos.itemUnavailableEdit", { name: line.name }), "error");
+      return;
+    }
 
     setPickerTarget({
       mode: "edit",
-      item: fallbackItem,
+      item: liveItem,
       line,
       instanceKey: `edit-${line.lineKey}-${Date.now()}`,
     });

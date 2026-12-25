@@ -11,6 +11,8 @@ import {
 import {
   calculateLineUnitPrice,
   calculateOrderBreakdown,
+  findOrderMoneyOverflow,
+  isValidInt4Money,
 } from "@/lib/pos/pricing";
 import { getPosCharges } from "@/lib/pos/queries";
 import type { PosVariantGroup } from "@/lib/pos/types";
@@ -32,12 +34,12 @@ export async function GET(request: NextRequest) {
 
   const sp = request.nextUrl.searchParams;
   const parsed = listOrdersQuerySchema.safeParse({
-    datePreset: sp.get("datePreset") ?? undefined,
-    search: sp.get("search") ?? undefined,
-    orderType: sp.get("orderType") ?? undefined,
-    paymentMethod: sp.get("paymentMethod") ?? undefined,
-    cursor: sp.get("cursor") ?? undefined,
-    take: sp.get("take") ?? undefined,
+    datePreset: sp.get("datePreset") || undefined,
+    search: sp.get("search") || undefined,
+    orderType: sp.get("orderType") || undefined,
+    paymentMethod: sp.get("paymentMethod") || undefined,
+    cursor: sp.get("cursor") || undefined,
+    take: sp.get("take") || undefined,
   });
 
   if (!parsed.success) {
@@ -243,6 +245,15 @@ export async function POST(request: NextRequest) {
       dbItem.priceIdr,
       selectedOptions,
     );
+    const lineTotalIdr = unitPriceIdr * line.qty;
+    if (!isValidInt4Money(unitPriceIdr) || !isValidInt4Money(lineTotalIdr)) {
+      return NextResponse.json(
+        {
+          error: `Total harga untuk "${dbItem.name}" melebihi batas maksimum sistem.`,
+        },
+        { status: 400 },
+      );
+    }
     const variantSummary = buildVariantSummary(selectedOptions);
     const itemNote = normalizeItemNote(line.itemNote);
 
@@ -253,7 +264,7 @@ export async function POST(request: NextRequest) {
       variantSummary,
       itemNote,
       qty: line.qty,
-      lineTotalIdr: unitPriceIdr * line.qty,
+      lineTotalIdr,
     });
   }
 
@@ -265,6 +276,17 @@ export async function POST(request: NextRequest) {
     appliedChargeIds: uniqueAppliedChargeIds,
     openChargeAmounts: input.openChargeAmounts,
   });
+
+  const breakdownOverflowError = findOrderMoneyOverflow({
+    lines: authoritativeLines,
+    breakdown,
+  });
+  if (breakdownOverflowError) {
+    return NextResponse.json(
+      { error: breakdownOverflowError },
+      { status: 400 },
+    );
+  }
 
   if (breakdown.grandTotalIdr !== input.expectedGrandTotalIdr) {
     return NextResponse.json(
@@ -293,6 +315,19 @@ export async function POST(request: NextRequest) {
     }
     cashReceivedIdr = input.cashReceivedIdr;
     changeDueIdr = input.cashReceivedIdr - breakdown.grandTotalIdr;
+
+    const paymentOverflowError = findOrderMoneyOverflow({
+      lines: [],
+      breakdown,
+      cashReceivedIdr,
+      changeDueIdr,
+    });
+    if (paymentOverflowError) {
+      return NextResponse.json(
+        { error: paymentOverflowError },
+        { status: 400 },
+      );
+    }
   }
 
   // 6. Atomic order creation with sequential per-store #ORD-NNN
@@ -372,6 +407,13 @@ export async function POST(request: NextRequest) {
       if (replay) {
         return NextResponse.json(toOrderDetailDto(replay), { status: 200 });
       }
+      return NextResponse.json(
+        {
+          error:
+            "Terjadi konflik nomor pesanan. Silakan coba kirim ulang transaksi.",
+        },
+        { status: 409 },
+      );
     }
     throw error;
   }

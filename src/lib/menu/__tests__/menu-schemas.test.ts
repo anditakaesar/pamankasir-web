@@ -5,6 +5,8 @@ import path from "node:path";
 import sharp from "sharp";
 import {
   computeNormalizedCategoryOrder,
+  createMenuItemSchema,
+  formatIntegerInput,
   getVariantRuleSummaryBadge,
   isValidStoreImageUrl,
   normalizeSelectionBounds,
@@ -128,6 +130,43 @@ describe("variant group rules & schema", () => {
       options: [{ name: "Boba", priceDeltaIdr: -1000 }],
     });
     expect(negativeDelta.success).toBe(false);
+  });
+
+  test("rejects CUSTOM minSelect exceeding options length and caps formatIntegerInput digits", () => {
+    const badMin = upsertVariantGroupSchema.safeParse({
+      name: "Topping",
+      selectionRule: "CUSTOM",
+      minSelect: 3,
+      maxSelect: null,
+      options: [
+        { name: "Boba", priceDeltaIdr: 5000 },
+        { name: "Jelly", priceDeltaIdr: 4000 },
+      ],
+    });
+    expect(badMin.success).toBe(false);
+
+    expect(formatIntegerInput("9".repeat(30))).toBe(999_999_999_999);
+    expect(Number.isSafeInteger(formatIntegerInput("9".repeat(30)))).toBe(true);
+  });
+
+  test("rejects duplicate option IDs and oversized imageUrl", () => {
+    const dupOpt = upsertVariantGroupSchema.safeParse({
+      name: "Size",
+      selectionRule: "REQUIRED_SINGLE",
+      options: [
+        { id: "opt-1", name: "Regular", priceDeltaIdr: 0 },
+        { id: "opt-1", name: "Large", priceDeltaIdr: 5000 },
+      ],
+    });
+    expect(dupOpt.success).toBe(false);
+
+    const longUrl = createMenuItemSchema.safeParse({
+      name: "Latte",
+      priceIdr: 25000,
+      categoryId: "cat-1",
+      imageUrl: `/api/uploads/store/${"a".repeat(520)}.webp`,
+    });
+    expect(longUrl.success).toBe(false);
   });
 
   test("accepts CUSTOM with null maxSelect (unlimited)", () => {

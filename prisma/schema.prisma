@@ -176,6 +176,7 @@ model Account {
   user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@id([provider, providerAccountId])
+  @@index([userId])
 }
 
 model Session {
@@ -185,6 +186,8 @@ model Session {
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
   user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
 }
 
 model VerificationToken {
@@ -316,6 +319,7 @@ model Order {
   @@unique([storeId, orderNumber])
   @@unique([storeId, idempotencyKey])
   @@index([storeId, createdAt])
+  @@index([createdById])
 }
 
 model OrderItem {
@@ -332,6 +336,7 @@ model OrderItem {
   menuItem       MenuItem? @relation(fields: [menuItemId], references: [id], onDelete: SetNull)
 
   @@index([orderId])
+  @@index([menuItemId])
 }
 
 model OrderCharge {
@@ -346,4 +351,5 @@ model OrderCharge {
   charge      AdditionalCharge? @relation(fields: [chargeId], references: [id], onDelete: SetNull)
 
   @@index([orderId])
+  @@index([chargeId])
 }
